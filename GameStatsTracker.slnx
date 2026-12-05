@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="GameStatsTracker.Cli/GameStatsTracker.Cli.csproj" />
+  <Project Path="GameStatsTracker.Core/GameStatsTracker.Core.csproj" />
+</Solution>
