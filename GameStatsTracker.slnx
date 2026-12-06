@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="GameStatsTracker.Cli/GameStatsTracker.Cli.csproj" />
   <Project Path="GameStatsTracker.Core/GameStatsTracker.Core.csproj" />
+  <Project Path="GameStatsTracker.Desktop/GameStatsTracker.Desktop.csproj" />
+  <Project Path="GameStatsTracker.Games.Gta3De/GameStatsTracker.Games.Gta3De.csproj" />
 </Solution>
