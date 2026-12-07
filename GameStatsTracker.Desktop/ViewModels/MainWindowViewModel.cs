@@ -2,6 +2,8 @@
 using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GameStatsTracker.Core.Services;
+using GameStatsTracker.Games.Gta3De.Services;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -11,6 +13,10 @@ namespace GameStatsTracker.Desktop.ViewModels;
 
 public partial class MainWindowViewModel : ObservableObject
 {
+    private readonly SaveFileReader _saveFileReader = new();
+    private readonly Gta3DeMoneyService _moneyService;
+    private readonly Gta3DeSaveLocator _saveLocator;
+
     [ObservableProperty]
     private bool isGamesPage = true;
 
@@ -18,12 +24,34 @@ public partial class MainWindowViewModel : ObservableObject
     private bool isGameDetailsPage;
 
     [ObservableProperty]
+    private bool isLogsPage;
+
+    [ObservableProperty]
     private GameItemViewModel? selectedGame;
+
+    [ObservableProperty]
+    private string moneyDisplay = "—";
+
+    [ObservableProperty]
+    private string moneySource = "";
+
+    [ObservableProperty]
+    private string moneyStatus = "";
+
+    [ObservableProperty]
+    private string logsText = "";
 
     public ObservableCollection<GameItemViewModel> Games { get; }
 
     public MainWindowViewModel()
     {
+        _moneyService = new Gta3DeMoneyService(
+            _saveFileReader,
+            message => AppendLog(message));
+
+        _saveLocator = new Gta3DeSaveLocator(
+            message => AppendLog(message));
+
         Games =
         [
             new GameItemViewModel(
@@ -40,7 +68,16 @@ public partial class MainWindowViewModel : ObservableObject
     {
         SelectedGame = null;
         IsGameDetailsPage = false;
+        IsLogsPage = false;
         IsGamesPage = true;
+    }
+
+    [RelayCommand]
+    private void ShowLogs()
+    {
+        IsGamesPage = false;
+        IsGameDetailsPage = false;
+        IsLogsPage = true;
     }
 
     [RelayCommand]
@@ -48,13 +85,57 @@ public partial class MainWindowViewModel : ObservableObject
     {
         SelectedGame = game;
         IsGamesPage = false;
+        IsLogsPage = false;
         IsGameDetailsPage = true;
+
+        AppendLog($"Открыта игра: {game.Title} ({game.Edition}).");
+        Refresh();
     }
 
     [RelayCommand]
-    private static void Refresh()
+    private void Refresh()
     {
-        // Будет реализовано позже.
+        AppendLog("=== Обновление статистики ===");
+
+        try
+        {
+            string savePath = _saveLocator.FindLatestSave();
+
+            Gta3DeMoneySnapshot snapshot =
+                _moneyService.ReadSnapshot(savePath);
+
+            if (snapshot.Success)
+            {
+                MoneyDisplay = snapshot.Money!.Value.ToString("N0");
+                MoneySource = snapshot.Source;
+                MoneyStatus = $"Обновлено {DateTime.Now:HH:mm:ss}";
+            }
+            else
+            {
+                MoneyDisplay = "—";
+                MoneySource = snapshot.Source;
+                MoneyStatus = snapshot.Error ?? "Деньги не определены";
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"Ошибка обновления: {ex.Message}");
+
+            MoneyDisplay = "—";
+            MoneySource = "";
+            MoneyStatus = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearLogs()
+    {
+        LogsText = "";
+    }
+
+    private void AppendLog(string message)
+    {
+        LogsText += $"{DateTime.Now:HH:mm:ss.fff}  {message}{Environment.NewLine}";
     }
 }
 

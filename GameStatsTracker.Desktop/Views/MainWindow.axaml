@@ -70,6 +70,14 @@
                         Background="Transparent"
                         Foreground="#AEB4C0"/>
 
+					<Button
+                        Content="▤   Логи"
+                        Command="{Binding ShowLogsCommand}"
+                        HorizontalContentAlignment="Left"
+                        Padding="14"
+                        Background="Transparent"
+                        Foreground="#AEB4C0"/>
+
 				</StackPanel>
 
 				<TextBlock
@@ -331,10 +339,21 @@
                                     Foreground="#AEB4C0"/>
 
 								<TextBlock
-                                    Text="657 866"
+                                    Text="{Binding MoneyDisplay}"
                                     FontSize="28"
                                     FontWeight="Bold"
                                     Foreground="#FFFFFF"/>
+
+								<TextBlock
+                                    Text="{Binding MoneySource}"
+                                    FontSize="11"
+                                    Foreground="#626977"
+                                    TextWrapping="Wrap"/>
+
+								<TextBlock
+                                    Text="{Binding MoneyStatus}"
+                                    FontSize="10"
+                                    Foreground="#626977"/>
 
 							</StackPanel>
 						</Border>
@@ -432,6 +451,70 @@
                                 Foreground="#FFFFFF"/>
 
 						</StackPanel>
+					</Border>
+
+				</StackPanel>
+
+				<!-- Страница логов -->
+				<StackPanel
+                    IsVisible="{Binding IsLogsPage}"
+                    Spacing="28">
+
+					<!-- Верхняя панель -->
+					<Grid
+                        ColumnDefinitions="Auto,*,Auto"
+                        ColumnSpacing="18">
+
+						<Button
+                            Grid.Column="0"
+                            Content="← Назад"
+                            Command="{Binding ShowGamesCommand}"
+                            Padding="16,9"
+                            Background="#292E38"
+                            Foreground="#FFFFFF"/>
+
+						<StackPanel
+                            Grid.Column="1"
+                            Spacing="4">
+
+							<TextBlock
+                                Text="Логи"
+                                FontSize="28"
+                                FontWeight="Bold"
+                                Foreground="#FFFFFF"/>
+
+							<TextBlock
+                                Text="Журнал операций и диагностики"
+                                FontSize="15"
+                                Foreground="#AEB4C0"/>
+
+						</StackPanel>
+
+						<Button
+                            Grid.Column="2"
+                            Content="Очистить"
+                            Command="{Binding ClearLogsCommand}"
+                            Padding="16,9"
+                            Background="#292E38"
+                            Foreground="#FFFFFF"/>
+
+					</Grid>
+
+					<!-- Область логов -->
+					<Border
+                        Background="#1A1E26"
+                        CornerRadius="14"
+                        Padding="20"
+                        Height="500">
+
+						<ScrollViewer>
+							<TextBlock
+                                Text="{Binding LogsText}"
+                                FontFamily="Consolas, 'Courier New', monospace"
+                                FontSize="13"
+                                Foreground="#AEB4C0"
+                                TextWrapping="Wrap"/>
+						</ScrollViewer>
 					</Border>
 
 				</StackPanel>
