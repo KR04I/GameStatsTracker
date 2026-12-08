@@ -1,0 +1,121 @@
+using System.Buffers.Binary;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using GameStatsTracker.Games.Gta3De.Models;
+
+namespace GameStatsTracker.Games.Gta3De.Runtime;
+
+/// <summary>Call from a single background worker. Owns read-only handles; no game modifications.</summary>
+public sealed class Gta3DeRuntimeReader : IDisposable
+{
+    private ReadOnlyGameProcess? _process;
+    private Gta3DeRuntimeProfile? _profile;
+    private DateTime _retryAfter;
+    private DateTime _settleUntil;
+    private int _epoch;
+    private byte? _lastStart;
+    private bool _wasLoading;
+    private bool _disposed;
+    private Gta3DeRuntimeResult _lastFailure = new(RuntimeReadState.NotRunning, "Игра не запущена.");
+
+    public Gta3DeRuntimeResult Read()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)
+            return new(RuntimeReadState.Unavailable, "Live-чтение GTA III DE требует Windows x64.");
+        try
+        {
+            if (_process?.HasExited == true) Detach();
+            if (_process is null)
+            {
+                if (DateTime.UtcNow < _retryAfter) return _lastFailure;
+                _retryAfter = DateTime.UtcNow.AddSeconds(2);
+                Process[] games = Process.GetProcessesByName("LibertyCity");
+                if (games.Length != 1)
+                {
+                    foreach (var game in games) game.Dispose();
+                    return _lastFailure = games.Length == 0
+                        ? new(RuntimeReadState.NotRunning, "Игра не запущена; пакеты по сохранению.")
+                        : new(RuntimeReadState.Unavailable, "Запущено несколько LibertyCity.exe; выберите один процесс.");
+                }
+                _process = new ReadOnlyGameProcess(games[0]);
+                using var exe = File.OpenRead(_process.ExecutablePath);
+                string hash = Convert.ToHexString(SHA256.HashData(exe));
+                _profile = Gta3DeRuntimeProfile.Resolve(hash, _process.Read);
+                _epoch++;
+                _settleUntil = DateTime.UtcNow.AddMilliseconds(750);
+            }
+
+            var profile = _profile!;
+            byte loading = _process.Read(profile.LoadingRva, 1)[0];
+            byte start = _process.Read(profile.StartRva, 1)[0];
+            if (loading > 1 || start > 1) throw new InvalidDataException("Неизвестное состояние загрузки игры.");
+            if (loading != 0 || (_lastStart.HasValue && _lastStart != start))
+            {
+                if (!_wasLoading || _lastStart != start) _epoch++;
+                _settleUntil = DateTime.UtcNow.AddMilliseconds(750);
+            }
+            _wasLoading = loading != 0;
+            _lastStart = start;
+            string session = $"{_process.SessionId}:{_epoch}";
+            if (loading != 0 || DateTime.UtcNow < _settleUntil)
+                return new(RuntimeReadState.Loading, "Игра загружается; ожидание согласованного состояния.", session);
+
+            IReadOnlyList<HiddenPackageProgress> packages;
+            try { packages = ReadConsistent(profile, _process.Read); }
+            catch (InvalidDataException ex)
+            {
+                return new(RuntimeReadState.Loading, $"Ожидание согласованного live-состояния: {ex.Message}", session);
+            }
+            return new(RuntimeReadState.Ready, "В реальном времени · память игры · опрос 250 мс", session,
+                new Gta3DeHiddenPackageSnapshot($"LibertyCity.exe · PID {_process.SessionId.Split(':')[0]}",
+                    DateTime.UtcNow, 0, packages.Count(p => p.IsCollected), 100, packages,
+                    $"ReadProcessMemory · PICKUPS RVA 0x{profile.PickupsRva:X} · ScriptSpace +0x1094", null));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or
+            UnauthorizedAccessException or InvalidOperationException or OverflowException)
+        {
+            Detach();
+            _retryAfter = DateTime.UtcNow.AddSeconds(2);
+            return _lastFailure = new(RuntimeReadState.Unavailable, $"Live-пакеты недоступны: {ex.Message}");
+        }
+    }
+
+    /// <summary>Double-read semantic state: ignores volatile object pointers/timers in CPickup.</summary>
+    public static IReadOnlyList<HiddenPackageProgress> ReadConsistent(
+        Gta3DeRuntimeProfile profile, Func<int, int, byte[]> read)
+    {
+        byte[] flags = [read(profile.LoadingRva, 1)[0], read(profile.StartRva, 1)[0]];
+        if (flags[0] != 0 || flags[1] > 1) throw new InvalidDataException("Игра загружается.");
+        // Validate loaded SCM, not just plausible counters in an uninitialised menu.
+        if (!read(profile.ScriptSpaceRva, 3).SequenceEqual(new byte[] { 0x02, 0x00, 0x01 }) ||
+            !read(profile.ScriptSpaceRva + 0x575C, 7).SequenceEqual(new byte[] { 0xA4, 0x03, 0x4D, 0x41, 0x49, 0x4E, 0 }))
+            throw new InvalidDataException("Ожидание поддерживаемого MAIN script space.");
+        int counterRva = profile.ScriptSpaceRva + Gta3DeRuntimeProfile.PackageCounterOffset;
+        int count = BinaryPrimitives.ReadInt32LittleEndian(read(counterRva, 4));
+        var first = Gta3DeRuntimePackages.Parse(read(profile.PickupsRva, 336 * 32), count);
+        var second = Gta3DeRuntimePackages.Parse(read(profile.PickupsRva, 336 * 32), count);
+        int after = BinaryPrimitives.ReadInt32LittleEndian(read(counterRva, 4));
+        if (count != after || !first.SequenceEqual(second) || read(profile.LoadingRva, 1)[0] != flags[0] ||
+            read(profile.StartRva, 1)[0] != flags[1])
+            throw new InvalidDataException("Память изменилась во время чтения; снимок не применён.");
+        return second;
+    }
+
+    private void Detach()
+    {
+        _process?.Dispose();
+        _process = null;
+        _profile = null;
+        _lastStart = null;
+        _wasLoading = false;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Detach();
+    }
+}

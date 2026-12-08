@@ -423,7 +423,7 @@
                             <TextBlock Text="Спрятанные пакеты" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
                             <TextBlock Text="{Binding HiddenPackages.Progress}" FontSize="28" FontWeight="Bold" Foreground="#75D99A"/>
                             <TextBlock Text="{Binding HiddenPackages.Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-                            <TextBlock Text="Изменения появляются после сохранения игры. Автосинхронизация, как и деньги, использует последний записанный .sav." Foreground="#8F96A3" TextWrapping="Wrap"/>
+                            <TextBlock Text="Пакеты: чтение памяти поддерживаемой GTA III DE каждые 250 мс, без модов. Когда игра закрыта — последний .sav. Деньги пока читаются только по сохранению." Foreground="#8F96A3" TextWrapping="Wrap"/>
                             <Button Content="Показать все 100 пакетов" Command="{Binding ShowHiddenPackagesCommand}"
                                     HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="#FFFFFF"/>
                         </StackPanel>

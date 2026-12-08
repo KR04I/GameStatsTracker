@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GameStatsTracker.Games.Gta3De.Models;
 
@@ -18,16 +19,19 @@ public partial class HiddenPackagesViewModel : ObservableObject
 
     public ObservableCollection<HiddenPackageRow> Packages { get; } = new();
 
-    public void Apply(Gta3DeHiddenPackageSnapshot snapshot)
+    public void Apply(Gta3DeHiddenPackageSnapshot snapshot, bool live = false)
     {
-        Packages.Clear();
-        foreach (var package in snapshot.Packages)
+        if (Packages.Count != snapshot.Packages.Count ||
+            Packages.Where((row, i) => row.Number != snapshot.Packages[i].Number ||
+                row.IsCollected != snapshot.Packages[i].IsCollected).Any())
         {
-            Packages.Add(new HiddenPackageRow(package));
+            Packages.Clear();
+            foreach (var package in snapshot.Packages) Packages.Add(new HiddenPackageRow(package));
         }
         Progress = $"{snapshot.CollectedCount} / {snapshot.TotalCount}";
-        Source = snapshot.FullPath;
-        Status = $"Обновлено по сохранению {snapshot.LastWriteTimeUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}. " +
+        Source = $"{snapshot.FullPath} · {snapshot.Source}";
+        Status = live ? $"В реальном времени · память игры · {snapshot.LastWriteTimeUtc.ToLocalTime():HH:mm:ss} · опрос 250 мс" :
+            $"Обновлено по сохранению {snapshot.LastWriteTimeUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}. " +
             "Автопроверка каждые 2 секунды.";
     }
 
@@ -42,6 +46,7 @@ public partial class HiddenPackagesViewModel : ObservableObject
 
 public sealed class HiddenPackageRow(HiddenPackageProgress package)
 {
+    public bool IsCollected => package.IsCollected;
     public int Number => package.Number;
     public string Island => package.Number <= 33 ? "Portland" :
         package.Number <= 69 ? "Staunton Island" : "Shoreside Vale";

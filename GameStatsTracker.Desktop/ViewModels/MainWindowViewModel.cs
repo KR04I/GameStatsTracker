@@ -8,6 +8,7 @@ using GameStatsTracker.Desktop.Views;
 using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Games.Gta3De.Models;
 using GameStatsTracker.Games.Gta3De.Monitoring;
+using GameStatsTracker.Games.Gta3De.Runtime;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -33,6 +34,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private Gta3DeHiddenPackageSnapshot? _lastPackages;
     private string? _lastSyncError;
     private HiddenPackagesWindow? _packagesWindow;
+    private readonly Gta3DeRuntimeReader _runtimeReader = new();
+    private RuntimeReadState _runtimeState = RuntimeReadState.NotRunning;
+    private string? _runtimeMessage;
+    private string? _runtimeSession;
+    private Gta3DeHiddenPackageSnapshot? _lastRuntimePackages;
+    private DateTime _nextSaveCheck;
 
     public HiddenPackagesViewModel HiddenPackages { get; } = new();
 
@@ -71,7 +78,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _saveLocator = new Gta3DeSaveLocator(
             message => AppendLog(message));
         _hiddenPackageService = new Gta3DeHiddenPackageService(_saveFileReader);
-        _syncTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _syncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _syncTimer.Tick += async (_, _) => await RefreshStatisticsAsync(false);
 
         Games =
@@ -128,6 +135,40 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
         try
         {
+            var runtime = await Task.Run(() => _runtimeReader.Read(), _stopSource.Token);
+            if (_disposed) return;
+            bool returnedToSave = _runtimeState != RuntimeReadState.NotRunning && runtime.State == RuntimeReadState.NotRunning;
+            _runtimeState = runtime.State;
+            if (_runtimeMessage != runtime.Message)
+            {
+                AppendLog(runtime.Message);
+                _runtimeMessage = runtime.Message;
+            }
+            if (runtime.State == RuntimeReadState.Ready && runtime.Packages is { } live)
+            {
+                if (_runtimeSession == runtime.SessionId && _lastRuntimePackages is { } previous)
+                {
+                    foreach (var p in live.Packages.Where(p => p.IsCollected != previous.Packages[p.Number - 1].IsCollected))
+                        AppendLog($"Live-состояние пакета #{p.Number}: {(p.IsCollected ? "собран" : "не собран")}. " +
+                            "Изменение состояния (подбор либо загрузка другого состояния игры).");
+                }
+                else
+                    AppendLog("Подключена исходная live-статистика пакетов (не события подбора): " +
+                        string.Join(", ", live.Packages.Where(p => p.IsCollected).Select(p => $"#{p.Number}")));
+                HiddenPackages.Apply(live, live: true);
+                _runtimeSession = runtime.SessionId;
+                _lastRuntimePackages = live;
+            }
+            else
+            {
+                _runtimeSession = null;
+                _lastRuntimePackages = null;
+                if (runtime.State != RuntimeReadState.NotRunning) HiddenPackages.SetError(runtime.Message);
+            }
+            if (returnedToSave) { _lastFile = null; _lastPackages = null; }
+            if (!force && !returnedToSave && DateTime.UtcNow < _nextSaveCheck) return;
+            _nextSaveCheck = DateTime.UtcNow.AddSeconds(2);
+
             var paths = _saveLocator.FindAllSavesByNewest();
             if (paths.Count == 0)
                 throw new FileNotFoundException("Сохранения GTA III DE не найдены.");
@@ -147,8 +188,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             if (snapshot.Success)
             {
                 MoneyDisplay = snapshot.Money!.Value.ToString("N0");
-                MoneySource = snapshot.Source;
-                MoneyStatus = $"Обновлено {DateTime.Now:HH:mm:ss}";
+                MoneySource = $"По сохранению · {snapshot.Source}";
+                MoneyStatus = $"По сохранению · обновлено {DateTime.Now:HH:mm:ss} (не live)";
             }
             else
             {
@@ -157,6 +198,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
                 MoneyStatus = snapshot.Error ?? "Деньги не определены";
             }
 
+            // Never overwrite live packages (or a live error/loading state) with an unrelated save.
+            if (_runtimeState != RuntimeReadState.NotRunning)
+            {
+                _lastFile = version;
+                _lastSyncError = null;
+                return;
+            }
             var packages = _hiddenPackageService.Parse(data, savePath, version.LastWriteTimeUtc);
             if (_lastPackages is not null &&
                 string.Equals(_lastPackages.FullPath, savePath, StringComparison.OrdinalIgnoreCase))
@@ -189,14 +237,14 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
             if (_lastSyncError != ex.Message) AppendLog($"Ошибка пакетов: {ex.Message}");
             _lastSyncError = ex.Message;
             _lastFile = null;
-            HiddenPackages.SetError(ex.Message);
+            if (_runtimeState == RuntimeReadState.NotRunning) HiddenPackages.SetError(ex.Message);
         }
         catch (Exception ex)
         {
             if (_lastSyncError != ex.Message) AppendLog($"Ошибка обновления: {ex.Message}");
             _lastSyncError = ex.Message;
             _lastFile = null;
-            HiddenPackages.SetError(ex.Message);
+            if (_runtimeState == RuntimeReadState.NotRunning) HiddenPackages.SetError(ex.Message);
 
             MoneyDisplay = "—";
             MoneySource = "";
@@ -205,7 +253,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         finally
         {
             _refreshing = false;
-            if (_disposed) _stopSource.Dispose();
+            if (_disposed) { _runtimeReader.Dispose(); _stopSource.Dispose(); }
         }
     }
 
@@ -242,7 +290,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _disposed = true;
         _syncTimer.Stop();
         _stopSource.Cancel();
-        if (!_refreshing) _stopSource.Dispose();
+        if (!_refreshing) { _runtimeReader.Dispose(); _stopSource.Dispose(); }
         _packagesWindow?.Close();
     }
 

@@ -3,8 +3,6 @@
 public sealed class Gta3DeMoneyMonitor : IDisposable
 {
     private readonly string _filePath;
-    private int _firstOffset;
-    private int _secondOffset;
     private readonly MoneySnapshotReader _snapshotReader;
     private readonly FileSystemWatcher _watcher;
     private readonly CancellationTokenSource _stopSource;
@@ -18,13 +16,9 @@ public sealed class Gta3DeMoneyMonitor : IDisposable
 
     public Gta3DeMoneyMonitor(
         string filePath,
-        int firstOffset,
-        int secondOffset,
         MoneySnapshotReader snapshotReader)
     {
         _filePath = Path.GetFullPath(filePath);
-        _firstOffset = firstOffset;
-        _secondOffset = secondOffset;
         _snapshotReader = snapshotReader;
 
         string? directory =
@@ -89,12 +83,7 @@ public sealed class Gta3DeMoneyMonitor : IDisposable
         MoneySnapshot initial =
             await _snapshotReader.ReadAsync(
                 _filePath,
-                _firstOffset,
-                _secondOffset,
                 _stopSource.Token);
-
-        _firstOffset = initial.FirstOffset;
-        _secondOffset = initial.SecondOffset;
 
         lock (_stateLock)
         {
@@ -178,22 +167,13 @@ public sealed class Gta3DeMoneyMonitor : IDisposable
                 previousSnapshot = _lastSnapshot;
             }
 
-            int? expectedValue =
-                previousSnapshot?.Value;
-
             MoneySnapshot current =
                 await _snapshotReader.ReadAsync(
                     _filePath,
-                    _firstOffset,
-                    _secondOffset,
-                    _stopSource.Token,
-                    expectedValue);
+                    _stopSource.Token);
 
             if (previousSnapshot is null)
             {
-                _firstOffset = current.FirstOffset;
-                _secondOffset = current.SecondOffset;
-
                 lock (_stateLock)
                 {
                     _lastSnapshot = current;
@@ -213,15 +193,12 @@ public sealed class Gta3DeMoneyMonitor : IDisposable
             {
                 ReadWarning?.Invoke(
                     this,
-                    "Денежная пара переместилась: " +
+                    "Блок PlayerInfo переместился: " +
                     $"0x{previous.FirstOffset:X8} / " +
                     $"0x{previous.SecondOffset:X8} → " +
                     $"0x{current.FirstOffset:X8} / " +
                     $"0x{current.SecondOffset:X8}.");
             }
-
-            _firstOffset = current.FirstOffset;
-            _secondOffset = current.SecondOffset;
 
             lock (_stateLock)
             {

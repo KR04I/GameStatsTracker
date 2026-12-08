@@ -14,7 +14,7 @@
             <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Foreground="#8F96A3" FontSize="11"/>
         </StackPanel>
         <TextBlock Grid.Row="3" Foreground="#8F96A3" TextWrapping="Wrap"
-                   Text="Номера 1–100 — порядок создания пакетов в игровом скрипте, не номера MapGenie. Статусы только из сохранения: после подбора сохраните игру. Ручные отметки карты здесь не учитываются."/>
+                   Text="Номера 1–100 — порядок создания пакетов в игровом скрипте, не номера MapGenie. Источник указан выше: память запущенной игры либо .sav, когда игра закрыта. Ручные отметки карты здесь не учитываются."/>
         <Grid Grid.Row="4" ColumnDefinitions="55,150,110,*" Margin="12,8">
             <TextBlock Text="№" Foreground="#8F96A3"/>
             <TextBlock Grid.Column="1" Text="Остров" Foreground="#8F96A3"/>

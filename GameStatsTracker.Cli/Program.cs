@@ -5,16 +5,23 @@ using GameStatsTracker.Games.Gta3De.Models;
 using GameStatsTracker.Games.Gta3De.Readers;
 using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Games.Gta3De.Monitoring;
+using GameStatsTracker.Games.Gta3De.Runtime;
 using System.Threading.Tasks;
 
 namespace GameStatsTracker.Cli;
 
 internal static class Program
 {
-    private static async Task Main()
+    private static async Task Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         Console.InputEncoding = Encoding.UTF8;
+
+        if (args.FirstOrDefault() is "--live-packages" or "--live-packages-once")
+        {
+            await ReadLivePackagesAsync(args[0] == "--live-packages-once");
+            return;
+        }
 
         var reader = new SaveFileReader();
         var inspector = new SaveInspector(reader);
@@ -41,6 +48,7 @@ internal static class Program
             Console.WriteLine("7 — GTA III DE: полный отчёт сравнения");
             Console.WriteLine("8 — GTA III DE: мониторинг денег");
             Console.WriteLine("9 — GTA III DE: спрятанные пакеты (ID и координаты)");
+            Console.WriteLine("10 — GTA III DE: пакеты из памяти игры (без модов)");
             Console.WriteLine("0 — Выход");
             Console.Write("Выбери действие: ");
 
@@ -84,11 +92,15 @@ internal static class Program
                         break;
 
                     case "8":
-                        await RunMoneyMonitorAsync(moneyScanner, saveFileLocator);
+                        await RunMoneyMonitorAsync(saveFileLocator);
                         break;
 
                     case "9":
                         ReadHiddenPackages(new Gta3DeHiddenPackageService(reader));
+                        break;
+
+                    case "10":
+                        await ReadLivePackagesAsync(false);
                         break;
 
                     default:
@@ -120,6 +132,36 @@ internal static class Program
         Console.WriteLine("Номер = порядок создания в скрипте, не ID MapGenie или индекс PICKUPS.");
         foreach (var p in snapshot.Packages)
             Console.WriteLine($"#{p.Number:D3}: {(p.IsCollected ? "собран" : "не собран"),-10} X={p.X} Y={p.Y} Z={p.Z}");
+    }
+
+    private static async Task ReadLivePackagesAsync(bool once)
+    {
+        using var reader = new Gta3DeRuntimeReader();
+        using var stop = new CancellationTokenSource();
+        ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; stop.Cancel(); };
+        Console.CancelKeyPress += cancel;
+        string? previous = null;
+        try
+        {
+            for (int attempt = 0; !stop.IsCancellationRequested; attempt++)
+            {
+                var result = await Task.Run(reader.Read);
+                string text = $"{result.State}: {result.Message}";
+                if (result.Packages is { } packages)
+                    text += $" · {packages.CollectedCount}/100 · собраны: " +
+                        string.Join(", ", packages.Packages.Where(p => p.IsCollected).Select(p => $"#{p.Number}"));
+                if (text != previous) Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {text}");
+                previous = text;
+                if (once && (result.State != RuntimeReadState.Loading || attempt >= 12))
+                {
+                    Environment.ExitCode = result.State == RuntimeReadState.Ready ? 0 : 1;
+                    return;
+                }
+                await Task.Delay(250, stop.Token);
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        finally { Console.CancelKeyPress -= cancel; }
     }
 
     private static void CompareMoneyCandidates(
@@ -498,7 +540,6 @@ internal static class Program
     }
 
     private static async Task RunMoneyMonitorAsync(
-    MoneyCandidateScanner moneyScanner,
     SaveFileLocator saveFileLocator)
     {
         string path =
@@ -510,56 +551,18 @@ internal static class Program
 
         Console.WriteLine(path);
 
-        IReadOnlyList<MoneyCandidate> candidates =
-            moneyScanner.FindCandidates(path);
-
-        if (candidates.Count == 0)
-        {
-            Console.WriteLine();
-            Console.WriteLine(
-                "Денежная пара автоматически не найдена.");
-
-            return;
-        }
-
-        MoneyCandidate selectedCandidate =
-            candidates[0];
-
-        int firstOffset =
-            selectedCandidate.FirstOffset;
-
-        int secondOffset =
-            selectedCandidate.SecondOffset;
-
-        Console.WriteLine();
-        Console.WriteLine(
-            "Адреса денежных полей выбраны автоматически:");
-
-        Console.WriteLine(
-            $"Первое поле: 0x{firstOffset:X8}");
-
-        Console.WriteLine(
-            $"Второе поле: 0x{secondOffset:X8}");
-
-        Console.WriteLine(
-            $"Кандидатов найдено: {candidates.Count}");
-
-        Console.WriteLine(
-            $"Выбранное значение: {selectedCandidate.Value}");
+        Console.WriteLine("Деньги читаются из PlayerInfo +0x00; поиск кандидатов не используется.");
 
         var stableReader =
             new StableSaveReader();
 
         var snapshotReader =
             new MoneySnapshotReader(
-                stableReader,
-                moneyScanner);
+                stableReader);
 
         using var monitor =
             new Gta3DeMoneyMonitor(
                 path,
-                firstOffset,
-                secondOffset,
                 snapshotReader);
 
 

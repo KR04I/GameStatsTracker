@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using GameStatsTracker.Core.Services;
 using GameStatsTracker.Games.Gta3De.Models;
+using GameStatsTracker.Games.Gta3De.Readers;
 
 namespace GameStatsTracker.Games.Gta3De.Services;
 
@@ -15,11 +16,6 @@ namespace GameStatsTracker.Games.Gta3De.Services;
 /// </remarks>
 public sealed class Gta3DeHiddenPackageService
 {
-    private const int HeaderLastMissionLengthOffset = 0x24;
-    private const int HeaderLastMissionOffset = 0x28;
-    private const int SimpleVariablesLength = 118;
-    private const int PickupBlockIndex = 6;
-    private const int PlayerInfoBlockIndex = 15;
     private const int PickupRecordSize = 28;
     private const int PickupCount = 336;
     private const int HiddenPackageType = 5;
@@ -67,6 +63,21 @@ public sealed class Gta3DeHiddenPackageService
         (int collected, int total, HashSet<(float X, float Y, float Z)> present) =
             ReadSaveState(data);
 
+        var packages = BuildProgress(collected, present);
+        string source =
+            $"PlayerInfo: {collected}/{total}; PICKUPS: " +
+            $"{present.Count} оставшихся пакетов";
+        Log($"Спрятанные пакеты: собрано {collected}/{total}.");
+        return new Gta3DeHiddenPackageSnapshot(fullPath, lastWriteTimeUtc,
+            data.Length, collected, total, packages, source, null);
+    }
+
+    // Save and runtime layouts differ; only their validated world positions are shared.
+    internal static IReadOnlyList<HiddenPackageProgress> BuildProgress(
+        int collected, IReadOnlyCollection<(float X, float Y, float Z)> present)
+    {
+        if (collected is < 0 or > 100 || present.Count != 100 - collected)
+            throw new InvalidDataException("Счётчик пакетов не согласован с PICKUPS.");
         var packages = new List<HiddenPackageProgress>(PackageLocations.Length);
         foreach ((float x, float y, float z) in PackageLocations)
         {
@@ -84,10 +95,6 @@ public sealed class Gta3DeHiddenPackageService
         }
 
         int detectedCollected = packages.Count(p => p.IsCollected);
-        string source =
-            $"PlayerInfo: {collected}/{total}; PICKUPS: " +
-            $"{present.Count} оставшихся пакетов";
-
         if (collected != detectedCollected)
         {
             throw new InvalidDataException(
@@ -95,92 +102,16 @@ public sealed class Gta3DeHiddenPackageService
                 $"по каталогу {detectedCollected}. Статусы не применены.");
         }
 
-        Log($"Спрятанные пакеты: собрано {detectedCollected}/{total}.");
-
-        return new Gta3DeHiddenPackageSnapshot(
-            fullPath,
-            lastWriteTimeUtc,
-            data.Length,
-            detectedCollected,
-            total,
-            packages.AsReadOnly(),
-            source,
-            null);
+        return packages.AsReadOnly();
     }
 
     private static (int Collected, int Total, HashSet<(float X, float Y, float Z)> Present)
         ReadSaveState(byte[] data)
     {
-        if (ReadInt32(data, 0) != unchecked((int)0xFF00FF00) ||
-            ReadInt32(data, 4) != 16 || ReadInt32(data, 0x18) != 16)
-        {
-            throw new InvalidDataException("Поддерживаются сохранения GTA III DE ревизии 16.");
-        }
-
-        int headerLength = ReadInt32(data, HeaderLastMissionLengthOffset);
-        if (headerLength is < 1 or > 64 ||
-            HeaderLastMissionOffset + headerLength > data.Length ||
-            data[HeaderLastMissionOffset + headerLength - 1] != 0)
-        {
-            throw new InvalidDataException("Некорректный заголовок GTA III DE.");
-        }
-
-        int metadataLengthOffset = HeaderLastMissionOffset + headerLength + SimpleVariablesLength;
-        int metadataLength = ReadInt32(data, metadataLengthOffset);
-        if (metadataLength <= 0 || metadataLength > data.Length - metadataLengthOffset - 12)
-        {
-            throw new InvalidDataException("Некорректная длина METADATA.");
-        }
-        int scriptsOffset = metadataLengthOffset + 4 + metadataLength;
-        if (!IsTag(data, scriptsOffset, "SCR"))
-        {
-            throw new InvalidDataException("Не найден блок SCR сохранения.");
-        }
-
-        int scriptsLength = ReadInt32(data, scriptsOffset + 4);
-        if (scriptsLength < 0 || scriptsLength > data.Length - scriptsOffset - 8)
-        {
-            throw new InvalidDataException("Некорректная длина SCR.");
-        }
-        int cursor = scriptsOffset + 8 + scriptsLength;
-        byte[]? pickups = null;
-        byte[]? playerInfo = null;
-
-        for (int index = 0; index < 19; index++)
-        {
-            int size = ReadInt32(data, cursor);
-            int payloadOffset = cursor + 4;
-
-            if (size < 0 || payloadOffset > data.Length - size)
-            {
-                throw new InvalidDataException("Повреждена цепочка блоков сохранения.");
-            }
-
-            string? tag = index switch
-            {
-                8 => "RST", 9 => "RDR", 10 => "ZNS", 11 => "GNG",
-                12 => "CGN", 14 => "AUD", 18 => "PTP", _ => null
-            };
-            if (tag is not null && (size < 8 || !IsTag(data, payloadOffset, tag)))
-            {
-                throw new InvalidDataException($"Нарушен порядок блоков: ожидался {tag}.");
-            }
-
-            if (index == PickupBlockIndex)
-            {
-                pickups = data.AsSpan(payloadOffset, size).ToArray();
-            }
-            else if (index == PlayerInfoBlockIndex)
-            {
-                playerInfo = data.AsSpan(payloadOffset, size).ToArray();
-            }
-
-            cursor = payloadOffset + size;
-        }
-
-        if (pickups is null || playerInfo is null ||
-            pickups.Length != PickupRecordSize * PickupCount + 84 ||
-            playerInfo.Length < 0x1B)
+        var layout = Gta3DeSaveLayoutReader.Read(data);
+        var pickups = data.AsSpan(layout.Pickups.DataOffset, layout.Pickups.DataLength);
+        var playerInfo = data.AsSpan(layout.PlayerInfo.DataOffset, layout.PlayerInfo.DataLength);
+        if (pickups.Length != PickupRecordSize * PickupCount + 84)
         {
             throw new InvalidDataException("В сохранении отсутствуют нужные блоки.");
         }
@@ -191,16 +122,16 @@ public sealed class Gta3DeHiddenPackageService
             int offset = index * PickupRecordSize;
             byte type = pickups[offset];
             ushort model = BinaryPrimitives.ReadUInt16LittleEndian(
-                pickups.AsSpan(offset + 12, sizeof(ushort)));
+                pickups.Slice(offset + 12, sizeof(ushort)));
 
             if (type != HiddenPackageType || model != HiddenPackageModel)
             {
                 continue;
             }
 
-            float x = BinaryPrimitives.ReadSingleLittleEndian(pickups.AsSpan(offset + 16));
-            float y = BinaryPrimitives.ReadSingleLittleEndian(pickups.AsSpan(offset + 20));
-            float z = BinaryPrimitives.ReadSingleLittleEndian(pickups.AsSpan(offset + 24));
+            float x = BinaryPrimitives.ReadSingleLittleEndian(pickups[(offset + 16)..]);
+            float y = BinaryPrimitives.ReadSingleLittleEndian(pickups[(offset + 20)..]);
+            float z = BinaryPrimitives.ReadSingleLittleEndian(pickups[(offset + 24)..]);
             if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z) ||
                 !present.Add((x, y, z)))
             {
@@ -208,8 +139,8 @@ public sealed class Gta3DeHiddenPackageService
             }
         }
 
-        int collected = ReadInt32(playerInfo, 0x13);
-        int total = ReadInt32(playerInfo, 0x17);
+        int collected = BinaryPrimitives.ReadInt32LittleEndian(playerInfo[0x13..]);
+        int total = BinaryPrimitives.ReadInt32LittleEndian(playerInfo[0x17..]);
         if (total != PackageLocations.Length || collected < 0 || collected > total ||
             present.Count != total - collected)
         {
@@ -218,26 +149,6 @@ public sealed class Gta3DeHiddenPackageService
         }
 
         return (collected, total, present);
-    }
-
-    private static int ReadInt32(byte[] data, int offset)
-    {
-        if (offset < 0 || offset > data.Length - sizeof(int))
-        {
-            throw new InvalidDataException("Выход за границы сохранения.");
-        }
-
-        return BinaryPrimitives.ReadInt32LittleEndian(
-            data.AsSpan(offset, sizeof(int)));
-    }
-
-    private static bool IsTag(byte[] data, int offset, string tag)
-    {
-        return offset >= 0 && offset <= data.Length - 4 &&
-            data[offset] == tag[0] &&
-            data[offset + 1] == tag[1] &&
-            data[offset + 2] == tag[2] &&
-            data[offset + 3] == 0;
     }
 
     private void Log(string message) => _log?.Invoke(message);
