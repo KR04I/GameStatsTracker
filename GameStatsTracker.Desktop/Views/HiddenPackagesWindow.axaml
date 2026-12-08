@@ -1,0 +1,37 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+        x:Class="GameStatsTracker.Desktop.Views.HiddenPackagesWindow"
+        x:DataType="vm:HiddenPackagesViewModel"
+        Title="Спрятанные пакеты — GTA III DE"
+        Width="920" Height="720" MinWidth="760" MinHeight="480"
+        Background="#101216">
+    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="12">
+        <TextBlock Text="Спрятанные пакеты" FontSize="26" Foreground="White"/>
+        <TextBlock Grid.Row="1" Text="{Binding Progress}" FontSize="28" Foreground="#75D99A"/>
+        <StackPanel Grid.Row="2" Spacing="6">
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="#AEB4C0"/>
+            <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Foreground="#8F96A3" FontSize="11"/>
+        </StackPanel>
+        <TextBlock Grid.Row="3" Foreground="#8F96A3" TextWrapping="Wrap"
+                   Text="Номера 1–100 — порядок создания пакетов в игровом скрипте, не номера MapGenie. Статусы только из сохранения: после подбора сохраните игру. Ручные отметки карты здесь не учитываются."/>
+        <Grid Grid.Row="4" ColumnDefinitions="55,150,110,*" Margin="12,8">
+            <TextBlock Text="№" Foreground="#8F96A3"/>
+            <TextBlock Grid.Column="1" Text="Остров" Foreground="#8F96A3"/>
+            <TextBlock Grid.Column="2" Text="Состояние" Foreground="#8F96A3"/>
+            <TextBlock Grid.Column="3" Text="Игровые координаты" Foreground="#8F96A3"/>
+        </Grid>
+        <ListBox Grid.Row="5" ItemsSource="{Binding Packages}" Background="#1A1E26">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:HiddenPackageRow">
+                    <Grid ColumnDefinitions="55,150,110,*" Margin="4,6">
+                        <TextBlock Text="{Binding Number}" Foreground="White"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Island}" Foreground="#AEB4C0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{Binding StateColor}"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Coordinates}" Foreground="#AEB4C0"/>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</Window>

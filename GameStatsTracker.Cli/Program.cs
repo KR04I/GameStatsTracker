@@ -40,6 +40,7 @@ internal static class Program
             Console.WriteLine("6 — GTA III DE: сравнить денежные кандидаты");
             Console.WriteLine("7 — GTA III DE: полный отчёт сравнения");
             Console.WriteLine("8 — GTA III DE: мониторинг денег");
+            Console.WriteLine("9 — GTA III DE: спрятанные пакеты (ID и координаты)");
             Console.WriteLine("0 — Выход");
             Console.Write("Выбери действие: ");
 
@@ -86,6 +87,10 @@ internal static class Program
                         await RunMoneyMonitorAsync(moneyScanner, saveFileLocator);
                         break;
 
+                    case "9":
+                        ReadHiddenPackages(new Gta3DeHiddenPackageService(reader));
+                        break;
+
                     default:
                         Console.WriteLine(
                             "Неизвестная команда.");
@@ -99,6 +104,22 @@ internal static class Program
                     $"Операция не выполнена: {exception.Message}");
             }
         }
+    }
+
+    private static void ReadHiddenPackages(Gta3DeHiddenPackageService service)
+    {
+        string path = ReadPath("Путь к сохранению GTA III DE: ");
+        var snapshot = service.ReadSnapshot(path);
+        if (!snapshot.Success)
+        {
+            Console.WriteLine(snapshot.Error);
+            return;
+        }
+        Console.WriteLine($"Спрятанные пакеты: {snapshot.CollectedCount}/{snapshot.TotalCount}");
+        Console.WriteLine(snapshot.Source);
+        Console.WriteLine("Номер = порядок создания в скрипте, не ID MapGenie или индекс PICKUPS.");
+        foreach (var p in snapshot.Packages)
+            Console.WriteLine($"#{p.Number:D3}: {(p.IsCollected ? "собран" : "не собран"),-10} X={p.X} Y={p.Y} Z={p.Z}");
     }
 
     private static void CompareMoneyCandidates(

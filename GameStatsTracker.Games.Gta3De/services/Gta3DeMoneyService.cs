@@ -44,11 +44,11 @@ public sealed class Gta3DeMoneyService
         _log = log;
     }
 
-    public Gta3DeMoneySnapshot ReadSnapshot(string path)
+    public Gta3DeMoneySnapshot ReadSnapshot(string path, byte[]? saveData = null)
     {
         try
         {
-            byte[] data = _reader.Read(path);
+            byte[] data = saveData ?? _reader.Read(path);
 
             Log($"Чтение: {Path.GetFullPath(path)} ({data.Length} байт)");
 

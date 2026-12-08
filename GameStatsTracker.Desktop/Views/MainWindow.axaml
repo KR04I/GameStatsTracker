@@ -418,6 +418,53 @@
 
 					</Grid>
 
+					<Border Background="#1A1E26" CornerRadius="14" Padding="24">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Спрятанные пакеты" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
+                            <TextBlock Text="{Binding HiddenPackages.Progress}" FontSize="28" FontWeight="Bold" Foreground="#75D99A"/>
+                            <TextBlock Text="{Binding HiddenPackages.Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                            <TextBlock Text="Изменения появляются после сохранения игры. Автосинхронизация, как и деньги, использует последний записанный .sav." Foreground="#8F96A3" TextWrapping="Wrap"/>
+                            <Button Content="Показать все 100 пакетов" Command="{Binding ShowHiddenPackagesCommand}"
+                                    HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="#FFFFFF"/>
+                        </StackPanel>
+                    </Border>
+					<!-- Интерактивная карта -->
+					<Border
+                        Background="#1A1E26"
+                        CornerRadius="14"
+                        Padding="24">
+
+						<StackPanel
+                            Spacing="14">
+
+							<TextBlock
+                                Text="Интерактивная карта"
+                                FontSize="20"
+                                FontWeight="SemiBold"
+                                Foreground="#FFFFFF"/>
+
+							<TextBlock
+                                Text="Спрятанные пакеты Grand Theft Auto III"
+                                FontSize="14"
+                                Foreground="#AEB4C0"/>
+
+							<TextBlock
+                                Text="Откройте карту с отметками всех 100 спрятанных пакетов. Отмечайте найденные пакеты для отслеживания прогресса."
+                                FontSize="14"
+                                Foreground="#8F96A3"
+                                TextWrapping="Wrap"/>
+
+							<Button
+                                Content="Открыть карту"
+                                Command="{Binding ShowInteractiveMapCommand}"
+                                HorizontalAlignment="Left"
+                                Padding="18,10"
+                                Background="#4C6FFF"
+                                Foreground="#FFFFFF"/>
+
+						</StackPanel>
+					</Border>
+
 					<!-- Steam -->
 					<Border
                         Background="#1A1E26"
