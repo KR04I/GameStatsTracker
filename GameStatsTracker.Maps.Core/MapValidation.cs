@@ -1,0 +1,79 @@
+using System.Text.RegularExpressions;
+using System.Diagnostics.CodeAnalysis;
+using GameStatsTracker.Core.Statistics;
+
+namespace GameStatsTracker.Maps.Core;
+
+public static partial class MapValidation
+{
+    public static void Validate(MapProject project)
+    {
+        var map = project.Document;
+        if (map.SchemaVersion != 1) Fail("Неподдерживаемая версия формата карты.");
+        if (map.ContentVersion < 1 || !IdPattern().IsMatch(map.GameId ?? "") || !IdPattern().IsMatch(map.MapId ?? ""))
+            Fail("Укажите корректные GameId, MapId и положительную версию содержимого.");
+        if (string.IsNullOrWhiteSpace(map.Title) || map.Title.Length > 200) Fail("Название карты: от 1 до 200 символов.");
+        if (map.Categories is null || map.Markers is null || map.Categories.Count > 200 || map.Markers.Count > 10000)
+            Fail("Некорректное количество категорий или маркеров.");
+        RequireAsset(project, map.BaseImage);
+        var categories = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var category in map.Categories!)
+        {
+            if (category is null || category.Id is null || !IdPattern().IsMatch(category.Id) || !categories.Add(category.Id) ||
+                string.IsNullOrWhiteSpace(category.Title) || category.Title.Length > 100 ||
+                !ColorPattern().IsMatch(category.Color ?? "") || string.IsNullOrWhiteSpace(category.Symbol) || category.Symbol.Length > 8)
+                Fail("Некорректная или повторная категория (ID, название, #RRGGBB, символ). ");
+        }
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var bindings = new HashSet<GameObjectKey>();
+        foreach (var marker in map.Markers!)
+        {
+            if (marker is null || marker.Id is null || !IdPattern().IsMatch(marker.Id) || !ids.Add(marker.Id) ||
+                !categories.Contains(marker.CategoryId ?? "") || string.IsNullOrWhiteSpace(marker.Title) || marker.Title.Length > 200 ||
+                marker.Description is null || marker.Description.Length > 20000 || !double.IsFinite(marker.U) ||
+                !double.IsFinite(marker.V) || marker.U is < 0 or > 1 || marker.V is < 0 or > 1 ||
+                marker.Screenshots is null || marker.Screenshots.Count > 20)
+                Fail("Некорректный маркер: ID, категория, координаты, текст или изображения.");
+            foreach (var image in marker.Screenshots!) RequireAsset(project, image);
+            if (marker.Binding is { } binding &&
+                (binding.Kind is null || !IdPattern().IsMatch(binding.Kind) || string.IsNullOrWhiteSpace(binding.ObjectId) ||
+                 binding.ObjectId.Length > 160 || binding.CatalogVersion < 1 || !bindings.Add(new(binding.Kind, binding.ObjectId))))
+                Fail("Некорректная или дублирующая привязка синхронизации.");
+        }
+    }
+
+    public static IReadOnlyList<string> CheckCatalog(MapDocument map, GameObjectCatalog catalog, bool requireComplete)
+    {
+        var errors = new List<string>();
+        if (map.GameId != catalog.GameId) return ["Каталог относится к другой игре."];
+        var keys = catalog.Objects.Select(o => new GameObjectKey(o.Kind, o.ObjectId)).ToHashSet();
+        var used = new HashSet<GameObjectKey>();
+        foreach (var marker in map.Markers)
+            if (marker.Binding is { } binding)
+            {
+                var key = new GameObjectKey(binding.Kind, binding.ObjectId);
+                if (binding.CatalogVersion != catalog.Version || !keys.Contains(key))
+                    errors.Add($"{marker.Title}: неизвестный объект или версия каталога.");
+                if (!used.Add(key)) errors.Add($"Повторная привязка: {binding.Kind}/{binding.ObjectId}.");
+            }
+        if (requireComplete)
+            foreach (var missing in catalog.Objects.Where(o => !used.Contains(new(o.Kind, o.ObjectId))))
+                errors.Add($"Не размещён: {missing.Title}.");
+        return errors;
+    }
+
+    public static bool IsAssetPath(string? path) => path is { Length: > 7 and < 180 } &&
+        path.StartsWith("assets/", StringComparison.Ordinal) && !path.Contains('\\') &&
+        path.Split('/').All(p => p.Length > 0 && p != "." && p != ".." && p.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')) &&
+        new[] { ".png", ".jpg", ".jpeg", ".webp" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+
+    private static void RequireAsset(MapProject project, string path)
+    {
+        if (!IsAssetPath(path) || !project.Assets.ContainsKey(path)) Fail($"Отсутствует или недопустим ресурс: {path}.");
+        ImageAsset.Validate(project.GetAsset(path));
+    }
+
+    [DoesNotReturn] private static void Fail(string message) => throw new InvalidDataException(message);
+    [GeneratedRegex("^[a-z0-9][a-z0-9._-]{0,79}$", RegexOptions.CultureInvariant)] private static partial Regex IdPattern();
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$", RegexOptions.CultureInvariant)] private static partial Regex ColorPattern();
+}

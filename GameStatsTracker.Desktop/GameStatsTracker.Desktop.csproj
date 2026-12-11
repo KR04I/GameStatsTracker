@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="BundledMaps\**\*.gstmap" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
@@ -35,6 +36,8 @@
   <ItemGroup>
     <ProjectReference Include="..\GameStatsTracker.Core\GameStatsTracker.Core.csproj" />
     <ProjectReference Include="..\GameStatsTracker.Games.Gta3De\GameStatsTracker.Games.Gta3De.csproj" />
+    <ProjectReference Include="..\GameStatsTracker.Maps.Core\GameStatsTracker.Maps.Core.csproj" />
+    <ProjectReference Include="..\GameStatsTracker.Maps.Avalonia\GameStatsTracker.Maps.Avalonia.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -7,5 +7,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../GameStatsTracker.Games.Gta3De/GameStatsTracker.Games.Gta3De.csproj" />
+    <ProjectReference Include="../GameStatsTracker.Maps.Core/GameStatsTracker.Maps.Core.csproj" />
+    <ProjectReference Include="../GameStatsTracker.MapEditor/GameStatsTracker.MapEditor.csproj" />
+    <ProjectReference Include="../GameStatsTracker.Desktop/GameStatsTracker.Desktop.csproj" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
   </ItemGroup>
 </Project>

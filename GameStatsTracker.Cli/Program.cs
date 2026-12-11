@@ -129,7 +129,7 @@ internal static class Program
         }
         Console.WriteLine($"Спрятанные пакеты: {snapshot.CollectedCount}/{snapshot.TotalCount}");
         Console.WriteLine(snapshot.Source);
-        Console.WriteLine("Номер = порядок создания в скрипте, не ID MapGenie или индекс PICKUPS.");
+        Console.WriteLine("Номер = порядок создания в скрипте, не индекс PICKUPS.");
         foreach (var p in snapshot.Packages)
             Console.WriteLine($"#{p.Number:D3}: {(p.IsCollected ? "собран" : "не собран"),-10} X={p.X} Y={p.Y} Z={p.Z}");
     }

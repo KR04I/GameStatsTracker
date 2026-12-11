@@ -4,4 +4,7 @@
   <Project Path="GameStatsTracker.Desktop/GameStatsTracker.Desktop.csproj" />
   <Project Path="GameStatsTracker.Games.Gta3De/GameStatsTracker.Games.Gta3De.csproj" />
   <Project Path="GameStatsTracker.Tests/GameStatsTracker.Tests.csproj" />
+  <Project Path="GameStatsTracker.Maps.Core/GameStatsTracker.Maps.Core.csproj" />
+  <Project Path="GameStatsTracker.Maps.Avalonia/GameStatsTracker.Maps.Avalonia.csproj" />
+  <Project Path="GameStatsTracker.MapEditor/GameStatsTracker.MapEditor.csproj" />
 </Solution>

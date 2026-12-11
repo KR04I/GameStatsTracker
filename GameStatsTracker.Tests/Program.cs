@@ -167,5 +167,7 @@ finally { File.Delete(temporary); }
 // The reader must never modify its input, including when parsing fails.
 Check(original.SequenceEqual(File.ReadAllBytes(Path.Combine(root, "samples", "E_other_money.sav"))), "Input changed");
 RuntimeChecks.Run(root, Check);
+MapChecks.Run(Check);
+MapUiChecks.Run(Check);
 if (args.Contains("--live")) await RuntimeChecks.RunLiveAsync(Check);
-Console.WriteLine($"PASS: {checks} checks (8 real samples, wallets, CLI reader, save/runtime pickups, malformed saves and memory).");
+Console.WriteLine($"PASS: {checks} checks (8 real samples, wallets, CLI reader, save/runtime pickups, maps, editor and headless UI).");

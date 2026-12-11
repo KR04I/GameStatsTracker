@@ -1,0 +1,66 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GameStatsTracker.MapEditor.EditorWindow" Title="GameStatsTracker — Редактор карт"
+        Width="1500" Height="950" MinWidth="1100" MinHeight="700" Background="#101216">
+  <Grid ColumnDefinitions="250,*,350" RowDefinitions="Auto,*">
+    <Border Grid.Row="0" Grid.ColumnSpan="3" Background="#171A20" Padding="12">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Новая карта" Click="NewClick" />
+        <Button Content="Открыть .gstmap" Click="OpenClick" />
+        <Button Content="Импорт изображения" Click="ImportImageClick" />
+        <Button Content="Сохранить .gstmap" Click="SaveClick" />
+        <Button Content="Включить в поставку" Click="PublishClick" />
+        <Button Content="↶" Click="UndoClick" ToolTip.Tip="Отменить последнее изменение" />
+        <Button Content="↷" Click="RedoClick" ToolTip.Tip="Повторить изменение" />
+        <Button Content="Предпросмотр" Click="PreviewClick" />
+        <Button Content="Проверить" Click="ValidateClick" />
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="1" Grid.Column="0" Background="#171A20" Padding="14">
+      <StackPanel Spacing="10">
+        <TextBlock Text="Карта" FontSize="20" />
+        <TextBlock Text="Игра" Foreground="#8F96A3" />
+        <TextBox x:Name="GameId" Text="gta3-de" />
+        <TextBlock Text="ID карты" Foreground="#8F96A3" />
+        <TextBox x:Name="MapId" Text="liberty-city" />
+        <TextBlock Text="Название" Foreground="#8F96A3" />
+        <TextBox x:Name="MapTitle" Text="Liberty City" />
+        <Separator />
+        <TextBlock Text="Категория для новых маркеров" Foreground="#8F96A3" />
+        <ComboBox x:Name="Category" />
+        <Button Content="Добавить категорию" Click="AddCategoryClick" />
+        <Button Content="Изменить категорию" Click="EditCategoryClick" />
+        <Button Content="Удалить пустую категорию" Click="DeleteCategoryClick" />
+        <CheckBox x:Name="CompleteCatalog" Content="Проверять все объекты каталога" />
+        <Button Content="Загрузить каталог .json" Click="LoadCatalogClick" />
+        <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="#AEB4C0" />
+        <TextBlock Text="Щёлкните по карте для маркера. Маркер можно перетаскивать." TextWrapping="Wrap" Foreground="#8F96A3" />
+        <TextBlock Text="Маркер без привязки не синхронизируется с игрой." TextWrapping="Wrap" Foreground="#8F96A3" />
+      </StackPanel>
+    </Border>
+    <Border Grid.Row="1" Grid.Column="1" Padding="8" Background="#0A0E14">
+      <Panel x:Name="MapHost" />
+    </Border>
+    <Border Grid.Row="1" Grid.Column="2" Background="#171A20" Padding="14">
+      <ScrollViewer>
+        <StackPanel Spacing="8">
+          <TextBlock Text="Маркер" FontSize="20" />
+          <TextBlock Text="Выберите маркер на карте" x:Name="MarkerHint" Foreground="#8F96A3" />
+          <TextBox x:Name="MarkerTitle" PlaceholderText="Название" />
+          <TextBox x:Name="MarkerDescription" PlaceholderText="Описание" AcceptsReturn="True" Height="100" />
+          <ComboBox x:Name="MarkerCategory" />
+          <TextBlock Text="Игровая привязка" Foreground="#8F96A3" />
+          <ComboBox x:Name="CatalogObjects" SelectionChanged="CatalogSelectionChanged" />
+          <TextBox x:Name="BindingKind" PlaceholderText="Тип, например hidden-package" />
+          <TextBox x:Name="BindingId" PlaceholderText="ID, например 30" />
+          <Button Content="Добавить скриншот" Click="AddScreenshotClick" />
+          <Button Content="Сохранить свойства" Click="ApplyMarkerClick" />
+          <Button Content="Удалить маркер" Click="DeleteMarkerClick" />
+          <ItemsControl x:Name="Screenshots" />
+          <Separator />
+          <TextBlock Text="Каталог объектов" FontSize="16" />
+          <TextBlock Text="Выберите объект из каталога либо задайте тип и ID вручную. Очистите оба поля для справочного маркера. Для другой игры можно загрузить её каталог JSON." TextWrapping="Wrap" Foreground="#8F96A3" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</Window>
