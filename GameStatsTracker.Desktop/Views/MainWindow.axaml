@@ -408,7 +408,7 @@
                                     Foreground="#AEB4C0"/>
 
 								<TextBlock
-                                    Text="—"
+                                    Text="{Binding Missions.Progress}"
                                     FontSize="28"
                                     FontWeight="Bold"
                                     Foreground="#FFFFFF"/>
@@ -426,6 +426,39 @@
                             <TextBlock Text="Пакеты: чтение памяти поддерживаемой GTA III DE каждые 250 мс, без модов. Когда игра закрыта — последний .sav. Деньги пока читаются только по сохранению." Foreground="#8F96A3" TextWrapping="Wrap"/>
                             <Button Content="Показать все 100 пакетов" Command="{Binding ShowHiddenPackagesCommand}"
                                     HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="#FFFFFF"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#1A1E26" CornerRadius="14" Padding="24">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Миссии" FontSize="21" FontWeight="SemiBold" Foreground="White"/>
+                            <TextBlock Text="{Binding Missions.Progress}" FontSize="20" Foreground="#75D99A"/>
+                            <TextBlock Text="{Binding Missions.Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                            <TextBlock Text="Статусы берутся из игры. Серый — нет подтверждённых данных. Загрузка старого слота может уменьшить прогресс. Названия локализаций могут отличаться; оригинал указан рядом." Foreground="#8F96A3" TextWrapping="Wrap"/>
+                            <ItemsControl ItemsSource="{Binding Missions.Groups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MissionGroupViewModel">
+                                        <Expander Header="{Binding Title}" HorizontalAlignment="Stretch" Margin="0,4">
+                                            <ItemsControl ItemsSource="{Binding Missions}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:MissionRowViewModel">
+                                                        <Border BorderBrush="{Binding Color}" BorderThickness="3,0,0,0" Background="#20252E" Padding="12" Margin="0,3">
+                                                            <Grid ColumnDefinitions="30,*,Auto" ColumnSpacing="10">
+                                                                <TextBlock Text="{Binding Indicator}" Foreground="{Binding Color}" FontSize="22"/>
+                                                                <StackPanel Grid.Column="1" Spacing="3">
+                                                                    <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                                                                    <TextBlock Text="{Binding Definition.EnglishTitle}" Foreground="#8F96A3" FontSize="11"/>
+                                                                    <TextBlock Text="{Binding Definition.Note}" Foreground="#8F96A3" FontSize="11" TextWrapping="Wrap"/>
+                                                                </StackPanel>
+                                                                <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="{Binding Color}" VerticalAlignment="Center"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Border>
 					<!-- Интерактивная карта -->

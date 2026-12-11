@@ -1,0 +1,128 @@
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using GameStatsTracker.Games.Gta3De.Models;
+using GameStatsTracker.Games.Gta3De.Services;
+
+namespace GameStatsTracker.Games.Gta3De.Readers;
+
+/// <summary>Read-only named DE globals. No save offsets are inferred from runtime addresses.</summary>
+public static class Gta3DeMissionReader
+{
+    private const int MaxMetadata = 16 * 1024 * 1024;
+
+    public static MissionSnapshot ReadSave(byte[] data, string source, string session)
+    {
+        var layout = Gta3DeSaveLayoutReader.Read(data);
+        string text = ExpandMetadata(data.AsSpan(layout.Metadata.DataOffset, layout.Metadata.DataLength));
+        var symbols = ParseSymbols(text);
+        int start = layout.Scripts.DataOffset;
+        int declared = Read32(data.AsSpan(start, layout.Scripts.DataLength), 0);
+        if (declared < 8 || declared > layout.Scripts.DataLength - 12)
+            throw new InvalidDataException("Некорректный размер ScriptSpace сохранения.");
+        var globals = data.AsSpan(start + 12, declared - 8);
+        foreach (var (name, value) in new[] { ("ONE_SIXTEENTH", 0.0625f), ("ONE_THIRTYSECOND", 0.03125f), ("ONE_SIXTYFOURTH", 0.015625f) })
+        {
+            if (!symbols.TryGetValue("MAIN." + name, out var symbol) || symbol.Type != 1 ||
+                BitConverter.Int32BitsToSingle(Read32(globals, symbol.Offset)) != value)
+                throw new InvalidDataException("Не подтверждена база переменных миссий.");
+        }
+        var missions = new List<MissionProgress>();
+        foreach (var mission in Gta3DeMissionCatalog.All)
+        {
+            int? value = null;
+            if (mission.Symbol is { } name && symbols.TryGetValue(name, out var symbol) && symbol.Type == 0)
+            {
+                int raw = Read32(globals, symbol.Offset);
+                // Non-negative pass counters may increase on replay; negative data is never 'not passed'.
+                if (raw >= 0 && raw <= 1000000) value = raw;
+            }
+            missions.Add(new(mission, value));
+        }
+        return new(source, session, missions.AsReadOnly());
+    }
+
+    public static IReadOnlyList<MissionProgress> ParseRuntime(byte[] scriptSpace)
+    {
+        if (scriptSpace.Length < 0x620 || !scriptSpace.AsSpan(0, 3).SequenceEqual(new byte[] { 2, 0, 1 }))
+            throw new InvalidDataException("Неизвестный runtime ScriptSpace миссий.");
+        return Gta3DeMissionCatalog.All.Select(m =>
+        {
+            int? value = m.RuntimeOffset is { } offset ? Read32(scriptSpace, offset) : null;
+            if (value is < 0 or > 1000000) throw new InvalidDataException("Некорректный live-флаг миссии.");
+            return new MissionProgress(m, value);
+        }).ToArray();
+    }
+
+    private static Dictionary<string, (int Offset, int Type)> ParseSymbols(string text)
+    {
+        var result = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
+        bool globals = false;
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.StartsWith("//Globalvariables", StringComparison.Ordinal)) { globals = true; continue; }
+            if (line.StartsWith("//EndGlobalvariables", StringComparison.Ordinal)) { globals = false; continue; }
+            if (!globals || line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal)) continue;
+            var parts = line.Split(',');
+            if (parts.Length != 6 || !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int count) ||
+                !int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int offset) ||
+                !int.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out int type) || offset < 0 || offset % 4 != 0)
+                throw new InvalidDataException("Повреждена таблица переменных миссий.");
+            if (count != 1) continue;
+            if (!result.TryAdd(parts[0].Trim() + "." + parts[1].Trim(), (offset, type)))
+                throw new InvalidDataException("Повторное имя переменной миссии.");
+        }
+        return result;
+    }
+
+    private static string ExpandMetadata(ReadOnlySpan<byte> data)
+    {
+        using var output = new MemoryStream();
+        int cursor = 0;
+        while (cursor < data.Length)
+        {
+            if (data.Length - cursor < 32 || Read32(data, cursor) != unchecked((int)0x9E2A83C1))
+                throw new InvalidDataException("Неизвестный контейнер METADATA.");
+            long blockSize = Read64(data, cursor + 8), compressed = Read64(data, cursor + 16), expanded = Read64(data, cursor + 24);
+            if (blockSize <= 0 || blockSize > MaxMetadata || compressed <= 0 || compressed > data.Length ||
+                expanded <= 0 || expanded > MaxMetadata - output.Length)
+                throw new InvalidDataException("Недопустимые размеры METADATA.");
+            int count = (int)((expanded + blockSize - 1) / blockSize);
+            long headerEnd = (long)cursor + 32 + count * 16L;
+            if (headerEnd + compressed > data.Length) throw new InvalidDataException("Обрезана METADATA.");
+            int position = (int)headerEnd;
+            long totalCompressed = 0, totalExpanded = 0;
+            for (int i = 0; i < count; i++)
+            {
+                long size = Read64(data, cursor + 32 + i * 16), length = Read64(data, cursor + 40 + i * 16);
+                if (size <= 0 || size > compressed - totalCompressed || length <= 0 || length > expanded - totalExpanded)
+                    throw new InvalidDataException("Повреждена таблица сжатия METADATA.");
+                using var input = new MemoryStream(data.Slice(position, (int)size).ToArray());
+                using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+                byte[] buffer = new byte[(int)length];
+                zlib.ReadExactly(buffer);
+                if (zlib.ReadByte() != -1) throw new InvalidDataException("Превышен размер распакованной METADATA.");
+                output.Write(buffer);
+                position += (int)size; totalCompressed += size; totalExpanded += length;
+            }
+            if (totalCompressed != compressed || totalExpanded != expanded) throw new InvalidDataException("Не совпадают размеры METADATA.");
+            cursor = position;
+        }
+        byte[] payload = output.ToArray();
+        if (Read32(payload, 0) != payload.Length - 4) throw new InvalidDataException("Некорректная длина текста METADATA.");
+        return Encoding.Latin1.GetString(payload, 4, payload.Length - 4);
+    }
+
+    private static int Read32(ReadOnlySpan<byte> data, int offset)
+    {
+        if (offset < 0 || offset > data.Length - 4) throw new InvalidDataException("Поле миссии вне границ данных.");
+        return BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4));
+    }
+    private static long Read64(ReadOnlySpan<byte> data, int offset)
+    {
+        if (offset < 0 || offset > data.Length - 8) throw new InvalidDataException("Таблица METADATA вне границ данных.");
+        return BinaryPrimitives.ReadInt64LittleEndian(data.Slice(offset, 8));
+    }
+}

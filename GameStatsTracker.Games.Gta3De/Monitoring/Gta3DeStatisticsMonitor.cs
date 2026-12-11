@@ -4,6 +4,7 @@ using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Games.Gta3De.Models;
 using GameStatsTracker.Games.Gta3De.Runtime;
 using GameStatsTracker.Games.Gta3De.Services;
+using GameStatsTracker.Games.Gta3De.Readers;
 
 namespace GameStatsTracker.Games.Gta3De.Monitoring;
 
@@ -36,6 +37,9 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
     public event Action<string>? MoneyError;
     public event Action<Gta3DeHiddenPackageSnapshot, bool>? PackagesChanged;
     public event Action<string>? PackagesUnavailable;
+    public event Action<MissionSnapshot>? MissionsChanged;
+    public event Action<string>? MissionsUnavailable;
+    private MissionSnapshot? _missions;
 
     public Gta3DeStatisticsMonitor(GameObjectStateStore store)
     {
@@ -83,7 +87,12 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
             _runtimeState = live.State;
             if (_lastRuntimeMessage != live.Message) { Log?.Invoke(live.Message); _lastRuntimeMessage = live.Message; }
             if (live.State == RuntimeReadState.Ready && live.Packages is { } packages)
+            {
+                _missions = _runtime.Missions;
+                if (_missions is not null) MissionsChanged?.Invoke(_missions);
+                else MissionsUnavailable?.Invoke("Ожидание согласованного live-состояния миссий.");
                 Publish(packages, true, live.SessionId ?? "runtime");
+            }
             else
             {
                 if (live.State != RuntimeReadState.NotRunning)
@@ -107,6 +116,15 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
                 MoneyChanged?.Invoke(_money.ReadSnapshot(saved.Path, saved.Data));
                 if (_runtimeState == RuntimeReadState.NotRunning)
                 {
+                    try
+                    {
+                        _missions = Gta3DeMissionReader.ReadSave(saved.Data, "Сохранение · не live", "save:" + saved.Path);
+                        MissionsChanged?.Invoke(_missions);
+                    }
+                    catch (Exception ex) when (ex is IOException or InvalidDataException)
+                    {
+                        _missions = null; MissionsUnavailable?.Invoke("Миссии: " + ex.Message);
+                    }
                     try { Publish(_packages.Parse(saved.Data, saved.Path, saved.WriteTime), false, "save:" + saved.Path); }
                     catch (InvalidDataException ex)
                     {
@@ -160,12 +178,16 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
             live ? "Память игры · live · опрос 250 мс" : "Сохранение · не live",
             StatisticsAvailability.Ready, live ? "Статистика в реальном времени" : $"Состояние сохранения {snapshot.LastWriteTimeUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}",
             snapshot.Packages.Select(p => KeyValuePair.Create(new GameObjectKey("hidden-package", p.Number.ToString(CultureInfo.InvariantCulture)),
-                p.IsCollected ? GameObjectStatus.Completed : GameObjectStatus.Available))));
+                 p.IsCollected ? GameObjectStatus.Completed : GameObjectStatus.Available))
+                .Concat(_missions?.Missions.Select(m => KeyValuePair.Create(new GameObjectKey("mission", m.Definition.Id),
+                    m.IsCompleted switch { true => GameObjectStatus.Completed, false => GameObjectStatus.Available, _ => GameObjectStatus.Unknown }))
+                    ?? [])));
         PackagesChanged?.Invoke(snapshot, live);
     }
 
     private void Unavailable(string message, StatisticsAvailability availability, string source)
     {
+        _missions = null; MissionsUnavailable?.Invoke(message);
         _store.Publish(GameStateSnapshot.Create(Gta3DeObjectCatalog.GameId, "", source, availability, message, []));
         PackagesUnavailable?.Invoke(message);
     }

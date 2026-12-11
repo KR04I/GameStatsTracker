@@ -4,7 +4,11 @@ namespace GameStatsTracker.Games.Gta3De.Readers;
 
 internal readonly record struct SaveBlockRange(int DataOffset, int DataLength);
 
-internal sealed record Gta3DeSaveLayout(SaveBlockRange Pickups, SaveBlockRange PlayerInfo);
+internal sealed record Gta3DeSaveLayout(SaveBlockRange Pickups, SaveBlockRange PlayerInfo)
+{
+    public SaveBlockRange Metadata { get; init; }
+    public SaveBlockRange Scripts { get; init; }
+}
 
 /// <summary>
 /// Walks the revision-16 DE block chain. Absolute offsets and distances from EOF
@@ -81,7 +85,11 @@ internal static class Gta3DeSaveLayoutReader
         if (playerInfo.DataLength < 0x1B)
             throw new InvalidDataException("Блок PlayerInfo слишком короткий.");
 
-        return new Gta3DeSaveLayout(pickups, playerInfo);
+        return new Gta3DeSaveLayout(pickups, playerInfo)
+        {
+            Metadata = new(metadataLengthOffset + 4, metadataLength),
+            Scripts = new(scriptsOffset + 8, scriptsLength)
+        };
     }
 
     private static int ReadInt32(byte[] data, int offset)

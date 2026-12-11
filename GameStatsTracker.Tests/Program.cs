@@ -167,6 +167,7 @@ finally { File.Delete(temporary); }
 // The reader must never modify its input, including when parsing fails.
 Check(original.SequenceEqual(File.ReadAllBytes(Path.Combine(root, "samples", "E_other_money.sav"))), "Input changed");
 RuntimeChecks.Run(root, Check);
+MissionChecks.Run(root, Check);
 MapChecks.Run(Check);
 MapUiChecks.Run(Check);
 if (args.Contains("--live")) await RuntimeChecks.RunLiveAsync(Check);

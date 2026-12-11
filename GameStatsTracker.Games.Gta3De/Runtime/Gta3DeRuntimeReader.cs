@@ -3,12 +3,14 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using GameStatsTracker.Games.Gta3De.Models;
+using GameStatsTracker.Games.Gta3De.Readers;
 
 namespace GameStatsTracker.Games.Gta3De.Runtime;
 
 /// <summary>Call from a single background worker. Owns read-only handles; no game modifications.</summary>
 public sealed class Gta3DeRuntimeReader : IDisposable
 {
+    public MissionSnapshot? Missions { get; private set; }
     private ReadOnlyGameProcess? _process;
     private Gta3DeRuntimeProfile? _profile;
     private DateTime _retryAfter;
@@ -22,6 +24,7 @@ public sealed class Gta3DeRuntimeReader : IDisposable
     public Gta3DeRuntimeResult Read()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        Missions = null;
         if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)
             return new(RuntimeReadState.Unavailable, "Live-чтение GTA III DE требует Windows x64.");
         try
@@ -63,7 +66,17 @@ public sealed class Gta3DeRuntimeReader : IDisposable
                 return new(RuntimeReadState.Loading, "Игра загружается; ожидание согласованного состояния.", session);
 
             IReadOnlyList<HiddenPackageProgress> packages;
-            try { packages = ReadConsistent(profile, _process.Read); }
+            try
+            {
+                packages = ReadConsistent(profile, _process.Read);
+                // Mission support must never disable the independently validated package reader.
+                try
+                {
+                    var missions = ReadMissionsConsistent(profile, _process.Read);
+                    Missions = new("Память игры · live", session, missions);
+                }
+                catch (InvalidDataException) { Missions = null; }
+            }
             catch (InvalidDataException ex)
             {
                 return new(RuntimeReadState.Loading, $"Ожидание согласованного live-состояния: {ex.Message}", session);
@@ -110,6 +123,19 @@ public sealed class Gta3DeRuntimeReader : IDisposable
         _profile = null;
         _lastStart = null;
         _wasLoading = false;
+    }
+
+    public static IReadOnlyList<MissionProgress> ReadMissionsConsistent(Gta3DeRuntimeProfile profile, Func<int, int, byte[]> read)
+    {
+        byte loading = read(profile.LoadingRva, 1)[0], start = read(profile.StartRva, 1)[0];
+        if (loading != 0 || start > 1 ||
+            !read(profile.ScriptSpaceRva + 0x575C, 7).SequenceEqual(new byte[] { 0xA4, 3, 0x4D, 0x41, 0x49, 0x4E, 0 }))
+            throw new InvalidDataException("Миссии недоступны во время загрузки MAIN.");
+        var first = Gta3DeMissionReader.ParseRuntime(read(profile.ScriptSpaceRva, 0x620));
+        var second = Gta3DeMissionReader.ParseRuntime(read(profile.ScriptSpaceRva, 0x620));
+        if (!first.SequenceEqual(second) || read(profile.LoadingRva, 1)[0] != loading || read(profile.StartRva, 1)[0] != start)
+            throw new InvalidDataException("Миссии изменились во время чтения.");
+        return second;
     }
 
     public void Dispose()

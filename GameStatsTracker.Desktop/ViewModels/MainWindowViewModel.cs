@@ -22,6 +22,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private InteractiveMapWindow? _mapWindow;
     private bool _disposed;
     public HiddenPackagesViewModel HiddenPackages { get; } = new();
+    public MissionsViewModel Missions { get; } = new();
 
     [ObservableProperty] private bool isGamesPage = true;
     [ObservableProperty] private bool isGameDetailsPage;
@@ -36,6 +37,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public MainWindowViewModel()
     {
         _monitor = new(_states);
+        _monitor.MissionsChanged += snapshot => OnUi(() => Missions.Apply(snapshot));
+        _monitor.MissionsUnavailable += message => OnUi(() => Missions.SetUnavailable(message));
         _monitor.Log += message => OnUi(() => AppendLog(message));
         _monitor.PackagesChanged += (snapshot, live) => OnUi(() => HiddenPackages.Apply(snapshot, live));
         _monitor.PackagesUnavailable += error => OnUi(() => HiddenPackages.SetError(error));
