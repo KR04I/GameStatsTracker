@@ -114,9 +114,10 @@ internal static class MapChecks
             Reject(() => ImageAsset.Validate(huge), "Oversized image header accepted");
 
             var catalog = Gta3DeObjectCatalog.Create();
-            check(catalog.Objects.Count == 100 && catalog.Objects[29].ObjectId == "30", "Adapter catalog unstable");
+            check(catalog.Objects.Count(o => o.Kind == "hidden-package") == 100 && catalog.Objects[29].ObjectId == "30", "Adapter catalog unstable");
             check(MapValidation.CheckCatalog(project.Document, catalog, false).Count == 0, "Valid partial map rejected");
-            check(MapValidation.CheckCatalog(project.Document, catalog, true).Count == 99, "Incomplete map passed completeness check");
+            check(MapValidation.CheckCatalog(project.Document, catalog, true).Count == catalog.Objects.Count(o => o.Members is null) - 1,
+                "Incomplete map passed completeness check");
             var unknown = Project(); unknown.Document.Markers[0].Binding = new("hidden-package", "101");
             check(MapValidation.CheckCatalog(unknown.Document, catalog, false).Count == 1, "Unknown object passed catalog check");
 

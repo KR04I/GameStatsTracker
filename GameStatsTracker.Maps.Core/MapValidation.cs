@@ -39,6 +39,14 @@ public static partial class MapValidation
                 (binding.Kind is null || !IdPattern().IsMatch(binding.Kind) || string.IsNullOrWhiteSpace(binding.ObjectId) ||
                  binding.ObjectId.Length > 160 || binding.CatalogVersion < 1 || !bindings.Add(new(binding.Kind, binding.ObjectId))))
                 Fail("Некорректная или дублирующая привязка синхронизации.");
+            if (marker.Binding is { Members: { } members } group)
+            {
+                if (members.Count is < 1 or > 200 || group.Title?.Length > 200 ||
+                    members.Any(m => m is null || !IdPattern().IsMatch(m.Kind ?? "") || string.IsNullOrWhiteSpace(m.ObjectId) ||
+                        m.ObjectId.Length > 160 || string.IsNullOrWhiteSpace(m.Title) || m.Title.Length > 200) ||
+                    members.Select(m => new GameObjectKey(m.Kind, m.ObjectId)).Distinct().Count() != members.Count)
+                    Fail("Некорректный состав группы маркера.");
+            }
         }
     }
 
@@ -52,12 +60,17 @@ public static partial class MapValidation
             if (marker.Binding is { } binding)
             {
                 var key = new GameObjectKey(binding.Kind, binding.ObjectId);
+                var definition = catalog.Objects.FirstOrDefault(o => o.Kind == binding.Kind && o.ObjectId == binding.ObjectId);
                 if (binding.CatalogVersion != catalog.Version || !keys.Contains(key))
                     errors.Add($"{marker.Title}: неизвестный объект или версия каталога.");
+                if (definition is not null && !(definition.Members ?? []).Select(m => (m.Kind, m.ObjectId))
+                    .SequenceEqual((binding.Members ?? []).Select(m => (m.Kind, m.ObjectId))))
+                    errors.Add($"{marker.Title}: состав группы не соответствует каталогу. Выберите привязку заново.");
                 if (!used.Add(key)) errors.Add($"Повторная привязка: {binding.Kind}/{binding.ObjectId}.");
+                foreach (var member in binding.Members ?? []) used.Add(new(member.Kind, member.ObjectId));
             }
         if (requireComplete)
-            foreach (var missing in catalog.Objects.Where(o => !used.Contains(new(o.Kind, o.ObjectId))))
+            foreach (var missing in catalog.Objects.Where(o => o.Members is null && !used.Contains(new(o.Kind, o.ObjectId))))
                 errors.Add($"Не размещён: {missing.Title}.");
         return errors;
     }

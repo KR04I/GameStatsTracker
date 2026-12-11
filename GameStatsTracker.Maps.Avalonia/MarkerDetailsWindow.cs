@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using GameStatsTracker.Maps.Core;
+using GameStatsTracker.Core.Statistics;
+using Avalonia.Media;
 
 namespace GameStatsTracker.Maps.Avalonia;
 
@@ -10,6 +12,29 @@ public sealed class MarkerDetailsWindow : Window
 {
     private readonly List<Bitmap> _images = [];
     private readonly TextBlock _state = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
+    private readonly StackPanel _progress = new() { Spacing = 6 };
+    public void SetProgress(MapDocument map, MapMarker marker, GameStateSnapshot? snapshot)
+    {
+        _progress.Children.Clear();
+        foreach (var (item, status) in MarkerState.Details(map, marker, snapshot))
+        {
+            bool mission = item.Kind == "mission";
+            string text = status switch
+            {
+                GameObjectStatus.Completed => mission ? "✓ Пройдено" : "✓ Собран / выполнен",
+                GameObjectStatus.Available => mission ? "✗ Не пройдено" : "✗ Не собран / не выполнен",
+                _ => "— Нет данных"
+            };
+            var color = new SolidColorBrush(Color.Parse(status switch
+            { GameObjectStatus.Completed => "#75D99A", GameObjectStatus.Available => "#FF647C", _ => "#8F96A3" }));
+            _progress.Children.Add(new Border
+            {
+                BorderBrush = color, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10),
+                Background = new SolidColorBrush(Color.Parse("#20252E")),
+                Child = new TextBlock { Text = item.Title + "\n" + text, Foreground = color, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap }
+            });
+        }
+    }
     public void SetState(string text) => _state.Text = text;
 
     public MarkerDetailsWindow(MapProject project, MapMarker marker, string state, Action? hide = null)
@@ -19,6 +44,7 @@ public sealed class MarkerDetailsWindow : Window
         content.Children.Add(new TextBlock { Text = marker.Title, FontSize = 23, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
         content.Children.Add(new TextBlock { Text = project.Document.Categories.FirstOrDefault(c => c.Id == marker.CategoryId)?.Title });
         SetState(state); content.Children.Add(_state);
+        content.Children.Add(_progress);
         content.Children.Add(new TextBlock { Text = marker.Description, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
         foreach (string path in marker.Screenshots)
         {

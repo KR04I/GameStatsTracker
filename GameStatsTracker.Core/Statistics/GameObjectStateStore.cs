@@ -43,5 +43,8 @@ public sealed class GameObjectStateStore
     }
 }
 
-public sealed record GameObjectDefinition(string Kind, string ObjectId, string Title);
+public sealed record GameObjectDefinition(string Kind, string ObjectId, string Title)
+{
+    public IReadOnlyList<GameObjectDefinition>? Members { get; init; }
+}
 public sealed record GameObjectCatalog(string GameId, int Version, IReadOnlyList<GameObjectDefinition> Objects);

@@ -36,7 +36,13 @@ public sealed class MapMarker
     public ProgressBinding? Binding { get; set; }
 }
 
-public sealed record ProgressBinding(string Kind, string ObjectId, int CatalogVersion = 1);
+public sealed record ProgressBinding(string Kind, string ObjectId, int CatalogVersion = 1)
+{
+    public List<BoundMapObject>? Members { get; init; }
+    public string? Title { get; init; }
+}
+
+public sealed record BoundMapObject(string Kind, string ObjectId, string Title);
 
 /// <summary>Author content only. Never contains a user's progress, hidden markers or filters.</summary>
 public sealed class MapProject(MapDocument document, Dictionary<string, byte[]> assets)
@@ -66,7 +72,22 @@ public static class MarkerState
         if (marker.Binding is not { } binding || snapshot is null || snapshot.GameId != map.GameId ||
             snapshot.Availability != StatisticsAvailability.Ready || binding.CatalogVersion != snapshot.CatalogVersion)
             return GameObjectStatus.Unknown;
+        if (binding.Members is { Count: > 0 } members)
+        {
+            var states = members.Select(m => snapshot.Objects.GetValueOrDefault(new(m.Kind, m.ObjectId), GameObjectStatus.Unknown)).ToArray();
+            if (states.Any(s => s == GameObjectStatus.Unknown)) return GameObjectStatus.Unknown;
+            return states.All(s => s == GameObjectStatus.Completed) ? GameObjectStatus.Completed : GameObjectStatus.Available;
+        }
         return snapshot.Objects.GetValueOrDefault(new(binding.Kind, binding.ObjectId), GameObjectStatus.Unknown);
+    }
+
+    public static IReadOnlyList<(BoundMapObject Object, GameObjectStatus Status)> Details(MapDocument map, MapMarker marker, GameStateSnapshot? snapshot)
+    {
+        if (marker.Binding is not { } binding) return [];
+        var members = binding.Members ?? [new(binding.Kind, binding.ObjectId, binding.Title ?? marker.Title)];
+        bool ready = snapshot is not null && snapshot.GameId == map.GameId && snapshot.Availability == StatisticsAvailability.Ready &&
+            snapshot.CatalogVersion == binding.CatalogVersion;
+        return members.Select(m => (m, ready ? snapshot!.Objects.GetValueOrDefault(new(m.Kind, m.ObjectId), GameObjectStatus.Unknown) : GameObjectStatus.Unknown)).ToArray();
     }
 
     public static string Text(GameObjectStatus status) => status switch

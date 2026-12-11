@@ -143,7 +143,11 @@ public sealed class InteractiveMapWindow : Window
         _progress.Text = snapshot?.Availability == StatisticsAvailability.Ready
             ? $"Выполнено {completed} / {bound}" + (known < bound ? $" · нет данных: {bound - known}" : "") : $"— / {bound}";
             foreach (var pair in _cards)
-                if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker) pair.Value.SetState(StateText(marker));
+                if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
+                {
+                    pair.Value.SetState(StateText(marker));
+                    pair.Value.SetProgress(_project.Document, marker, snapshot);
+                }
         }
         FillMarkers();
     }
@@ -168,6 +172,7 @@ public sealed class InteractiveMapWindow : Window
         {
             var card = new MarkerDetailsWindow(_project, marker, StateText(marker), () =>
             { _preferences.HiddenMarkers.Add(marker.Id); ChangedPreferences(); });
+            card.SetProgress(_project.Document, marker, _states.Get(_gameId));
             _cards.Add(marker.Id, card); card.Closed += (_, _) => _cards.Remove(marker.Id); card.Show(this);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException) { _message.Text = ex.Message; }

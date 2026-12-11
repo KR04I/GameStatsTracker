@@ -84,10 +84,15 @@ public static class Gta3DeMissionCatalog
         result.Add(new("mayhem", "Внедорожные испытания", "Внедорожные испытания", "Многоэтажный переполох", "Multistorey Mayhem",
             "MAIN.FLAG_MAYHEM_MISSION1_PASSED", 0x614));
         string[] rc = ["Уничтожение Диабло|Diablo Destruction", "Резня мафии|Mafia Massacre", "Переполох в казино|Casino Calamity", "Буйство Румпо|Rumpo Rampage"];
+        // RC1/RC2: DE symbol indices 1660/1664 + 8-byte runtime header.
+        // Also match autosplitter 0x4E19BC0/4 - 0x4E19540 + 4 (1.112+).
+        // RC3/RC4 remain disabled independently: their title mapping is disputed.
         for (int i = 0; i < rc.Length; i++)
         {
             var n = rc[i].Split('|'); result.Add(new("rc-" + (i + 1), "Радиоуправляемые машинки", "RC Toyz", n[0], n[1],
-                $"MAIN.FLAG_RC{i + 1}_PASSED", null, "Save: по имени переменной. Live: соответствие RC3/RC4 требует проверки."));
+                $"MAIN.FLAG_RC{i + 1}_PASSED", i < 2 ? 0x684 + i * 4 : null,
+                i < 2 ? "Статус прохождения: сохранение или память игры (live, поддерживаемая сборка)."
+                    : "Сохранение: по имени переменной. Live: соответствие названий RC3/RC4 ещё не подтверждено."));
         }
         for (int i = 1; i <= 20; i++)
             result.Add(new("jump-" + i, "Уникальные прыжки", "Уникальные прыжки", "Уникальный прыжок №" + i,

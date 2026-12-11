@@ -10,6 +10,7 @@ namespace GameStatsTracker.Games.Gta3De.Readers;
 /// <summary>Read-only named DE globals. No save offsets are inferred from runtime addresses.</summary>
 public static class Gta3DeMissionReader
 {
+    public const int RuntimeReadLength = 0x68C; // Through RC2, including its complete 4-byte counter.
     private const int MaxMetadata = 16 * 1024 * 1024;
 
     public static MissionSnapshot ReadSave(byte[] data, string source, string session)
@@ -45,7 +46,7 @@ public static class Gta3DeMissionReader
 
     public static IReadOnlyList<MissionProgress> ParseRuntime(byte[] scriptSpace)
     {
-        if (scriptSpace.Length < 0x620 || !scriptSpace.AsSpan(0, 3).SequenceEqual(new byte[] { 2, 0, 1 }))
+        if (scriptSpace.Length < RuntimeReadLength || !scriptSpace.AsSpan(0, 3).SequenceEqual(new byte[] { 2, 0, 1 }))
             throw new InvalidDataException("Неизвестный runtime ScriptSpace миссий.");
         return Gta3DeMissionCatalog.All.Select(m =>
         {

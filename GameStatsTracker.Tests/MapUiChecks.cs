@@ -55,14 +55,52 @@ internal static class MapUiChecks
         window.Close(); view.Dispose();
 
         var editor = new EditorWindow(); editor.Show(); Dispatcher.UIThread.RunJobs();
-        check(editor.FindControl<TextBox>("GameId")?.Text == "gta3-de" && editor.FindControl<ComboBox>("CatalogObjects")?.ItemCount == 100,
+        check(editor.FindControl<TextBox>("GameId")?.Text == "gta3-de" && editor.FindControl<ComboBox>("CatalogObjects")?.ItemCount > 200,
             "Editor XAML/catalog initialization");
         editor.Close(); Dispatcher.UIThread.RunJobs();
         var card = new MarkerDetailsWindow(project, marker, "Тест"); card.Show(); Dispatcher.UIThread.RunJobs(); card.Close();
         check(true, "Marker details screenshot decoding");
+        var objectCatalog = GameStatsTracker.Games.Gta3De.Services.Gta3DeObjectCatalog.Create();
+        var joey = objectCatalog.Objects.Single(o => o.Kind == "mission-group" && o.Members!.Any(m => m.ObjectId == "joey-1"));
+        var missionMap = project.Clone();
+        var contactMarker = missionMap.Document.Markers[0];
+        contactMarker.Binding = new("mission-group", joey.ObjectId)
+        {
+            Title = joey.Title, Members = joey.Members!.Select(m => new BoundMapObject(m.Kind, m.ObjectId, m.Title)).ToList()
+        };
+        var jumpMarker = missionMap.Document.Markers[1];
+        jumpMarker.Binding = new("mission", "jump-7") { Title = "Уникальный прыжок №7" };
+        MapValidation.Validate(missionMap);
+        check(MapValidation.CheckCatalog(missionMap.Document, objectCatalog, false).Count == 0, "Mission group rejected by catalog");
+        var missionObjects = joey.Members!.Select(m => KeyValuePair.Create(new GameObjectKey(m.Kind, m.ObjectId),
+            m.ObjectId == "joey-1" ? GameObjectStatus.Completed : GameObjectStatus.Available))
+            .Append(KeyValuePair.Create(new GameObjectKey("mission", "jump-7"), GameObjectStatus.Completed));
+        var missionState = GameStateSnapshot.Create("gta3-de", "test", "test", StatisticsAvailability.Ready, "test", missionObjects);
+        check(MarkerState.Details(missionMap.Document, contactMarker, missionState).Count == 6, "Contact card does not contain exactly Joey's missions");
+        check(MarkerState.Details(missionMap.Document, jumpMarker, missionState).Single().Object.ObjectId == "jump-7", "Individual jump expanded to all jumps");
+        check(MarkerState.Resolve(missionMap.Document, contactMarker, missionState) == GameObjectStatus.Available, "Partially completed group marked complete");
+        check(MarkerState.Resolve(missionMap.Document, jumpMarker, missionState) == GameObjectStatus.Completed, "Individual jump state missing");
+        check(MarkerState.Details(missionMap.Document, contactMarker, missionState with { Availability = StatisticsAvailability.Loading })
+            .All(d => d.Status == GameObjectStatus.Unknown), "Loading mission group reported red/green");
+        var missionCard = new MarkerDetailsWindow(missionMap, contactMarker, "test");
+        missionCard.SetProgress(missionMap.Document, contactMarker, missionState); missionCard.Show(); Dispatcher.UIThread.RunJobs();
+        check(missionCard.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text?.Contains("✓ Пройдено") == true) == 1,
+            "Mission card completion label/checkmark");
+        check(missionCard.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text?.Contains("✗ Не пройдено") == true) == 5,
+            "Mission card incomplete rows");
+        missionCard.SetProgress(missionMap.Document, contactMarker, null);
+        check(missionCard.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text?.Contains("Нет данных") == true) == 6,
+            "Open mission card did not refresh unknown states");
+        missionCard.Close();
         string directory = Path.Combine(AppContext.BaseDirectory, "map-ui-" + Guid.NewGuid().ToString("N"));
         string mapDirectory = Path.Combine(directory, BundledMapCatalog.FolderName);
         Directory.CreateDirectory(mapDirectory);
+        string groupPath = Path.Combine(mapDirectory, "group-roundtrip.gstmap");
+        MapPackage.Save(groupPath, missionMap);
+        var loadedGroup = MapPackage.Load(groupPath);
+        check(loadedGroup.Document.Markers[0].Binding?.Members?.Count == 6 && loadedGroup.Document.Markers[1].Binding?.ObjectId == "jump-7",
+            "Mission/jump bindings lost on package roundtrip");
+        File.Delete(groupPath);
         var catalog = new BundledMapCatalog(directory);
         var published = catalog.Publish(project);
         check(File.Exists(published.Path) && catalog.List("gta3-de").Count == 1, "Developer publication/game binding");

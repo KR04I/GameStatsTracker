@@ -97,6 +97,7 @@ public sealed class MapView : Control, IDisposable
                 GameObjectStatus.Completed => "#45C987",
                 GameObjectStatus.Discovered => "#71B5FF",
                 GameObjectStatus.Unknown when marker.Binding is not null => "#8392A6",
+                GameObjectStatus.Available when marker.Binding?.Kind is "mission" or "mission-group" => "#FF647C",
                 _ => category?.Color ?? "#E6A15C"
             };
             context.DrawEllipse(new SolidColorBrush(Color.Parse(color)),

@@ -58,7 +58,7 @@
           <ItemsControl x:Name="Screenshots" />
           <Separator />
           <TextBlock Text="Каталог объектов" FontSize="16" />
-          <TextBlock Text="Выберите объект из каталога либо задайте тип и ID вручную. Очистите оба поля для справочного маркера. Для другой игры можно загрузить её каталог JSON." TextWrapping="Wrap" Foreground="#8F96A3" />
+          <TextBlock Text="Выберите отдельное задание/прыжок либо «Все миссии: персонаж» для группы. Нажмите «Сохранить свойства». Карточка покажет только выбранные объекты. Очистите тип и ID для справочного маркера." TextWrapping="Wrap" Foreground="#8F96A3" />
         </StackPanel>
       </ScrollViewer>
     </Border>

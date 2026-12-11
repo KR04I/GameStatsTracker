@@ -97,7 +97,14 @@ public partial class EditorWindow : Window
                 marker.Description = MarkerDescription.Text ?? "";
                 marker.CategoryId = MarkerCategory.SelectedItem as string ?? "";
                 int version = marker.Binding is { } old && old.Kind == kind && old.ObjectId == id ? old.CatalogVersion : 1;
-                marker.Binding = string.IsNullOrEmpty(kind) ? null : new(kind, id, _catalog?.GameId == gameId ? _catalog.Version : version);
+                var definition = _catalog?.GameId == gameId ? _catalog.Objects.FirstOrDefault(o => o.Kind == kind && o.ObjectId == id) : null;
+                var previous = marker.Binding;
+                marker.Binding = string.IsNullOrEmpty(kind) ? null : new(kind, id, _catalog?.GameId == gameId ? _catalog.Version : version)
+                {
+                    Title = definition?.Title ?? (previous?.Kind == kind && previous.ObjectId == id ? previous.Title : null),
+                    Members = definition?.Members?.Select(m => new BoundMapObject(m.Kind, m.ObjectId, m.Title)).ToList()
+                        ?? (previous?.Kind == kind && previous.ObjectId == id ? previous.Members : null)
+                };
             }
         });
         if (_catalog?.GameId != gameId) _catalog = gameId == "gta3-de" ? Gta3DeObjectCatalog.Create() : null;
@@ -344,14 +351,21 @@ public partial class EditorWindow : Window
         var complete = new CheckBox { Content = "Тест: все привязанные маркеры выполнены", Margin = new Thickness(10) };
         void State()
         {
-            var objects = project.Document.Markers.Where(m => m.Binding is not null).ToDictionary(
-                m => new GameObjectKey(m.Binding!.Kind, m.Binding.ObjectId),
+            var objects = project.Document.Markers.SelectMany(m => MarkerState.Details(project.Document, m, null))
+                .Select(d => new GameObjectKey(d.Object.Kind, d.Object.ObjectId)).Distinct().ToDictionary(
+                key => key,
                 _ => complete.IsChecked == true ? GameObjectStatus.Completed : GameObjectStatus.Available);
             view.SetState(GameStateSnapshot.Create(project.Document.GameId, "preview", "Тест редактора", StatisticsAvailability.Ready, "Тест", objects));
         }
         complete.IsCheckedChanged += (_, _) => State(); State();
-        view.MarkerClicked += m => new MarkerDetailsWindow(project, m,
-            "Предпросмотр · " + (complete.IsChecked == true ? "Выполнен" : "Не выполнен")).Show(window);
+        view.MarkerClicked += m =>
+        {
+            var card = new MarkerDetailsWindow(project, m, "Предпросмотр");
+            var objects = MarkerState.Details(project.Document, m, null).Select(d => KeyValuePair.Create(
+                new GameObjectKey(d.Object.Kind, d.Object.ObjectId), complete.IsChecked == true ? GameObjectStatus.Completed : GameObjectStatus.Available));
+            card.SetProgress(project.Document, m, GameStateSnapshot.Create(project.Document.GameId, "preview", "Тест", StatisticsAvailability.Ready, "Тест", objects));
+            card.Show(window);
+        };
         var layout = new DockPanel(); DockPanel.SetDock(complete, Dock.Top); layout.Children.Add(complete); layout.Children.Add(view);
         window.Content = layout; window.Closed += (_, _) => view.Dispose(); window.Show(this);
     });

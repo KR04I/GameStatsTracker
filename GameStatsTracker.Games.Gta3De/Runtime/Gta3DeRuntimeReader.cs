@@ -131,8 +131,8 @@ public sealed class Gta3DeRuntimeReader : IDisposable
         if (loading != 0 || start > 1 ||
             !read(profile.ScriptSpaceRva + 0x575C, 7).SequenceEqual(new byte[] { 0xA4, 3, 0x4D, 0x41, 0x49, 0x4E, 0 }))
             throw new InvalidDataException("Миссии недоступны во время загрузки MAIN.");
-        var first = Gta3DeMissionReader.ParseRuntime(read(profile.ScriptSpaceRva, 0x620));
-        var second = Gta3DeMissionReader.ParseRuntime(read(profile.ScriptSpaceRva, 0x620));
+        var first = Gta3DeMissionReader.ParseRuntime(read(profile.ScriptSpaceRva, Gta3DeMissionReader.RuntimeReadLength));
+        var second = Gta3DeMissionReader.ParseRuntime(read(profile.ScriptSpaceRva, Gta3DeMissionReader.RuntimeReadLength));
         if (!first.SequenceEqual(second) || read(profile.LoadingRva, 1)[0] != loading || read(profile.StartRva, 1)[0] != start)
             throw new InvalidDataException("Миссии изменились во время чтения.");
         return second;
