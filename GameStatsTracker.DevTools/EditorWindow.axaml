@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="GameStatsTracker.MapEditor.EditorWindow" Title="GameStatsTracker — Редактор карт"
+        x:Class="GameStatsTracker.DevTools.EditorWindow" Title="GameStatsTracker — Редактор карт"
         Width="1500" Height="950" MinWidth="1100" MinHeight="700" Background="#101216">
   <Grid ColumnDefinitions="250,*,350" RowDefinitions="Auto,*">
     <Border Grid.Row="0" Grid.ColumnSpan="3" Background="#171A20" Padding="12">

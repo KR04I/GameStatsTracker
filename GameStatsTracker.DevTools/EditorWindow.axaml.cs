@@ -14,7 +14,7 @@ using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Maps.Avalonia;
 using GameStatsTracker.Maps.Core;
 
-namespace GameStatsTracker.MapEditor;
+namespace GameStatsTracker.DevTools;
 
 public partial class EditorWindow : Window
 {

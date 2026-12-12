@@ -1,7 +1,7 @@
 using Avalonia;
 using System;
 
-namespace GameStatsTracker.MapEditor;
+namespace GameStatsTracker.DevTools;
 
 internal static class Program
 {

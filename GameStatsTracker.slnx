@@ -6,5 +6,5 @@
   <Project Path="GameStatsTracker.Tests/GameStatsTracker.Tests.csproj" />
   <Project Path="GameStatsTracker.Maps.Core/GameStatsTracker.Maps.Core.csproj" />
   <Project Path="GameStatsTracker.Maps.Avalonia/GameStatsTracker.Maps.Avalonia.csproj" />
-  <Project Path="GameStatsTracker.MapEditor/GameStatsTracker.MapEditor.csproj" />
+  <Project Path="GameStatsTracker.DevTools/GameStatsTracker.DevTools.csproj" />
 </Solution>

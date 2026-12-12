@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using GameStatsTracker.Maps.Core;
 
-namespace GameStatsTracker.MapEditor;
+namespace GameStatsTracker.DevTools;
 
 /// <summary>Copy-on-write commands; failed validation never corrupts the current draft.</summary>
 public sealed class EditorSession

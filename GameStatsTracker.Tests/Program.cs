@@ -170,5 +170,12 @@ RuntimeChecks.Run(root, Check);
 MissionChecks.Run(root, Check);
 MapChecks.Run(Check);
 MapUiChecks.Run(Check);
+AchievementUiChecks.Run(Check);
+DevToolsChecks.Run(Check);
+// Headless UI installs a dispatcher context; asynchronous network/cache checks do not run a UI loop.
+SynchronizationContext.SetSynchronizationContext(null);
+await SteamChecks.RunAsync(Check);
+await SteamCommunityChecks.RunAsync(Check);
+if (args.Contains("--steam-live")) await SteamCommunityChecks.RunLiveAsync(Check);
 if (args.Contains("--live")) await RuntimeChecks.RunLiveAsync(Check);
 Console.WriteLine($"PASS: {checks} checks (8 real samples, wallets, CLI reader, save/runtime pickups, maps, editor and headless UI).");

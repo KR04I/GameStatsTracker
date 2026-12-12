@@ -5,7 +5,7 @@
 - `GameStatsTracker.Maps.Core` — формат карты, проверка содержимого, локальный
   `.gstmap`-пакет, библиотека установленных карт и настройки видимости;
 - `GameStatsTracker.Maps.Avalonia` — локальный просмотрщик изображения и маркеров;
-- `GameStatsTracker.MapEditor` — отдельное desktop-приложение разработчика для
+- `GameStatsTracker.DevTools` — отдельное desktop-приложение разработчика для
   создания карт, категорий и маркеров.
 
 ## Формат
@@ -73,7 +73,7 @@ Desktop автоматически загружает карты поставк�
 Из корня репозитория:
 
 ```powershell
-dotnet run --project GameStatsTracker.MapEditor
+dotnet run --project GameStatsTracker.DevTools
 dotnet run --project GameStatsTracker.Desktop
 ```
 
@@ -82,7 +82,7 @@ dotnet run --project GameStatsTracker.Desktop
 
 ```powershell
 dotnet build GameStatsTracker.slnx -p:OutputPath=bin/Verification/
-dotnet GameStatsTracker.MapEditor/bin/Verification/GameStatsTracker.MapEditor.dll
+dotnet GameStatsTracker.DevTools/bin/Verification/GameStatsTracker.DevTools.dll
 dotnet GameStatsTracker.Desktop/bin/Verification/GameStatsTracker.Desktop.dll
 dotnet GameStatsTracker.Tests/bin/Verification/GameStatsTracker.Tests.dll
 ```
@@ -147,7 +147,7 @@ UI выбора игр Desktop сейчас содержит только реа
 
 ```powershell
 dotnet publish GameStatsTracker.Desktop -c Release -o artifacts/tracker
-dotnet publish GameStatsTracker.MapEditor -c Release -o artifacts/map-editor
+dotnet publish GameStatsTracker.DevTools -c Release -o artifacts/devtools
 ```
 
 Desktop не ссылается на редактор. Общий renderer имеет жесты, которые включает

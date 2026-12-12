@@ -19,10 +19,13 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly GameObjectStateStore _states = new();
     private readonly Gta3DeStatisticsMonitor _monitor;
     private HiddenPackagesWindow? _packagesWindow;
+    private MissionsWindow? _missionsWindow;
+    private AchievementsWindow? _achievementsWindow;
     private InteractiveMapWindow? _mapWindow;
     private bool _disposed;
     public HiddenPackagesViewModel HiddenPackages { get; } = new();
     public MissionsViewModel Missions { get; } = new();
+    public SteamViewModel Steam { get; } = new();
 
     [ObservableProperty] private bool isGamesPage = true;
     [ObservableProperty] private bool isGameDetailsPage;
@@ -65,8 +68,27 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         SelectedGame = game; IsGamesPage = IsLogsPage = false; IsGameDetailsPage = true;
         AppendLog($"Открыта игра: {game.Title} ({game.Edition})."); _monitor.Refresh();
+        if (Steam.RefreshCommand.CanExecute(null)) Steam.RefreshCommand.Execute(null);
     }
     [RelayCommand] private void Refresh() => _monitor.Refresh();
+    [RelayCommand]
+    private void ShowAchievements()
+    {
+        if (_achievementsWindow is not null) { _achievementsWindow.Activate(); return; }
+        _achievementsWindow = new AchievementsWindow { DataContext = Steam };
+        _achievementsWindow.Closed += (_, _) => _achievementsWindow = null;
+        _achievementsWindow.Show();
+        if (Steam.RefreshCommand.CanExecute(null)) Steam.RefreshCommand.Execute(null);
+    }
+    [RelayCommand]
+    private void ShowMissions()
+    {
+        if (_missionsWindow is not null) { _missionsWindow.Activate(); return; }
+        _monitor.Start();
+        _missionsWindow = new MissionsWindow { DataContext = Missions };
+        _missionsWindow.Closed += (_, _) => _missionsWindow = null;
+        _missionsWindow.Show();
+    }
     [RelayCommand] private void ClearLogs() => LogsText = "";
     [RelayCommand]
     private void ShowInteractiveMap()
@@ -88,7 +110,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
+        _disposed = true; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
+        _missionsWindow?.Close(); _achievementsWindow?.Close();
         foreach (var game in Games) game.ImageSource.Dispose();
     }
     private void AppendLog(string message) => LogsText += $"{DateTime.Now:HH:mm:ss.fff}  {message}{Environment.NewLine}";

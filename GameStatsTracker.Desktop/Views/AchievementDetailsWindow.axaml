@@ -1,0 +1,23 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+        x:Class="GameStatsTracker.Desktop.Views.AchievementDetailsWindow"
+        x:DataType="vm:SteamAchievementViewModel"
+        Title="Описание достижения" Width="720" Height="580" MinWidth="520" MinHeight="360"
+        WindowStartupLocation="CenterOwner" Background="#101216">
+    <ScrollViewer Padding="24">
+        <StackPanel Spacing="18">
+            <Grid ColumnDefinitions="64,*" ColumnSpacing="16">
+                <Image Source="{Binding Icon}" Width="64" Height="64"/>
+                <StackPanel Grid.Column="1" Spacing="8">
+                    <TextBlock Text="{Binding Definition.Title}" FontSize="24" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="Условие Steam" FontSize="18" Foreground="#75D99A"/>
+            <SelectableTextBlock Text="{Binding Definition.Description}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+            <TextBlock Text="Как получить" FontSize="18" Foreground="#75D99A"/>
+            <SelectableTextBlock Text="{Binding Guide}" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

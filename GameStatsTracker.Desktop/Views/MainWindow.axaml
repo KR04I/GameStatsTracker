@@ -58,6 +58,7 @@
 
 					<Button
                         Content="◆   Достижения"
+                        Command="{Binding ShowAchievementsCommand}"
                         HorizontalContentAlignment="Left"
                         Padding="14"
                         Background="Transparent"
@@ -80,11 +81,18 @@
 
 				</StackPanel>
 
-				<TextBlock
-                    Grid.Row="3"
-                    Text="GameStatsTracker"
-                    FontSize="11"
-                    Foreground="#626977"/>
+                <StackPanel Grid.Row="3" Spacing="8">
+                    <TextBlock Text="Steam" Foreground="White" FontWeight="SemiBold"/>
+                    <Image Source="{Binding Steam.Avatar}" Width="48" Height="48" HorizontalAlignment="Left" IsVisible="{Binding Steam.IsSignedIn}"/>
+                    <TextBlock Text="{Binding Steam.Account}" FontSize="11" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Steam.SteamIdDisplay}" FontSize="10" Foreground="#8F96A3" IsVisible="{Binding Steam.IsSignedIn}"/>
+                    <TextBlock Text="{Binding Steam.ProfileStatus}" FontSize="10" Foreground="#8F96A3" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
+                    <Button Content="Открыть профиль" Command="{Binding Steam.OpenProfileCommand}" IsVisible="{Binding Steam.IsSignedIn}"/>
+                    <TextBlock Text="{Binding Steam.Status}" FontSize="11" Foreground="#8F96A3" TextWrapping="Wrap" MaxHeight="110" TextTrimming="CharacterEllipsis"/>
+                    <Button Content="Войти через Steam" Command="{Binding Steam.SignInCommand}" IsVisible="{Binding Steam.IsSignedOut}" Padding="12,8"/>
+                    <Button Content="Отменить вход" Command="{Binding Steam.SignInCancelCommand}" IsVisible="{Binding Steam.SignInCommand.IsRunning}"/>
+                    <Button Content="Выйти" Command="{Binding Steam.SignOutCommand}" IsVisible="{Binding Steam.IsSignedIn}"/>
+                </StackPanel>
 
 			</Grid>
 		</Border>
@@ -434,31 +442,8 @@
                             <TextBlock Text="{Binding Missions.Progress}" FontSize="20" Foreground="#75D99A"/>
                             <TextBlock Text="{Binding Missions.Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
                             <TextBlock Text="Статусы берутся из игры. Серый — нет подтверждённых данных. Загрузка старого слота может уменьшить прогресс. Названия локализаций могут отличаться; оригинал указан рядом." Foreground="#8F96A3" TextWrapping="Wrap"/>
-                            <ItemsControl ItemsSource="{Binding Missions.Groups}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:MissionGroupViewModel">
-                                        <Expander Header="{Binding Title}" HorizontalAlignment="Stretch" Margin="0,4">
-                                            <ItemsControl ItemsSource="{Binding Missions}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:MissionRowViewModel">
-                                                        <Border BorderBrush="{Binding Color}" BorderThickness="3,0,0,0" Background="#20252E" Padding="12" Margin="0,3">
-                                                            <Grid ColumnDefinitions="30,*,Auto" ColumnSpacing="10">
-                                                                <TextBlock Text="{Binding Indicator}" Foreground="{Binding Color}" FontSize="22"/>
-                                                                <StackPanel Grid.Column="1" Spacing="3">
-                                                                    <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
-                                                                    <TextBlock Text="{Binding Definition.EnglishTitle}" Foreground="#8F96A3" FontSize="11"/>
-                                                                    <TextBlock Text="{Binding Definition.Note}" Foreground="#8F96A3" FontSize="11" TextWrapping="Wrap"/>
-                                                                </StackPanel>
-                                                                <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="{Binding Color}" VerticalAlignment="Center"/>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <Button Content="Показать все миссии" Command="{Binding ShowMissionsCommand}"
+                                    HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="White"/>
                         </StackPanel>
                     </Border>
 					<!-- Интерактивная карта -->
@@ -508,27 +493,26 @@
                             Spacing="14">
 
 							<TextBlock
-                                Text="Steam"
+								Text="Достижения"
                                 FontSize="20"
                                 FontWeight="SemiBold"
                                 Foreground="#FFFFFF"/>
 
 							<TextBlock
-                                Text="Достижения Grand Theft Auto III"
+								Text="Steam · Grand Theft Auto III — The Definitive Edition"
                                 FontSize="14"
                                 Foreground="#AEB4C0"/>
 
 							<TextBlock
-                                Text="Подключение ещё не настроено"
+                                Text="{Binding Steam.Status}"
+                                TextWrapping="Wrap"
                                 FontSize="14"
                                 Foreground="#8F96A3"/>
 
-							<Button
-                                Content="Настроить Steam"
-                                HorizontalAlignment="Left"
-                                Padding="18,10"
-                                Background="#4C6FFF"
-                                Foreground="#FFFFFF"/>
+                            <TextBlock Text="Данные загружаются из Steam Community без API-ключа. Откройте профиль и «Доступ к игровой информации» для всех пользователей. Сохранённые данные доступны без сети и помечаются при неудачном обновлении." Foreground="#8F96A3" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Steam.Progress}" Foreground="#75D99A" FontSize="18"/>
+                            <Button Content="Показать все достижения" Command="{Binding ShowAchievementsCommand}"
+                                    HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="White"/>
 
 						</StackPanel>
 					</Border>

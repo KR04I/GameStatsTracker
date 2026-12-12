@@ -6,7 +6,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GameStatsTracker.Core.Statistics;
-using GameStatsTracker.MapEditor;
+using GameStatsTracker.DevTools;
 using GameStatsTracker.Maps.Avalonia;
 using GameStatsTracker.Maps.Core;
 using GameStatsTracker.Desktop.Views;

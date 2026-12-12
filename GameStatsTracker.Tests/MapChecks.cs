@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Games.Gta3De.Services;
-using GameStatsTracker.MapEditor;
+using GameStatsTracker.DevTools;
 using GameStatsTracker.Maps.Core;
 
 internal static class MapChecks

@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+        x:Class="GameStatsTracker.Desktop.Views.AchievementsWindow"
+        x:DataType="vm:SteamViewModel"
+        Title="Достижения — GTA III DE" Width="920" Height="720" MinWidth="760" MinHeight="480" Background="#101216">
+    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="12">
+        <TextBlock Text="Достижения · GTA III Definitive Edition" FontSize="26" Foreground="White"/>
+        <StackPanel Grid.Row="1" Spacing="4">
+            <TextBlock Text="{Binding Account}" Foreground="White"/>
+            <TextBlock Text="{Binding Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+        </StackPanel>
+        <WrapPanel Grid.Row="2">
+            <Button Content="Обновить / Проверить снова" Command="{Binding RefreshCommand}" Margin="0,0,12,8" Padding="16,10"/>
+            <Button Content="Войти через Steam" Command="{Binding SignInCommand}" IsVisible="{Binding IsSignedOut}" Margin="0,0,12,8" Padding="16,10"/>
+            <Button Content="Настройки приватности" Command="{Binding OpenPrivacySettingsCommand}" Margin="0,0,12,8" Padding="16,10"/>
+        </WrapPanel>
+        <ProgressBar Grid.Row="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3"/>
+        <StackPanel Grid.Row="4" Spacing="6">
+            <TextBlock Text="{Binding Progress}" Foreground="#75D99A" FontSize="22"/>
+            <TextBlock Text="Нажмите на достижение, чтобы прочитать условие и дополнительное руководство. Для загрузки откройте профиль и игровую информацию в Steam." Foreground="#8F96A3" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="5">
+            <ItemsControl ItemsSource="{Binding Achievements}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SteamAchievementViewModel">
+                        <Button Click="OpenAchievement" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Padding="0" Margin="0,4" Background="Transparent">
+                            <Border Background="#20252E" CornerRadius="8" Padding="14" BorderBrush="{Binding Color}" BorderThickness="3,0,0,0">
+                                <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="16">
+                                    <Border Background="#292E38" Width="64" Height="64" CornerRadius="6">
+                                        <Image Source="{Binding Icon}" Width="64" Height="64"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="5">
+                                        <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Definition.Description}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="12"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="Подробнее →" Foreground="#AEB4C0" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</Window>
