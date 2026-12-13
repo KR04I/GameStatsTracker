@@ -16,14 +16,22 @@
       </StackPanel>
     </Border>
     <Border Grid.Row="1" Grid.Column="0" Background="#171A20" Padding="14">
-      <StackPanel Spacing="10">
+      <ScrollViewer><StackPanel Spacing="10">
         <TextBlock Text="Карта" FontSize="20" />
         <TextBlock Text="Игра" Foreground="#8F96A3" />
         <TextBox x:Name="GameId" Text="gta3-de" />
+        <TextBlock Text="BioShock: Legacy Edition: bioshock-legacy" TextWrapping="Wrap" FontSize="11" Foreground="#8F96A3" />
         <TextBlock Text="ID карты" Foreground="#8F96A3" />
         <TextBox x:Name="MapId" Text="liberty-city" />
         <TextBlock Text="Название" Foreground="#8F96A3" />
         <TextBox x:Name="MapTitle" Text="Liberty City" />
+        <Separator />
+        <CheckBox x:Name="EditImages" Content="Перемещать изображения" />
+        <ComboBox x:Name="ImageList" />
+        <Button Content="Изображение на передний план" Click="RaiseImageClick" />
+        <Button Content="Удалить изображение" Click="DeleteImageClick" />
+        <Button Content="Показать всё полотно" Click="FitImagesClick" />
+        <TextBlock Text="В режиме изображений: ЛКМ — перемещение картинки, средняя кнопка — перемещение полотна." TextWrapping="Wrap" Foreground="#8F96A3" />
         <Separator />
         <TextBlock Text="Категория для новых маркеров" Foreground="#8F96A3" />
         <ComboBox x:Name="Category" />
@@ -35,7 +43,7 @@
         <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="#AEB4C0" />
         <TextBlock Text="Щёлкните по карте для маркера. Маркер можно перетаскивать." TextWrapping="Wrap" Foreground="#8F96A3" />
         <TextBlock Text="Маркер без привязки не синхронизируется с игрой." TextWrapping="Wrap" Foreground="#8F96A3" />
-      </StackPanel>
+      </StackPanel></ScrollViewer>
     </Border>
     <Border Grid.Row="1" Grid.Column="1" Padding="8" Background="#0A0E14">
       <Panel x:Name="MapHost" />

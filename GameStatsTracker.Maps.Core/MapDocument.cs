@@ -11,9 +11,23 @@ public sealed class MapDocument
     public string MapId { get; set; } = "liberty-city";
     public string Title { get; set; } = "Новая карта";
     public string BaseImage { get; set; } = "";
+    public List<MapImageLayer> ImageLayers { get; set; } = [];
     public List<MapCategory> Categories { get; set; } = [];
     public List<MapMarker> Markers { get; set; } = [];
     public MapDocument Clone() => JsonSerializer.Deserialize<MapDocument>(JsonSerializer.Serialize(this, MapJson.Options), MapJson.Options)!;
+}
+
+public sealed class MapImageLayer
+{
+    public override string ToString() => Title;
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Title { get; set; } = "Изображение";
+    public string Asset { get; set; } = "";
+    // Coordinates relative to the original base image, not the current viewport.
+    public double U { get; set; }
+    public double V { get; set; }
+    public double Width { get; set; } = 1;
+    public double Height { get; set; } = 1;
 }
 
 public sealed class MapCategory

@@ -52,6 +52,41 @@ internal static class MapUiChecks
         window.MouseMove(new Point(p.X + 50, p.Y));
         window.MouseUp(new Point(p.X + 50, p.Y), MouseButton.Left);
         check(moves == 1, "Editor drag did not request normalized marker move");
+        project.Document.ImageLayers = [new() { Id = "base", Asset = project.Document.BaseImage },
+            new() { Id = "second", Asset = "assets/second.png", U = 1.02 }];
+        project.AddAsset("assets/second.png", MapChecks.Png);
+        view.SetProject(project, prefs); view.ImageEditing = true;
+        int imageMoves = 0;
+        view.ImageMoved += (id, u, v) => { if (id == "second" && u > 1.02) imageMoves++; };
+        view.Fit();
+        var imagePoint = view.Viewport.ToScreen(1.5, 0.5);
+        window.MouseDown(new Point(imagePoint.X, imagePoint.Y), MouseButton.Left);
+        window.MouseMove(new Point(imagePoint.X + 40, imagePoint.Y));
+        window.MouseUp(new Point(imagePoint.X + 40, imagePoint.Y), MouseButton.Left);
+        check(imageMoves == 1 && placements == 1, "Image editor drag does not place markers");
+        check(project.Document.ImageLayers[1].U == 1.02, "Renderer requests edits without mutating document");
+        view.EditorGestures = false;
+        window.MouseDown(new Point(imagePoint.X, imagePoint.Y), MouseButton.Left);
+        window.MouseMove(new Point(imagePoint.X + 40, imagePoint.Y));
+        window.MouseUp(new Point(imagePoint.X + 40, imagePoint.Y), MouseButton.Left);
+        check(imageMoves == 1, "Viewer does not move image layers");
+        var session = new EditorSession(); session.Open(project.Clone());
+        session.Change(p => p.Document.ImageLayers[1].U = -0.5);
+        session.Undo(); check(session.Project!.Document.ImageLayers[1].U == 1.02, "Image move undo");
+        session.Redo(); check(session.Project!.Document.ImageLayers[1].U == -0.5, "Image move redo");
+        string layerPath = Path.Combine(Path.GetTempPath(), "layers-" + Guid.NewGuid().ToString("N") + ".gstmap");
+        try
+        {
+            MapPackage.Save(layerPath, session.Project!);
+            var restored = MapPackage.Load(layerPath);
+            check(restored.Document.ImageLayers.Count == 2 && restored.Document.ImageLayers[1].U == -0.5 &&
+                restored.GetAsset("assets/second.png").SequenceEqual(MapChecks.Png), "Image layers and assets package roundtrip");
+            restored.Document.ImageLayers[0].Width = double.NaN;
+            bool rejected = false;
+            try { MapValidation.Validate(restored); } catch (InvalidDataException) { rejected = true; }
+            check(rejected, "Invalid image layer geometry rejected");
+        }
+        finally { if (File.Exists(layerPath)) File.Delete(layerPath); }
         window.Close(); view.Dispose();
 
         var editor = new EditorWindow(); editor.Show(); Dispatcher.UIThread.RunJobs();

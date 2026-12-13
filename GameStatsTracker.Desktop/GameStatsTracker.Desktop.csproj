@@ -35,6 +35,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GameStatsTracker.Core\GameStatsTracker.Core.csproj" />
+    <ProjectReference Include="..\GameStatsTracker.Games.BioShock\GameStatsTracker.Games.BioShock.csproj" />
     <ProjectReference Include="..\GameStatsTracker.Games.Gta3De\GameStatsTracker.Games.Gta3De.csproj" />
     <ProjectReference Include="..\GameStatsTracker.Maps.Core\GameStatsTracker.Maps.Core.csproj" />
     <ProjectReference Include="..\GameStatsTracker.Maps.Avalonia\GameStatsTracker.Maps.Avalonia.csproj" />

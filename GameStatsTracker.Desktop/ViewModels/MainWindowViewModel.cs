@@ -22,6 +22,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private MissionsWindow? _missionsWindow;
     private AchievementsWindow? _achievementsWindow;
     private InteractiveMapWindow? _mapWindow;
+    private BioShockWindow? _bioShockWindow;
     private bool _disposed;
     public HiddenPackagesViewModel HiddenPackages { get; } = new();
     public MissionsViewModel Missions { get; } = new();
@@ -56,7 +57,12 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         _monitor.MoneyError += error => OnUi(() => { MoneyDisplay = "—"; MoneySource = ""; MoneyStatus = error; });
         Games = [new GameItemViewModel("Grand Theft Auto III", "Definitive Edition",
             "Статистика игры и локальные интерактивные карты.",
-            "avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg", OpenGame)];
+            "avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg", OpenGame),
+            new GameItemViewModel("BioShock", "Legacy Edition", "Локация сохранения, достижения и карты Восторга.", null, _ =>
+            {
+                if (_bioShockWindow is not null) { _bioShockWindow.Activate(); return; }
+                _bioShockWindow = new(_states); _bioShockWindow.Closed += (_, _) => _bioShockWindow = null; _bioShockWindow.Show();
+            })];
     }
 
     private void UpdateMissionAchievements()
@@ -123,7 +129,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
         _missionsWindow?.Close(); _achievementsWindow?.Close();
-        foreach (var game in Games) game.ImageSource.Dispose();
+        _bioShockWindow?.Close();
+        foreach (var game in Games) game.ImageSource?.Dispose();
     }
     private void AppendLog(string message) => LogsText += $"{DateTime.Now:HH:mm:ss.fff}  {message}{Environment.NewLine}";
 }
@@ -131,17 +138,21 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 public sealed class GameItemViewModel
 {
     private readonly Action<GameItemViewModel> _openAction;
-    public GameItemViewModel(string title, string edition, string description, string imagePath, Action<GameItemViewModel> openAction)
+    public GameItemViewModel(string title, string edition, string description, string? imagePath, Action<GameItemViewModel> openAction)
     {
         Title = title; Edition = edition; Description = description; ImagePath = imagePath;
-        using Stream stream = AssetLoader.Open(new Uri(imagePath));
-        ImageSource = new Bitmap(stream); _openAction = openAction; OpenCommand = new RelayCommand(Open);
+        if (imagePath is not null)
+        {
+            using Stream stream = AssetLoader.Open(new Uri(imagePath));
+            ImageSource = new Bitmap(stream);
+        }
+        _openAction = openAction; OpenCommand = new RelayCommand(Open);
     }
     public string Title { get; }
     public string Edition { get; }
     public string Description { get; }
-    public string ImagePath { get; }
-    public Bitmap ImageSource { get; }
+    public string? ImagePath { get; }
+    public Bitmap? ImageSource { get; }
     public ICommand OpenCommand { get; }
     private void Open() => _openAction(this);
 }

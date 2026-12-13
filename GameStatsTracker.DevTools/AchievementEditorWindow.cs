@@ -21,7 +21,9 @@ public sealed class AchievementEditorWindow : Window
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ISteamDataProvider _provider;
     private readonly AchievementGuideStore? _store;
-    private readonly ComboBox _game = new() { ItemsSource = new[] { "GTA III — Definitive Edition (1546970)" }, SelectedIndex = 0 };
+    private readonly ComboBox _game = new() { ItemsSource = new[] { "GTA III — Definitive Edition (1546970)", "BioShock: Legacy Edition (409710)" }, SelectedIndex = 0 };
+    private int _selectedGame;
+    private int AppId => _selectedGame == 1 ? 409710 : 1546970;
     private readonly TextBox _profile = new() { PlaceholderText = "Steam ID публичного профиля с игровой статистикой" };
     private readonly ListBox _list = new();
     private readonly TextBox _text = new() { AcceptsReturn = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsEnabled = false };
@@ -86,6 +88,22 @@ public sealed class AchievementEditorWindow : Window
         Grid.SetColumn(right, 1); body.Children.Add(right); Grid.SetRow(body, 3); grid.Children.Add(body);
         var path = new TextBlock { Text = _store?.GetPath(1546970) ?? "Исходники проекта не найдены. Запустите DevTools из репозитория.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         Grid.SetRow(path, 4); grid.Children.Add(path); Content = grid;
+        _game.SelectionChanged += (_, _) =>
+        {
+            if (_changing || _game.SelectedIndex == _selectedGame) return;
+            if (Dirty)
+            {
+                _changing = true; _game.SelectedIndex = _selectedGame; _changing = false;
+                _status.Text = "Сначала сохраните или отмените изменения."; return;
+            }
+            _selectedGame = _game.SelectedIndex;
+            _changing = true; _list.ItemsSource = null; _selected = null; _changing = false;
+            _saved = ""; _savedMissions = []; _text.Text = ""; _text.IsEnabled = _save.IsEnabled = false;
+            SetMissionChecks([]);
+            missionGroup.IsVisible = AppId == 1546970;
+            path.Text = _store?.GetPath(AppId) ?? "Исходники проекта не найдены.";
+            _condition.Text = "Загрузите достижения выбранной игры.";
+        };
         _load.IsEnabled = _store is not null;
         _load.Click += async (_, _) => await LoadAsync();
         _save.Click += (_, _) => Save();
@@ -111,10 +129,10 @@ public sealed class AchievementEditorWindow : Window
         if (Dirty) { _status.Text = "Сначала сохраните текущее описание и связи."; return; }
         string id = _profile.Text?.Trim() ?? "";
         if (!SteamOpenId.IsSteamId(id)) { _status.Text = "Введите Steam ID64 открытого профиля (17 цифр)."; return; }
-        _load.IsEnabled = false; _status.Text = "Загрузка каталога Steam…";
+        _load.IsEnabled = _game.IsEnabled = false; _status.Text = "Загрузка каталога Steam…";
         try
         {
-            var data = await _provider.GetAchievementsAsync(id, 1546970, _lifetime.Token);
+            var data = await _provider.GetAchievementsAsync(id, AppId, _lifetime.Token);
             if (_closed) return;
             if (data.Availability != SteamDataAvailability.Available) { _status.Text = data.Message; return; }
             _changing = true; _list.ItemsSource = data.Value.Achievements.Select(a => new Row(a)).ToArray(); _selected = null; _changing = false;
@@ -124,7 +142,7 @@ public sealed class AchievementEditorWindow : Window
         }
         catch (Exception ex) when (ex is SteamCommunityException or HttpRequestException or OperationCanceledException)
         { if (!_closed) _status.Text = ex is SteamCommunityException ? ex.Message : "Не удалось загрузить каталог. Проверьте сеть и приватность профиля."; }
-        finally { if (!_closed) _load.IsEnabled = true; }
+        finally { if (!_closed) _load.IsEnabled = _game.IsEnabled = true; }
     }
 
     private void Select()
@@ -138,7 +156,7 @@ public sealed class AchievementEditorWindow : Window
         if (_list.SelectedItem is not Row row || _store is null) return;
         try
         {
-            var document = _store.Read(1546970);
+            var document = _store.Read(AppId);
             string text = document.Achievements.GetValueOrDefault(row.Achievement.Id) ?? "";
             _savedMissions = (document.MissionLinks.GetValueOrDefault(row.Achievement.Id) ?? []).OrderBy(id => id).ToArray();
             SetMissionChecks(_savedMissions);
@@ -154,7 +172,7 @@ public sealed class AchievementEditorWindow : Window
         if (_selected is null || _store is null) return;
         try
         {
-            _store.Save(1546970, _selected.Achievement.Id, _text.Text ?? "", SelectedMissions);
+            _store.Save(AppId, _selected.Achievement.Id, _text.Text ?? "", AppId == 1546970 ? SelectedMissions : []);
             _savedMissions = SelectedMissions;
             _saved = _text.Text ?? ""; _save.IsEnabled = false;
             _status.Text = "Описание сохранено в JSON. Пересоберите Desktop для публикации пользователям.";

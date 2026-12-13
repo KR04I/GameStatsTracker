@@ -42,7 +42,7 @@ internal static class DevToolsChecks
             }
         }
         var home = new DevToolsWindow(); home.Show(); Dispatcher.UIThread.RunJobs();
-        check(home.GetVisualDescendants().OfType<Button>().Count() == 2, "DevTools home offers maps and achievements");
+        check(home.GetVisualDescendants().OfType<Button>().Count() == 3, "DevTools home offers maps, achievements and BioShock diagnostics");
         home.Close();
         var editor = new AchievementEditorWindow(); editor.Show(); Dispatcher.UIThread.RunJobs();
         check(editor.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex == 0, "DevTools game selection initialized");

@@ -23,6 +23,14 @@ public sealed class MapView : Control, IDisposable
     private bool _dragged;
     private bool _panning;
     private bool _movingMarker;
+    private readonly Dictionary<string, (byte[] Data, Bitmap Image)> _layers = new();
+    private MapImageLayer? _pressedLayer;
+    private string? _selectedLayer;
+    private bool _movingLayer;
+    public bool ImageEditing { get; set; }
+    public event Action<string>? ImageSelected;
+    public event Action<string, double, double>? ImageMoved;
+    public void SelectImage(string? id) { _selectedLayer = id; InvalidateVisual(); }
     public MapViewport Viewport { get; } = new();
     // Editor owns the actions; the user application never enables these gestures.
     public bool EditorGestures { get; set; }
@@ -46,6 +54,16 @@ public sealed class MapView : Control, IDisposable
             _image?.Dispose(); _image = bitmap; _imageData = data;
         }
         _project = project;
+        foreach (var key in _layers.Keys.Where(k => !project.Document.ImageLayers.Any(l => l.Asset == k)).ToArray())
+        { _layers[key].Image.Dispose(); _layers.Remove(key); }
+        foreach (var layer in project.Document.ImageLayers)
+        {
+            var bytes = project.GetAsset(layer.Asset);
+            if (_layers.TryGetValue(layer.Asset, out var cached) && ReferenceEquals(bytes, cached.Data)) continue;
+            var image = LocalImages.Decode(bytes);
+            if (_layers.Remove(layer.Asset, out cached)) cached.Image.Dispose();
+            _layers.Add(layer.Asset, (bytes, image));
+        }
         _preferences = preferences ?? new();
         Viewport.ImageWidth = _image!.PixelSize.Width;
         Viewport.ImageHeight = _image.PixelSize.Height;
@@ -61,6 +79,13 @@ public sealed class MapView : Control, IDisposable
     public void Fit()
     {
         Viewport.Zoom = 1; Viewport.CenterU = Viewport.CenterV = 0.5;
+        if (_project?.Document.ImageLayers is { Count: > 0 } layers)
+        {
+            double left = layers.Min(l => l.U), top = layers.Min(l => l.V);
+            double right = layers.Max(l => l.U + l.Width), bottom = layers.Max(l => l.V + l.Height);
+            Viewport.CenterU = (left + right) / 2; Viewport.CenterV = (top + bottom) / 2;
+            Viewport.Zoom = 1 / Math.Max(right - left, bottom - top);
+        }
         SaveViewport(); InvalidateVisual();
     }
     public void FocusMarker(MapMarker marker)
@@ -83,8 +108,19 @@ public sealed class MapView : Control, IDisposable
         if (_image is null || _project is null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
         Viewport.Width = Bounds.Width; Viewport.Height = Bounds.Height;
         var origin = Viewport.ToScreen(0, 0);
-        context.DrawImage(_image, new Rect(0, 0, _image.PixelSize.Width, _image.PixelSize.Height),
+        if (_project.Document.ImageLayers.Count == 0) context.DrawImage(_image, new Rect(0, 0, _image.PixelSize.Width, _image.PixelSize.Height),
             new Rect(origin.X, origin.Y, Viewport.ImageWidth * Viewport.Scale, Viewport.ImageHeight * Viewport.Scale));
+        foreach (var layer in _project.Document.ImageLayers)
+        {
+            double u = layer.U, v = layer.V;
+            if (_movingLayer && _dragged && layer == _pressedLayer)
+            { u += (_last.X - _pressed.X) / (Viewport.ImageWidth * Viewport.Scale); v += (_last.Y - _pressed.Y) / (Viewport.ImageHeight * Viewport.Scale); }
+            var p = Viewport.ToScreen(u, v);
+            var rect = new Rect(p.X, p.Y, layer.Width * Viewport.ImageWidth * Viewport.Scale, layer.Height * Viewport.ImageHeight * Viewport.Scale);
+            var bitmap = _layers[layer.Asset].Image;
+            context.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height), rect);
+            if (EditorGestures && ImageEditing && layer.Id == _selectedLayer) context.DrawRectangle(null, new Pen(Brushes.Yellow, 2), rect);
+        }
         foreach (var marker in _project.Document.Markers.Where(IsMarkerVisible))
         {
             var p = _movingMarker && _dragged && marker == _pressedMarker
@@ -117,9 +153,12 @@ public sealed class MapView : Control, IDisposable
         if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
         Viewport.Width = Bounds.Width; Viewport.Height = Bounds.Height;
         _pressed = _last = e.GetPosition(this);
-        _pressedMarker = Hit(_pressed);
+        _pressedLayer = EditorGestures && ImageEditing && properties.IsLeftButtonPressed ? HitImage(_pressed) : null;
+        _movingLayer = _pressedLayer is not null;
+        if (_pressedLayer is not null) { _selectedLayer = _pressedLayer.Id; ImageSelected?.Invoke(_pressedLayer.Id); }
+        _pressedMarker = ImageEditing && EditorGestures ? null : Hit(_pressed);
         _movingMarker = EditorGestures && properties.IsLeftButtonPressed && _pressedMarker is not null;
-        _panning = !_movingMarker;
+        _panning = !_movingMarker && !_movingLayer;
         _dragged = false;
         e.Pointer.Capture(this);
         e.Handled = true;
@@ -129,7 +168,7 @@ public sealed class MapView : Control, IDisposable
     {
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
-        if (!_panning && !_movingMarker)
+        if (!_panning && !_movingMarker && !_movingLayer)
         {
             var hit = Hit(point);
             ToolTip.SetTip(this, hit?.Title);
@@ -143,33 +182,40 @@ public sealed class MapView : Control, IDisposable
             InvalidateVisual();
         }
         _last = point;
-        if (_movingMarker && _dragged) InvalidateVisual();
+        if ((_movingMarker || _movingLayer) && _dragged) InvalidateVisual();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (!_panning && !_movingMarker) return;
+        if (!_panning && !_movingMarker && !_movingLayer) return;
         var point = e.GetPosition(this);
-        if (_dragged && _movingMarker && _pressedMarker is not null)
+        if (_movingLayer && _pressedLayer is not null)
+        {
+            if (_dragged && Viewport.Scale > 0) ImageMoved?.Invoke(_pressedLayer.Id,
+                Math.Clamp(_pressedLayer.U + (point.X - _pressed.X) / (Viewport.ImageWidth * Viewport.Scale), -1000, 1000),
+                Math.Clamp(_pressedLayer.V + (point.Y - _pressed.Y) / (Viewport.ImageHeight * Viewport.Scale), -1000, 1000));
+        }
+        else if (_dragged && _movingMarker && _pressedMarker is not null)
         {
             var uv = Viewport.FromScreen(point.X, point.Y);
-            MarkerMoved?.Invoke(_pressedMarker, Math.Clamp(uv.U, 0, 1), Math.Clamp(uv.V, 0, 1));
+            bool layered = _project!.Document.ImageLayers.Count > 0;
+            MarkerMoved?.Invoke(_pressedMarker, Math.Clamp(uv.U, layered ? -1000 : 0, layered ? 1000 : 1), Math.Clamp(uv.V, layered ? -1000 : 0, layered ? 1000 : 1));
         }
         else if (!_dragged && _pressedMarker is not null) MarkerClicked?.Invoke(_pressedMarker);
-        else if (!_dragged && EditorGestures)
+        else if (!_dragged && EditorGestures && !ImageEditing)
         {
             var uv = Viewport.FromScreen(point.X, point.Y);
-            if (uv.U is >= 0 and <= 1 && uv.V is >= 0 and <= 1) PlacementRequested?.Invoke(uv.U, uv.V);
+            if (HitImage(point) is not null || (uv.U is >= 0 and <= 1 && uv.V is >= 0 and <= 1)) PlacementRequested?.Invoke(uv.U, uv.V);
         }
-        _movingMarker = _panning = false;
+        _movingLayer = _movingMarker = _panning = false;
         e.Pointer.Capture(null);
         SaveViewport(); InvalidateVisual();
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
-        _movingMarker = _panning = false;
+        _movingLayer = _movingMarker = _panning = false;
         base.OnPointerCaptureLost(e);
     }
 
@@ -188,10 +234,16 @@ public sealed class MapView : Control, IDisposable
         return Math.Pow(p.X - point.X, 2) + Math.Pow(p.Y - point.Y, 2) <= 16 * 16;
     });
 
+    private MapImageLayer? HitImage(Point point)
+    {
+        var uv = Viewport.FromScreen(point.X, point.Y);
+        return _project?.Document.ImageLayers.LastOrDefault(l => uv.U >= l.U && uv.U <= l.U + l.Width && uv.V >= l.V && uv.V <= l.V + l.Height);
+    }
+
     private void SaveViewport()
     {
         _preferences.Zoom = Viewport.Zoom; _preferences.CenterU = Viewport.CenterU; _preferences.CenterV = Viewport.CenterV;
         ViewportChanged?.Invoke();
     }
-    public void Dispose() { _image?.Dispose(); _image = null; _imageData = null; }
+    public void Dispose() { _image?.Dispose(); _image = null; _imageData = null; foreach (var layer in _layers.Values) layer.Image.Dispose(); _layers.Clear(); }
 }

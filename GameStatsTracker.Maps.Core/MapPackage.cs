@@ -47,6 +47,7 @@ public static class MapPackage
         MapValidation.Validate(project);
         // Export only referenced resources; deleted screenshots don't accumulate in published maps.
         var used = project.Document.Markers.SelectMany(m => m.Screenshots)
+            .Concat(project.Document.ImageLayers.Select(l => l.Asset))
             .Append(project.Document.BaseImage).Distinct(StringComparer.Ordinal).ToArray();
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(project.Document, MapJson.Options);
         if (json.Length > MaxJsonBytes || used.Length >= 2000 || used.Sum(p => (long)project.GetAsset(p).Length) + json.Length > MaxTotalBytes ||

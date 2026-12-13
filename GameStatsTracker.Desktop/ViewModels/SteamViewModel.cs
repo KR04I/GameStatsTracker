@@ -24,6 +24,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private readonly AchievementGuideCatalog _guides = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly string _accountPath;
+    private readonly int _appId;
     private string? _steamId;
     private bool _disposed;
     [ObservableProperty] private string account = "Вход в Steam не выполнен";
@@ -44,20 +45,25 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     public ObservableCollection<SteamAchievementViewModel> Achievements { get; } = [];
     public event Action? AchievementsChanged;
     public System.Collections.Generic.IReadOnlyList<SteamAchievementViewModel> GetMissionAchievements(string missionId) =>
-        _guides.GetAchievementsForMission(SteamApiClient.Gta3AppId, missionId)
+        _guides.GetAchievementsForMission(_appId, missionId)
             .Select(id => Achievements.FirstOrDefault(a => a.Definition.Id == id) ??
-                new SteamAchievementViewModel(new(id, id, "Войдите в Steam и загрузите достижения для проверки статуса.", "", "", null, null), _guides.GetDescription(SteamApiClient.Gta3AppId, id))).ToArray();
+                new SteamAchievementViewModel(new(id, id, "Войдите в Steam и загрузите достижения для проверки статуса.", "", "", null, null), _guides.GetDescription(_appId, id))).ToArray();
 
-    public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null)
+    public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null, int appId = SteamApiClient.Gta3AppId)
     {
+        _appId = appId;
         _ownsHttp = http is null;
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         string directory = storageDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         _accountPath = Path.Combine(directory, "steam-account.json");
         _provider = provider ?? new CachedSteamDataProvider(new SteamCommunityDataProvider(_http), Path.Combine(directory, "SteamCache", "community-v1"));
         _images = new(_http, Path.Combine(directory, "SteamCache", "images"));
-        using (var stream = AssetLoader.Open(new Uri("avares://GameStatsTracker.Desktop/Assets/AchievementGuides/1546970.json")))
+        var guideUri = new Uri($"avares://GameStatsTracker.Desktop/Assets/AchievementGuides/{appId}.json");
+        if (AssetLoader.Exists(guideUri))
+        {
+            using var stream = AssetLoader.Open(guideUri);
             _guides.Load(stream);
+        }
         try
         {
             if (File.Exists(_accountPath))
@@ -169,13 +175,13 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         {
             await RefreshProfileAsync();
             var data = forceRefresh
-                ? await _provider.RefreshAchievementsAsync(_steamId!, SteamApiClient.Gta3AppId, _lifetime.Token)
-                : await _provider.GetAchievementsAsync(_steamId!, SteamApiClient.Gta3AppId, _lifetime.Token);
+                ? await _provider.RefreshAchievementsAsync(_steamId!, _appId, _lifetime.Token)
+                : await _provider.GetAchievementsAsync(_steamId!, _appId, _lifetime.Token);
             if (_disposed) return;
             var result = data.Value;
             ClearAchievements();
             foreach (var achievement in result.Achievements)
-                Achievements.Add(new(achievement, _guides.GetDescription(SteamApiClient.Gta3AppId, achievement.Id)));
+                Achievements.Add(new(achievement, _guides.GetDescription(_appId, achievement.Id)));
             AchievementsChanged?.Invoke();
             int unlocked = 0, known = 0;
             foreach (var row in Achievements) { if (row.Definition.IsUnlocked.HasValue) known++; if (row.Definition.IsUnlocked == true) unlocked++; }

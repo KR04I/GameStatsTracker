@@ -11,6 +11,7 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Games.Gta3De.Services;
+using GameStatsTracker.Games.BioShock;
 using GameStatsTracker.Maps.Avalonia;
 using GameStatsTracker.Maps.Core;
 
@@ -32,6 +33,21 @@ public partial class EditorWindow : Window
     public EditorWindow()
     {
         InitializeComponent(); MapHost.Children.Add(_map);
+        EditImages.IsCheckedChanged += (_, _) => Run(() =>
+        {
+            _map.ImageEditing = EditImages.IsChecked == true;
+            if (_map.ImageEditing && _session.Project is { Document.ImageLayers.Count: 0 })
+            { if (!CanLeaveForm()) return; _session.Change(EnsureImageLayers); Refresh(); }
+            _map.Refresh();
+        });
+        ImageList.SelectionChanged += (_, _) => _map.SelectImage((ImageList.SelectedItem as MapImageLayer)?.Id);
+        _map.ImageSelected += id => ImageList.SelectedItem = _session.Project?.Document.ImageLayers.FirstOrDefault(l => l.Id == id);
+        _map.ImageMoved += (id, u, v) => Run(() =>
+        {
+            if (!CanLeaveForm()) return;
+            _session.Change(p => { var layer = p.Document.ImageLayers.Single(l => l.Id == id); layer.U = u; layer.V = v; });
+            Refresh();
+        });
         _map.PlacementRequested += (u, v) => Run(() =>
         {
             if (!CanLeaveForm()) return;
@@ -107,7 +123,7 @@ public partial class EditorWindow : Window
                 };
             }
         });
-        if (_catalog?.GameId != gameId) _catalog = gameId == "gta3-de" ? Gta3DeObjectCatalog.Create() : null;
+        if (_catalog?.GameId != gameId) _catalog = BuiltInCatalog(gameId);
         _formDirty = false; FillCatalog(); Refresh(); return true;
     }
 
@@ -121,6 +137,9 @@ public partial class EditorWindow : Window
         Category.ItemsSource = categories;
         Category.SelectedItem = categories.Contains(previous) ? previous : categories.FirstOrDefault();
         _map.SetProject(project, _viewport); _map.Select(_selected);
+        string? selectedImage = (ImageList.SelectedItem as MapImageLayer)?.Id;
+        ImageList.ItemsSource = project.Document.ImageLayers;
+        ImageList.SelectedItem = project.Document.ImageLayers.FirstOrDefault(l => l.Id == selectedImage) ?? project.Document.ImageLayers.LastOrDefault();
         _filling = false;
         FillMarker();
         Title = $"{(_session.IsDirty ? "* " : "")}Редактор карт — {project.Document.Title}";
@@ -152,6 +171,13 @@ public partial class EditorWindow : Window
         Screenshots.ItemsSource = rows;
         _formDirty = false; _filling = false;
     }
+    private static GameObjectCatalog? BuiltInCatalog(string gameId) => gameId switch
+    {
+        "gta3-de" => Gta3DeObjectCatalog.Create(),
+        BioShockGame.Id => BioShockGame.CreateCatalog(),
+        _ => null
+    };
+
     private void FillCatalog()
     {
         _filling = true;
@@ -185,20 +211,59 @@ public partial class EditorWindow : Window
     private async void ImportImageClick(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         if (!CanLeaveForm()) return;
-        string? path = await PickOpen("Выберите своё изображение карты", image: true);
-        if (path is null) return;
-        byte[] data = ReadImage(path);
-        string asset = "assets/" + Guid.NewGuid().ToString("N") + Path.GetExtension(path).ToLowerInvariant();
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Добавить изображения на полотно", AllowMultiple = true,
+            FileTypeFilter = [new("Изображения") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }]
+        });
+        if (files.Count == 0) return;
+        var images = files.Select(f => f.TryGetLocalPath() ?? throw new InvalidDataException("Нужен локальный файл."))
+            .Select(path => (Path: path, Data: ReadImage(path))).ToArray();
+        if ((_session.Project is null ? 0 : Math.Max(1, _session.Project.Document.ImageLayers.Count)) + images.Length > 100)
+            throw new InvalidDataException("Допускается не более 100 изображений.");
         if (_session.Project is null)
         {
+            string asset = "assets/" + Guid.NewGuid().ToString("N") + Path.GetExtension(images[0].Path).ToLowerInvariant();
             var document = new MapDocument { GameId = GameId.Text ?? "gta3-de", MapId = MapId.Text ?? "liberty-city",
                 Title = MapTitle.Text ?? "Новая карта", BaseImage = asset,
                 Categories = [new() { Id = "hidden-packages", Title = "Спрятанные пакеты", Symbol = "◆" }] };
-            _session.Open(new(document, new() { [asset] = data }));
+            _session.Open(new(document, new() { [asset] = images[0].Data }));
             _session.Change(_ => { }); // new unsaved project
+            images = images.Skip(1).ToArray();
         }
-        else _session.Change(p => { p.AddAsset(asset, data); p.Document.BaseImage = asset; });
-        _map.Fit(); Refresh();
+        _session.Change(p =>
+        {
+            EnsureImageLayers(p);
+            using var basis = LocalImages.Decode(p.GetAsset(p.Document.BaseImage));
+            foreach (var image in images)
+            {
+                string asset = "assets/" + Guid.NewGuid().ToString("N") + Path.GetExtension(image.Path).ToLowerInvariant();
+                using var bitmap = LocalImages.Decode(image.Data);
+                p.AddAsset(asset, image.Data);
+                p.Document.ImageLayers.Add(new() { Asset = asset, Title = Path.GetFileName(image.Path),
+                    U = p.Document.ImageLayers.Max(l => l.U + l.Width) + 0.02,
+                    Width = (double)bitmap.PixelSize.Width / basis.PixelSize.Width,
+                    Height = (double)bitmap.PixelSize.Height / basis.PixelSize.Height });
+            }
+        });
+        EditImages.IsChecked = true; Refresh(); _map.Fit();
+    });
+    private static void EnsureImageLayers(MapProject project)
+    {
+        if (project.Document.ImageLayers.Count == 0)
+            project.Document.ImageLayers.Add(new() { Asset = project.Document.BaseImage, Title = "Исходная подложка" });
+    }
+    private void FitImagesClick(object? sender, RoutedEventArgs e) => _map.Fit();
+    private void RaiseImageClick(object? sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (!CanLeaveForm() || ImageList.SelectedItem is not MapImageLayer selected) return;
+        _session.Change(p => { var layer = p.Document.ImageLayers.Single(l => l.Id == selected.Id); p.Document.ImageLayers.Remove(layer); p.Document.ImageLayers.Add(layer); }); Refresh();
+    });
+    private void DeleteImageClick(object? sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (!CanLeaveForm() || ImageList.SelectedItem is not MapImageLayer selected) return;
+        if (_session.Project!.Document.ImageLayers.Count == 1) throw new InvalidOperationException("Последнее изображение удалить нельзя.");
+        _session.Change(p => p.Document.ImageLayers.RemoveAll(l => l.Id == selected.Id)); Refresh();
     });
     private async void OpenClick(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
@@ -207,8 +272,8 @@ public partial class EditorWindow : Window
         var project = MapPackage.Load(path);
         using var image = LocalImages.Decode(project.GetAsset(project.Document.BaseImage));
         _session.Open(project); _path = path; _selected = null; _formDirty = false;
-        _catalog = project.Document.GameId == "gta3-de" ? Gta3DeObjectCatalog.Create() : null;
-        FillCatalog(); _viewport.Zoom = 1; _viewport.CenterU = _viewport.CenterV = 0.5; Refresh();
+        _catalog = BuiltInCatalog(project.Document.GameId);
+        FillCatalog(); _viewport.Zoom = 1; _viewport.CenterU = _viewport.CenterV = 0.5; Refresh(); _map.Fit();
     });
     private async void SaveClick(object? sender, RoutedEventArgs e) => await RunAsync(SaveAsync);
     private async void PublishClick(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
@@ -279,7 +344,9 @@ public partial class EditorWindow : Window
         _session.Open(new(new MapDocument { BaseImage = asset,
             Categories = [new() { Id = "hidden-packages", Title = "Спрятанные пакеты", Symbol = "◆" }] }, new() { [asset] = data }));
         _session.Change(_ => { }); _path = _selected = null; _formDirty = false;
-        _catalog = Gta3DeObjectCatalog.Create(); FillCatalog(); _map.Fit(); Refresh();
+        _catalog = Gta3DeObjectCatalog.Create(); FillCatalog();
+        if (EditImages.IsChecked == true) _session.Change(EnsureImageLayers);
+        Refresh(); _map.Fit();
     });
     private async void LoadCatalogClick(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {

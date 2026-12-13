@@ -172,6 +172,8 @@ MapChecks.Run(Check);
 MapUiChecks.Run(Check);
 AchievementUiChecks.Run(Check);
 DevToolsChecks.Run(Check);
+BioShockChecks.Run(Check);
+if (args.Contains("--bioshock-local")) BioShockChecks.RunLocal(Check);
 // Headless UI installs a dispatcher context; asynchronous network/cache checks do not run a UI loop.
 SynchronizationContext.SetSynchronizationContext(null);
 await SteamChecks.RunAsync(Check);

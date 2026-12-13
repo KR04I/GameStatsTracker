@@ -16,6 +16,17 @@ public static partial class MapValidation
         if (map.Categories is null || map.Markers is null || map.Categories.Count > 200 || map.Markers.Count > 10000)
             Fail("Некорректное количество категорий или маркеров.");
         RequireAsset(project, map.BaseImage);
+        if (map.ImageLayers is null || map.ImageLayers.Count > 100) Fail("Допускается не более 100 изображений.");
+        var layerIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var layer in map.ImageLayers!)
+        {
+            if (layer is null || layer.Id is null || !IdPattern().IsMatch(layer.Id) || !layerIds.Add(layer.Id) ||
+                string.IsNullOrWhiteSpace(layer.Title) || layer.Title.Length > 200 ||
+                !double.IsFinite(layer.U) || !double.IsFinite(layer.V) || Math.Abs(layer.U) > 1000 || Math.Abs(layer.V) > 1000 ||
+                !double.IsFinite(layer.Width) || !double.IsFinite(layer.Height) || layer.Width is <= 0 or > 1000 || layer.Height is <= 0 or > 1000)
+                Fail("Некорректный слой изображения.");
+            RequireAsset(project, layer.Asset);
+        }
         var categories = new HashSet<string>(StringComparer.Ordinal);
         foreach (var category in map.Categories!)
         {
@@ -31,7 +42,8 @@ public static partial class MapValidation
             if (marker is null || marker.Id is null || !IdPattern().IsMatch(marker.Id) || !ids.Add(marker.Id) ||
                 !categories.Contains(marker.CategoryId ?? "") || string.IsNullOrWhiteSpace(marker.Title) || marker.Title.Length > 200 ||
                 marker.Description is null || marker.Description.Length > 20000 || !double.IsFinite(marker.U) ||
-                !double.IsFinite(marker.V) || marker.U is < 0 or > 1 || marker.V is < 0 or > 1 ||
+                !double.IsFinite(marker.V) || Math.Abs(marker.U) > 1000 || Math.Abs(marker.V) > 1000 ||
+                (map.ImageLayers.Count == 0 && (marker.U is < 0 or > 1 || marker.V is < 0 or > 1)) ||
                 marker.Screenshots is null || marker.Screenshots.Count > 20)
                 Fail("Некорректный маркер: ID, категория, координаты, текст или изображения.");
             foreach (var image in marker.Screenshots!) RequireAsset(project, image);
