@@ -39,6 +39,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public MainWindowViewModel()
     {
+        Steam.AchievementsChanged += UpdateMissionAchievements;
+        UpdateMissionAchievements();
         _monitor = new(_states);
         _monitor.MissionsChanged += snapshot => OnUi(() => Missions.Apply(snapshot));
         _monitor.MissionsUnavailable += message => OnUi(() => Missions.SetUnavailable(message));
@@ -55,6 +57,15 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Games = [new GameItemViewModel("Grand Theft Auto III", "Definitive Edition",
             "Статистика игры и локальные интерактивные карты.",
             "avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg", OpenGame)];
+    }
+
+    private void UpdateMissionAchievements()
+    {
+        foreach (var mission in Missions.Rows)
+        {
+            mission.Achievements.Clear();
+            foreach (var achievement in Steam.GetMissionAchievements(mission.Definition.Id)) mission.Achievements.Add(achievement);
+        }
     }
 
     private void OnUi(Action action) => Dispatcher.UIThread.Post(() => { if (!_disposed) action(); });
@@ -95,7 +106,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_mapWindow is not null) { _mapWindow.Activate(); return; }
         _monitor.Start();
-        _mapWindow = new InteractiveMapWindow(_states, Gta3DeObjectCatalog.GameId);
+        _mapWindow = new InteractiveMapWindow(_states, Gta3DeObjectCatalog.GameId, steam: Steam);
         _mapWindow.Closed += (_, _) => _mapWindow = null;
         _mapWindow.Show(); AppendLog("Открыта локальная интерактивная карта.");
     }
@@ -110,7 +121,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
+        _disposed = true; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
         _missionsWindow?.Close(); _achievementsWindow?.Close();
         foreach (var game in Games) game.ImageSource.Dispose();
     }

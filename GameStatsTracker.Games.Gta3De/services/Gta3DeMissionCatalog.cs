@@ -96,7 +96,8 @@ public static class Gta3DeMissionCatalog
         }
         for (int i = 1; i <= 20; i++)
             result.Add(new("jump-" + i, "Уникальные прыжки", "Уникальные прыжки", "Уникальный прыжок №" + i,
-                "Unique Stunt Jump " + i, $"USJ.FLAG_USJ{i}_PASSED", null));
+                "Unique Stunt Jump " + i, $"USJ.FLAG_USJ{i}_PASSED", 0xC80 + (i - 1) * 4,
+                "Статус прохождения: сохранение или память игры (live, поддерживаемая сборка)."));
         result.Add(new("taxi", "Служебные задания", "Такси", "Перевезти 100 пассажиров", "Taxi", "MAIN.TAXI_PASSED", null, Required: 100));
         foreach (var (id, title) in new[] { ("paramedic", "Скорая помощь · завершить уровень 12"),
             ("firefighter", "Пожарный · выполнить требования на трёх островах"), ("vigilante", "Полицейский · выполнить требования на трёх островах"),

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,7 +15,8 @@ internal static class AchievementUiChecks
         var guides = new AchievementGuideCatalog();
         using (var stream = AssetLoader.Open(new Uri("avares://GameStatsTracker.Desktop/Assets/AchievementGuides/1546970.json"))) guides.Load(stream);
         check(guides.GetDescription(1546970, "ach01").Contains("Мисти"), "Bundled Luigi achievement guide");
-        check(guides.GetDescription(1546970, "ach02").Contains("пока не добавлено"), "Empty achievement guide fallback");
+        check(guides.GetAchievementsForMission(1546970, "luigi-1").Contains("ach01"), "Bundled Luigi mission achievement link");
+        check(guides.GetDescription(1546970, "ach03").Contains("пока не добавлено"), "Empty achievement guide fallback");
         check(guides.GetDescription(123, "ach01").Contains("пока не добавлено"), "Guide app ID isolation");
         check(guides.GetDescription(1546970, "future-id").Contains("пока не добавлено"), "Unknown achievement supports details fallback");
 
@@ -44,6 +46,38 @@ internal static class AchievementUiChecks
         missions.Close();
 
         using var mainVm = new MainWindowViewModel();
+        check(mainVm.Missions.Rows.Single(r => r.Definition.Id == "luigi-1").Achievements.Single().Definition.IsUnlocked is null,
+            "Mission-linked achievement unknown without Steam data");
+        var linked = new SteamAchievementViewModel(new("ach01", "First Day on the Job", "Complete Luigi's Girls", "", "", true, DateTimeOffset.UtcNow));
+        var linkedPanel = MissionAchievementsPanel.Create(new[] { linked });
+        check(linkedPanel.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "First Day on the Job"), "Map achievement panel displays linked achievement title");
+        var project = MapChecks.Project();
+        var marker = project.Document.Markers[0];
+        marker.Binding = new("mission-group", "luigi")
+        {
+            Members = new[]
+            {
+                new GameStatsTracker.Maps.Core.BoundMapObject("mission", "luigi-1", "Девочки Луиджи"),
+                new GameStatsTracker.Maps.Core.BoundMapObject("mission", "luigi-5", "Бал легавых")
+            }.ToList()
+        };
+        var gotThis = new SteamAchievementViewModel(new("ach08", "Got This Figured Out", "Use a coach", "", "", false, null), "Описание достижения для Бала легавых");
+        var mapCard = new GameStatsTracker.Maps.Avalonia.MarkerDetailsWindow(project, marker, "test");
+        mapCard.MissionContent = id => MissionAchievementsPanel.Create(id == "luigi-5" ? new[] { gotThis } : new[] { linked },
+            a => _ = new AchievementDetailsWindow { DataContext = a }.ShowDialog(mapCard));
+        mapCard.SetProgress(project.Document, marker, null);
+        mapCard.Show(); Dispatcher.UIThread.RunJobs();
+        var achievementButton = mapCard.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == gotThis);
+        var missionBorder = achievementButton.GetVisualAncestors().OfType<Border>().First(b => b.BorderThickness.Left == 3);
+        check(missionBorder.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Бал легавых") == true), "Map achievement nested in correct mission");
+        check(!missionBorder.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Девочки Луиджи") == true), "Map achievement not attached to neighboring mission");
+        achievementButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
+        var mapDetail = mapCard.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+        check(mapDetail.DataContext == gotThis && mapDetail.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == gotThis.Guide), "Map achievement click opens its guide");
+        mapDetail.Close();
+        mapCard.SetProgress(project.Document, marker, null); Dispatcher.UIThread.RunJobs();
+        check(mapCard.GetVisualDescendants().OfType<Button>().Count(b => b.DataContext == gotThis) == 1, "Map refresh preserves nested achievement without duplication");
+        mapCard.Close();
         var main = new MainWindow { DataContext = mainVm };
         main.Show(); Dispatcher.UIThread.RunJobs();
         var mainLogin = main.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString() == "Войти через Steam");

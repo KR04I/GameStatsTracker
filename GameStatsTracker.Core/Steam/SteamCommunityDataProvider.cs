@@ -20,10 +20,18 @@ public sealed class SteamCommunityDataProvider(HttpClient http, TimeProvider? ti
 
     public async Task<SteamData<SteamAchievementResult>> GetAchievementsAsync(string steamId, int appId,
         CancellationToken cancellationToken = default)
+        => await LoadAchievementsAsync(steamId, appId, false, cancellationToken);
+
+    public Task<SteamData<SteamAchievementResult>> RefreshAchievementsAsync(string steamId, int appId,
+        CancellationToken cancellationToken = default) => LoadAchievementsAsync(steamId, appId, true, cancellationToken);
+
+    private async Task<SteamData<SteamAchievementResult>> LoadAchievementsAsync(string steamId, int appId,
+        bool forceRefresh, CancellationToken cancellationToken)
     {
         Validate(steamId);
         if (appId <= 0) throw new ArgumentOutOfRangeException(nameof(appId));
-        var document = await GetXmlAsync($"profiles/{steamId}/stats/{appId}/?xml=1&l=russian", cancellationToken);
+        string refresh = forceRefresh ? "&refresh=" + Guid.NewGuid().ToString("N") : "";
+        var document = await GetXmlAsync($"profiles/{steamId}/stats/{appId}/?xml=1&l=russian" + refresh, cancellationToken);
         return ParseAchievements(document, steamId, appId, _clock.GetUtcNow());
     }
 
@@ -89,7 +97,9 @@ public sealed class SteamCommunityDataProvider(HttpClient http, TimeProvider? ti
         {
             if (_clock.GetUtcNow() < _retryAt)
                 throw new SteamCommunityException($"Steam временно ограничил запросы. Повторите после {_retryAt.ToLocalTime():HH:mm:ss}.", _retryAt);
-            using var response = await http.GetAsync("https://steamcommunity.com/" + relative, HttpCompletionOption.ResponseHeadersRead, token);
+            using var request = new HttpRequestMessage(HttpMethod.Get, "https://steamcommunity.com/" + relative);
+            request.Headers.CacheControl = new() { NoCache = true, NoStore = true };
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden)
             {
                 var now = _clock.GetUtcNow();

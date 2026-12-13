@@ -16,6 +16,9 @@ public interface ISteamDataProvider
     Task<SteamData<SteamProfile>> GetProfileAsync(string steamId, CancellationToken cancellationToken = default);
     Task<SteamData<SteamAchievementResult>> GetAchievementsAsync(string steamId, int appId,
         CancellationToken cancellationToken = default);
+    // Explicit user refresh bypasses normal freshness caches, but never server Retry-After.
+    Task<SteamData<SteamAchievementResult>> RefreshAchievementsAsync(string steamId, int appId,
+        CancellationToken cancellationToken = default) => GetAchievementsAsync(steamId, appId, cancellationToken);
 }
 
 public sealed class SteamCommunityException(string message, DateTimeOffset? retryAt = null) : Exception(message)

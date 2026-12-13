@@ -16,6 +16,11 @@ internal static class Program
     {
         Console.OutputEncoding = Encoding.UTF8;
         Console.InputEncoding = Encoding.UTF8;
+        if (args.FirstOrDefault() == "--diagnose-jumps")
+        {
+            JumpDiagnostics.Run();
+            return;
+        }
 
         if (args.FirstOrDefault() is "--live-packages" or "--live-packages-once")
         {

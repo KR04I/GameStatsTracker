@@ -10,8 +10,16 @@ namespace GameStatsTracker.Games.Gta3De.Readers;
 /// <summary>Read-only named DE globals. No save offsets are inferred from runtime addresses.</summary>
 public static class Gta3DeMissionReader
 {
-    public const int RuntimeReadLength = 0x68C; // Through RC2, including its complete 4-byte counter.
+    public const int RuntimeReadLength = 0xCD0; // Through USJ.FLAG_USJ20_PASSED, including all four bytes.
     private const int MaxMetadata = 16 * 1024 * 1024;
+
+    public static IReadOnlyDictionary<string, int> ReadJumpSymbolOffsets(byte[] data)
+    {
+        var layout = Gta3DeSaveLayoutReader.Read(data);
+        return ParseSymbols(ExpandMetadata(data.AsSpan(layout.Metadata.DataOffset, layout.Metadata.DataLength)))
+            .Where(p => p.Key.Contains("USJ", StringComparison.Ordinal) && p.Value.Type == 0)
+            .ToDictionary(p => p.Key, p => p.Value.Offset);
+    }
 
     public static MissionSnapshot ReadSave(byte[] data, string source, string session)
     {

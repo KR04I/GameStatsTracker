@@ -15,12 +15,17 @@ internal static class DevToolsChecks
         {
             store.Save(1546970, "ach01", "Первое описание\nНовая строка");
             store.Save(1546970, "ach02", "Второе описание");
+            store.Save(1546970, "ach01", "Первое описание", ["luigi-1", "joey-1"]);
+            check(store.Read(1546970).MissionLinks["ach01"].SequenceEqual(new[] { "luigi-1", "joey-1" }), "DevTools mission links roundtrip");
             check(store.Read(1546970).Achievements.Count == 2, "DevTools save preserves other guides");
             store.Save(1546970, "ach01", "Обновлено");
             check(store.Read(1546970).Achievements["ach02"] == "Второе описание", "DevTools single achievement update");
             var catalog = new AchievementGuideCatalog();
             using (var stream = File.OpenRead(store.GetPath(1546970))) catalog.Load(stream);
             check(catalog.GetDescription(1546970, "ach01") == "Обновлено", "Developer saved JSON readable by consumer catalogue");
+            check(catalog.GetAchievementsForMission(1546970, "luigi-1").SequenceEqual(new[] { "ach01" }), "Mission lookup uses stable IDs");
+            check(catalog.GetAchievementsForMission(123, "luigi-1").Count == 0, "Mission link app isolation");
+            check(store.Read(1546970).MissionLinks["ach01"].Length == 2, "Description-only update preserves mission links");
             check(store.Read(123).Achievements.Count == 0, "DevTools per-game isolation");
             File.WriteAllText(store.GetPath(1546970), "invalid json", Encoding.UTF8);
             bool rejected = false;

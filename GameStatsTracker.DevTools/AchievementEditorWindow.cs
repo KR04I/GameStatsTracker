@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Controls.Templates;
+using Avalonia.Media.Imaging;
+using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Core.Steam;
 using System;
 using System.Collections.Generic;
@@ -30,6 +33,12 @@ public sealed class AchievementEditorWindow : Window
     private bool _closed;
     private Row? _selected;
     private string _saved = "";
+    private readonly StackPanel _missions = new() { Spacing = 4 };
+    private string[] _savedMissions = [];
+    private readonly List<Bitmap> _icons = [];
+    private readonly SteamImageCache _imageCache;
+    private string[] SelectedMissions => _missions.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag!).OrderBy(id => id).ToArray();
+    private bool Dirty => _selected is not null && (_text.Text != _saved || !SelectedMissions.SequenceEqual(_savedMissions));
     private sealed record Row(SteamAchievement Achievement)
     {
         public override string ToString() => $"{Achievement.Title} · {Achievement.Id}";
@@ -37,6 +46,15 @@ public sealed class AchievementEditorWindow : Window
 
     public AchievementEditorWindow()
     {
+        _imageCache = new(_http, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker", "SteamCache", "images"));
+        _list.ItemTemplate = new FuncDataTemplate<Row>((row, scope) =>
+        {
+            var image = new Image { Width = 40, Height = 40 };
+            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { image,
+                new TextBlock { Text = row?.ToString(), VerticalAlignment = VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap } } };
+            if (row is not null) _ = LoadIconAsync(image, row.Achievement.IconUrl);
+            return panel;
+        });
         _provider = new SteamCommunityDataProvider(_http);
         Title = "DevTools · Описания достижений"; Width = 1080; Height = 760; MinWidth = 850; MinHeight = 550;
         string? root = AchievementGuideStore.FindWorkspace();
@@ -48,14 +66,23 @@ public sealed class AchievementEditorWindow : Window
         Grid.SetRow(_status, 1); grid.Children.Add(_status);
         var body = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 20 };
         body.Children.Add(_list);
-        var right = new Grid { RowDefinitions = new("Auto,Auto,*,Auto"), RowSpacing = 12 };
+        var right = new Grid { RowDefinitions = new("Auto,Auto,*,180,Auto"), RowSpacing = 12 };
         right.Children.Add(_condition);
         var label = new TextBlock { Text = "Дополнительное руководство (обычный текст)" }; Grid.SetRow(label, 1); right.Children.Add(label);
         Grid.SetRow(_text, 2); right.Children.Add(_text);
         var discard = new Button { Content = "Отменить изменения" };
-        discard.Click += (_, _) => { _text.Text = _saved; _save.IsEnabled = false; _status.Text = "Несохранённые изменения отменены."; };
+        discard.Click += (_, _) => { _text.Text = _saved; SetMissionChecks(_savedMissions); _save.IsEnabled = false; _status.Text = "Несохранённые изменения отменены."; };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _save, discard } };
-        Grid.SetRow(actions, 3); right.Children.Add(actions);
+        var missionScroll = new ScrollViewer { Content = _missions };
+        var missionGroup = new Expander { Header = "Связанные миссии (можно выбрать несколько)", Content = missionScroll, IsExpanded = true };
+        Grid.SetRow(missionGroup, 3); right.Children.Add(missionGroup);
+        foreach (var mission in Gta3DeMissionCatalog.All)
+        {
+            var check = new CheckBox { Content = mission.Title + " · " + mission.Id, Tag = mission.Id, IsEnabled = false };
+            check.IsCheckedChanged += (_, _) => _save.IsEnabled = Dirty;
+            _missions.Children.Add(check);
+        }
+        Grid.SetRow(actions, 4); right.Children.Add(actions);
         Grid.SetColumn(right, 1); body.Children.Add(right); Grid.SetRow(body, 3); grid.Children.Add(body);
         var path = new TextBlock { Text = _store?.GetPath(1546970) ?? "Исходники проекта не найдены. Запустите DevTools из репозитория.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         Grid.SetRow(path, 4); grid.Children.Add(path); Content = grid;
@@ -63,7 +90,7 @@ public sealed class AchievementEditorWindow : Window
         _load.Click += async (_, _) => await LoadAsync();
         _save.Click += (_, _) => Save();
         _list.SelectionChanged += (_, _) => Select();
-        _text.TextChanged += (_, _) => _save.IsEnabled = _selected is not null && _text.Text != _saved;
+        _text.TextChanged += (_, _) => _save.IsEnabled = Dirty;
         // Reuse the developer's chosen account, never a hard-coded third-party profile.
         try
         {
@@ -73,15 +100,15 @@ public sealed class AchievementEditorWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { }
         Closing += (_, e) =>
         {
-            if (_selected is not null && _text.Text != _saved)
+            if (Dirty)
             { e.Cancel = true; _status.Text = "Есть несохранённое описание. Сохраните его или верните исходный текст перед закрытием."; }
         };
-        Closed += (_, _) => { _closed = true; _lifetime.Cancel(); _http.Dispose(); };
+        Closed += (_, _) => { _closed = true; _lifetime.Cancel(); _http.Dispose(); foreach (var icon in _icons) icon.Dispose(); };
     }
 
     private async Task LoadAsync()
     {
-        if (_selected is not null && _text.Text != _saved) { _status.Text = "Сначала сохраните текущее описание."; return; }
+        if (Dirty) { _status.Text = "Сначала сохраните текущее описание и связи."; return; }
         string id = _profile.Text?.Trim() ?? "";
         if (!SteamOpenId.IsSteamId(id)) { _status.Text = "Введите Steam ID64 открытого профиля (17 цифр)."; return; }
         _load.IsEnabled = false; _status.Text = "Загрузка каталога Steam…";
@@ -92,6 +119,7 @@ public sealed class AchievementEditorWindow : Window
             if (data.Availability != SteamDataAvailability.Available) { _status.Text = data.Message; return; }
             _changing = true; _list.ItemsSource = data.Value.Achievements.Select(a => new Row(a)).ToArray(); _selected = null; _changing = false;
             _text.Text = ""; _text.IsEnabled = false; _save.IsEnabled = false; _condition.Text = "Выберите достижение в списке.";
+            foreach (var check in _missions.Children.OfType<CheckBox>()) { check.IsChecked = false; check.IsEnabled = false; }
             _status.Text = $"Загружено достижений: {data.Value.Achievements.Count}. После сохранения пересоберите Desktop, чтобы включить описания в приложение.";
         }
         catch (Exception ex) when (ex is SteamCommunityException or HttpRequestException or OperationCanceledException)
@@ -102,7 +130,7 @@ public sealed class AchievementEditorWindow : Window
     private void Select()
     {
         if (_changing) return;
-        if (_selected is not null && _text.Text != _saved)
+        if (Dirty)
         {
             _changing = true; _list.SelectedItem = _selected; _changing = false;
             _status.Text = "Сначала сохраните текущее описание."; return;
@@ -110,7 +138,10 @@ public sealed class AchievementEditorWindow : Window
         if (_list.SelectedItem is not Row row || _store is null) return;
         try
         {
-            string text = _store.Read(1546970).Achievements.GetValueOrDefault(row.Achievement.Id) ?? "";
+            var document = _store.Read(1546970);
+            string text = document.Achievements.GetValueOrDefault(row.Achievement.Id) ?? "";
+            _savedMissions = (document.MissionLinks.GetValueOrDefault(row.Achievement.Id) ?? []).OrderBy(id => id).ToArray();
+            SetMissionChecks(_savedMissions);
             _selected = row; _saved = text; _text.Text = text; _text.IsEnabled = true; _save.IsEnabled = false;
             _condition.Text = row.Achievement.Title + "\n" + row.Achievement.Description + "\nAPI ID: " + row.Achievement.Id;
         }
@@ -123,11 +154,30 @@ public sealed class AchievementEditorWindow : Window
         if (_selected is null || _store is null) return;
         try
         {
-            _store.Save(1546970, _selected.Achievement.Id, _text.Text ?? "");
+            _store.Save(1546970, _selected.Achievement.Id, _text.Text ?? "", SelectedMissions);
+            _savedMissions = SelectedMissions;
             _saved = _text.Text ?? ""; _save.IsEnabled = false;
             _status.Text = "Описание сохранено в JSON. Пересоберите Desktop для публикации пользователям.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         { _status.Text = "Ошибка сохранения: " + ex.Message; }
+    }
+
+    private void SetMissionChecks(string[] ids)
+    {
+        foreach (var check in _missions.Children.OfType<CheckBox>())
+        { check.IsChecked = ids.Contains((string)check.Tag!); check.IsEnabled = true; }
+    }
+
+    private async Task LoadIconAsync(Image image, string url)
+    {
+        try
+        {
+            byte[]? bytes = await _imageCache.GetAsync(url, _lifetime.Token);
+            if (_closed || bytes is null) return;
+            using var stream = new MemoryStream(bytes);
+            var bitmap = Bitmap.DecodeToWidth(stream, 40); _icons.Add(bitmap); image.Source = bitmap;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or ArgumentException) { }
     }
 }

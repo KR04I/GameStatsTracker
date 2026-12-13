@@ -7,6 +7,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -41,6 +42,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private bool isSignedIn;
     public bool IsSignedOut => !IsSignedIn;
     public ObservableCollection<SteamAchievementViewModel> Achievements { get; } = [];
+    public event Action? AchievementsChanged;
+    public System.Collections.Generic.IReadOnlyList<SteamAchievementViewModel> GetMissionAchievements(string missionId) =>
+        _guides.GetAchievementsForMission(SteamApiClient.Gta3AppId, missionId)
+            .Select(id => Achievements.FirstOrDefault(a => a.Definition.Id == id) ??
+                new SteamAchievementViewModel(new(id, id, "Войдите в Steam и загрузите достижения для проверки статуса.", "", "", null, null), _guides.GetDescription(SteamApiClient.Gta3AppId, id))).ToArray();
 
     public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null)
     {
@@ -64,7 +70,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         { Status = "Не удалось прочитать сохранённый Steam ID. Войдите заново."; }
     }
 
-    public Task InitializeAsync() => IsSignedIn ? RefreshAsync() : Task.CompletedTask;
+    public Task InitializeAsync() => IsSignedIn ? LoadAchievementsAsync(false) : Task.CompletedTask;
     private bool CanSignIn() => !IsSignedIn && !IsBusy && !_disposed;
     private bool CanRefresh() => IsSignedIn && !IsBusy && !_disposed;
 
@@ -152,7 +158,9 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => LoadAchievementsAsync(true);
+
+    private async Task LoadAchievementsAsync(bool forceRefresh)
     {
         if (!CanRefresh()) return;
         IsBusy = true;
@@ -160,16 +168,19 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         try
         {
             await RefreshProfileAsync();
-            var data = await _provider.GetAchievementsAsync(_steamId!, SteamApiClient.Gta3AppId, _lifetime.Token);
+            var data = forceRefresh
+                ? await _provider.RefreshAchievementsAsync(_steamId!, SteamApiClient.Gta3AppId, _lifetime.Token)
+                : await _provider.GetAchievementsAsync(_steamId!, SteamApiClient.Gta3AppId, _lifetime.Token);
             if (_disposed) return;
             var result = data.Value;
             ClearAchievements();
             foreach (var achievement in result.Achievements)
                 Achievements.Add(new(achievement, _guides.GetDescription(SteamApiClient.Gta3AppId, achievement.Id)));
+            AchievementsChanged?.Invoke();
             int unlocked = 0, known = 0;
             foreach (var row in Achievements) { if (row.Definition.IsUnlocked.HasValue) known++; if (row.Definition.IsUnlocked == true) unlocked++; }
             Progress = known == Achievements.Count && known > 0 ? $"Получено {unlocked} из {Achievements.Count}" : $"Достижений: {Achievements.Count} · личный прогресс неизвестен";
-            Status = data.Message ?? result.Warning ?? $"Данные от {data.RetrievedAt.ToLocalTime():dd.MM.yyyy HH:mm:ss}. Время получения указано в вашем часовом поясе. Повторные запросы — не чаще раза в 2 минуты.";
+            Status = data.Message ?? result.Warning ?? $"Данные от {data.RetrievedAt.ToLocalTime():dd.MM.yyyy HH:mm:ss}. Время получения указано в вашем часовом поясе. Кнопка обновления запрашивает данные Steam заново; публикация новых достижений в Steam Community может задерживаться.";
             if (data.IsStale) Progress += " · сохранённые данные";
             // A broken icon must not prevent the rest of the catalogue from loading.
             using var parallelism = new SemaphoreSlim(4);
@@ -207,6 +218,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     {
         foreach (var row in Achievements) row.Icon?.Dispose();
         Achievements.Clear(); Progress = "—";
+        AchievementsChanged?.Invoke();
     }
 
     public void Dispose()

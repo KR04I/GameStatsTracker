@@ -71,6 +71,19 @@ internal static class SteamCommunityChecks
             var restored = new CachedSteamDataProvider(source, Path.Combine(directory, "data"), clock);
             var disk = await restored.GetAchievementsAsync(Id, AppId);
             check(handler.Calls == 2 && disk.Value.Achievements[0].UnlockedAt == rows[0].UnlockedAt, "Normalized disk cache roundtrip");
+            handler.Respond = request =>
+            {
+                check(request.RequestUri!.Query.Contains("refresh=") && request.Headers.CacheControl?.NoCache == true,
+                    "Explicit refresh bypasses Community HTTP caches");
+                return Xml(Achievements.Replace("closed=\"0\"", "closed=\"1\""));
+            };
+            var refreshed = await restored.RefreshAchievementsAsync(Id, AppId);
+            check(handler.Calls == 3 && refreshed.Value.Achievements.Count(a => a.IsUnlocked == true) == 3 && refreshed.Value.Achievements[2].IsUnlocked is null,
+                "Explicit refresh bypasses fresh disk cache and gets new unlocks");
+            var updatedCache = await restored.GetAchievementsAsync(Id, AppId);
+            check(handler.Calls == 3 && updatedCache.Value.Achievements.Count(a => a.IsUnlocked == true) == 3,
+                "Explicit refresh replaces cached achievement progress");
+            handler.Respond = request => Xml(request.RequestUri!.AbsolutePath.Contains("/stats/") ? Achievements : Profile);
             int isolatedCalls = handler.Calls;
             bool isolated = false;
             try { await restored.GetAchievementsAsync("76561198000000001", AppId); }
@@ -86,6 +99,8 @@ internal static class SteamCommunityChecks
             int calls = handler.Calls;
             await restored.GetAchievementsAsync(Id, AppId);
             check(handler.Calls == calls, "Error cooldown prevents repeat requests");
+            var forcedOffline = await restored.RefreshAchievementsAsync(Id, AppId);
+            check(handler.Calls == calls && forcedOffline.IsStale, "Explicit refresh cannot bypass error cooldown");
             clock.Advance(TimeSpan.FromMinutes(2));
             handler.Respond = _ => Xml("<playerstats><privacyState>private</privacyState></playerstats>");
             var nowPrivate = await restored.GetAchievementsAsync(Id, AppId);
@@ -127,6 +142,18 @@ internal static class SteamCommunityChecks
             await vm.InitializeAsync();
             check(vm.Account == profile.Nickname && vm.Avatar is not null && vm.Achievements.Count == 4, "Saved account auto-loads profile, avatar, achievements");
             check(vm.Achievements[0].Icon is not null && vm.SteamIdDisplay == Id, "Community achievement icon decoded");
+            using (var cachedVm = new SteamViewModel(restored, vmDirectory, imageHttp))
+            {
+                handler.Respond = request => Xml(request.RequestUri!.AbsolutePath.Contains("/stats/")
+                    ? (request.RequestUri.Query.Contains("refresh=") ? Achievements.Replace("closed=\"0\"", "closed=\"1\"") : Achievements)
+                    : Profile);
+                clock.Advance(TimeSpan.FromMinutes(3));
+                await cachedVm.InitializeAsync();
+                int beforeRefresh = cachedVm.Achievements.Count(a => a.Definition.IsUnlocked == true);
+                await cachedVm.RefreshCommand.ExecuteAsync(null);
+                check(cachedVm.Achievements.Count(a => a.Definition.IsUnlocked == true) > beforeRefresh,
+                    "Refresh button fetches new unlocks despite fresh cache");
+            }
             vm.SignOutCommand.Execute(null);
             check(!vm.IsSignedIn && vm.Achievements.Count == 0 && vm.Avatar is null && !File.Exists(Path.Combine(vmDirectory, "steam-account.json")), "Sign-out clears visible profile and progress");
             check(!vm.RefreshCommand.CanExecute(null), "Signed-out account cannot load personal achievements");

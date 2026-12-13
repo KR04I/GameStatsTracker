@@ -19,6 +19,10 @@ internal static class MissionChecks
             check(snapshot.Missions.Single(m => m.Definition.Id == "intro").IsCompleted == true, "Intro flag not read by name: " + path);
             check(snapshot.Missions.Where(m => m.Definition.Symbol is not null).All(m => m.Value.HasValue), "Missing named save mission: " + path);
             check(data.SequenceEqual(original), "Mission reader changed save bytes");
+            var jumpSymbols = Gta3DeMissionReader.ReadJumpSymbolOffsets(data);
+            check(catalog.Where(m => m.Id.StartsWith("jump-")).All(m =>
+                jumpSymbols.TryGetValue(m.Symbol!, out int offset) && m.RuntimeOffset == offset + 8),
+                "Runtime jump offsets match named DE metadata: " + path);
             int metadata = 40 + BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(36)) + 118 + 4;
             byte[] damaged = (byte[])data.Clone(); damaged[metadata] ^= 0xFF;
             bool invalid = false;
@@ -35,6 +39,12 @@ internal static class MissionChecks
         check(Gta3DeMissionReader.ParseRuntime(script).Single(m => m.Definition.Id == "elburro-1").IsCompleted == false,
             "Turismo uses temporary chain flag instead of historical completion");
         script[0x478] = 0;
+        script[0xCA4] = 1; // Observed first completion: USJ.FLAG_USJ10_PASSED.
+        var firstJump = Gta3DeMissionReader.ParseRuntime(script).Where(m => m.Definition.Id.StartsWith("jump-")).ToArray();
+        check(firstJump.Length == 20 && firstJump.All(m => m.Value.HasValue), "All live jumps have known state");
+        check(firstJump.Count(m => m.IsCompleted == true) == 1 && firstJump.Single(m => m.IsCompleted == true).Definition.Id == "jump-10",
+            "First live jump is exactly jump-10, not aggregate counter");
+        script[0xCA4] = 0;
         foreach (var mission in catalog.Where(m => m.RuntimeOffset.HasValue))
         {
             int offset = mission.RuntimeOffset!.Value;
@@ -98,5 +108,17 @@ internal static class MissionChecks
         try { Gta3DeRuntimeReader.ReadMissionsConsistent(profile, TornRcRead); }
         catch (InvalidDataException) { rejected = true; }
         check(rejected, "Torn RC snapshot accepted");
+        reads = 0;
+        byte[] TornJumpRead(int rva, int length)
+        {
+            if (rva != profile.ScriptSpaceRva) return Read(rva, length);
+            byte[] copy = script[..length];
+            if (++reads == 2) copy[0xCCC] = 1;
+            return copy;
+        }
+        rejected = false;
+        try { Gta3DeRuntimeReader.ReadMissionsConsistent(profile, TornJumpRead); }
+        catch (InvalidDataException) { rejected = true; }
+        check(rejected, "Torn final jump snapshot accepted");
     }
 }

@@ -24,6 +24,21 @@
                                                     <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
                                                     <TextBlock Text="{Binding Definition.EnglishTitle}" Foreground="#8F96A3" FontSize="11"/>
                                                     <TextBlock Text="{Binding Definition.Note}" Foreground="#8F96A3" FontSize="11" TextWrapping="Wrap"/>
+                                                    <ItemsControl ItemsSource="{Binding Achievements}">
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:SteamAchievementViewModel">
+                                                                <Grid ColumnDefinitions="40,*" ColumnSpacing="10" Margin="0,8,0,0">
+                                                                    <Border Width="40" Height="40" Background="#292E38">
+                                                                        <Image Source="{Binding Icon}" Width="40" Height="40"/>
+                                                                    </Border>
+                                                                    <StackPanel Grid.Column="1" Spacing="3">
+                                                                        <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                                                                        <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="11" TextWrapping="Wrap"/>
+                                                                    </StackPanel>
+                                                                </Grid>
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="{Binding Color}" VerticalAlignment="Center"/>
                                             </Grid>

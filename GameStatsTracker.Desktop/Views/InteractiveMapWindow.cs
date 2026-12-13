@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Maps.Avalonia;
 using GameStatsTracker.Maps.Core;
+using GameStatsTracker.Desktop.ViewModels;
 
 namespace GameStatsTracker.Desktop.Views;
 
@@ -16,6 +17,7 @@ namespace GameStatsTracker.Desktop.Views;
 public sealed class InteractiveMapWindow : Window
 {
     private readonly GameObjectStateStore _states;
+    private readonly SteamViewModel? _steam;
     private readonly string _gameId;
     private readonly BundledMapCatalog _library;
     private readonly MapPreferenceRepository _repository;
@@ -45,8 +47,10 @@ public sealed class InteractiveMapWindow : Window
     private bool _switching;
     private string? _listSignature;
 
-    public InteractiveMapWindow(GameObjectStateStore states, string gameId, string? dataDirectory = null, string? applicationDirectory = null)
+    public InteractiveMapWindow(GameObjectStateStore states, string gameId, string? dataDirectory = null, string? applicationDirectory = null, SteamViewModel? steam = null)
     {
+        _steam = steam;
+        if (_steam is not null) _steam.AchievementsChanged += UpdateAchievementCards;
         _states = states; _gameId = gameId;
         string root = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         _library = new(applicationDirectory ?? AppContext.BaseDirectory); _repository = new(Path.Combine(root, "MapPreferences"));
@@ -81,6 +85,7 @@ public sealed class InteractiveMapWindow : Window
         Closed += (_, _) =>
         {
             _closed = true; SavePreferences(); _states.Changed -= OnState; CloseCards(); _map.Dispose();
+            if (_steam is not null) _steam.AchievementsChanged -= UpdateAchievementCards;
         };
         Reload(); UpdateState();
     }
@@ -172,10 +177,24 @@ public sealed class InteractiveMapWindow : Window
         {
             var card = new MarkerDetailsWindow(_project, marker, StateText(marker), () =>
             { _preferences.HiddenMarkers.Add(marker.Id); ChangedPreferences(); });
+            SetAchievements(card, marker);
             card.SetProgress(_project.Document, marker, _states.Get(_gameId));
             _cards.Add(marker.Id, card); card.Closed += (_, _) => _cards.Remove(marker.Id); card.Show(this);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException) { _message.Text = ex.Message; }
+    }
+    private void SetAchievements(MarkerDetailsWindow card, MapMarker marker)
+    {
+        if (_steam is null || _project is null || _gameId != GameStatsTracker.Games.Gta3De.Services.Gta3DeObjectCatalog.GameId) return;
+        card.MissionContent = missionId => MissionAchievementsPanel.Create(_steam.GetMissionAchievements(missionId),
+            achievement => _ = new AchievementDetailsWindow { DataContext = achievement }.ShowDialog(card));
+    }
+    private void UpdateAchievementCards()
+    {
+        if (_project is null || _closed) return;
+        foreach (var pair in _cards)
+            if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
+                pair.Value.SetProgress(_project.Document, marker, _states.Get(_gameId));
     }
     private void CloseCards() { foreach (var card in _cards.Values.ToArray()) card.Close(); _cards.Clear(); }
     private void ChangedPreferences() { _map.Refresh(); FillMarkers(); SavePreferences(); }

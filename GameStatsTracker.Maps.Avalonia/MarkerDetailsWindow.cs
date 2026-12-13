@@ -13,6 +13,8 @@ public sealed class MarkerDetailsWindow : Window
     private readonly List<Bitmap> _images = [];
     private readonly TextBlock _state = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
     private readonly StackPanel _progress = new() { Spacing = 6 };
+    // Supplied by the desktop application; the map control does not depend on Steam/UI models.
+    public Func<string, Control?>? MissionContent { get; set; }
     public void SetProgress(MapDocument map, MapMarker marker, GameStateSnapshot? snapshot)
     {
         _progress.Children.Clear();
@@ -27,11 +29,15 @@ public sealed class MarkerDetailsWindow : Window
             };
             var color = new SolidColorBrush(Color.Parse(status switch
             { GameObjectStatus.Completed => "#75D99A", GameObjectStatus.Available => "#FF647C", _ => "#8F96A3" }));
+            var content = new StackPanel { Spacing = 8 };
+            content.Children.Add(new TextBlock { Text = item.Title + "\n" + text, Foreground = color, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
+            if (mission && MissionContent?.Invoke(item.ObjectId) is { } achievements)
+                content.Children.Add(achievements);
             _progress.Children.Add(new Border
             {
                 BorderBrush = color, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10),
                 Background = new SolidColorBrush(Color.Parse("#20252E")),
-                Child = new TextBlock { Text = item.Title + "\n" + text, Foreground = color, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap }
+                Child = content
             });
         }
     }

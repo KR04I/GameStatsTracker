@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections.ObjectModel;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GameStatsTracker.Games.Gta3De.Models;
@@ -10,6 +11,7 @@ namespace GameStatsTracker.Desktop.ViewModels;
 public sealed partial class MissionRowViewModel(MissionDefinition definition) : ObservableObject
 {
     public MissionDefinition Definition { get; } = definition;
+    public ObservableCollection<SteamAchievementViewModel> Achievements { get; } = [];
     [ObservableProperty] private string status = "Нет данных";
     [ObservableProperty] private string indicator = "—";
     [ObservableProperty] private IBrush color = Brushes.Gray;
