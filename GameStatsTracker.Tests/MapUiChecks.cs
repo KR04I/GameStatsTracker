@@ -92,6 +92,21 @@ internal static class MapUiChecks
         var editor = new EditorWindow(); editor.Show(); Dispatcher.UIThread.RunJobs();
         check(editor.FindControl<TextBox>("GameId")?.Text == "gta3-de" && editor.FindControl<ComboBox>("CatalogObjects")?.ItemCount > 200,
             "Editor XAML/catalog initialization");
+        editor.FindControl<TextBox>("GameId")!.Text = GameStatsTracker.Games.BioShock.BioShockGame.Id;
+        Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount == 122, "Editor switches to BioShock diary catalog immediately");
+        editor.FindControl<TextBox>("CatalogSearch")!.Text = "diary-002";
+        Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount == 1 &&
+            editor.FindControl<ComboBox>("CatalogObjects")!.Items[0]!.ToString()!.Contains("Hole in Bathroom Wall"),
+            "Editor diary search preserves correct object identity");
+        editor.FindControl<TextBox>("CatalogSearch")!.Text = "Medical Pavilion";
+        Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount == 17, "Editor diary search by level");
+        editor.FindControl<TextBox>("CatalogSearch")!.Text = "";
+        editor.FindControl<TextBox>("GameId")!.Text = "gta3-de";
+        Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount > 200, "Editor preserves GTA catalog after BioShock switch");
         editor.Close(); Dispatcher.UIThread.RunJobs();
         var card = new MarkerDetailsWindow(project, marker, "Тест"); card.Show(); Dispatcher.UIThread.RunJobs(); card.Close();
         check(true, "Marker details screenshot decoding");

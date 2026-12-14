@@ -7,6 +7,7 @@ using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Desktop.Views;
 using GameStatsTracker.DevTools;
 using GameStatsTracker.Games.BioShock;
+using GameStatsTracker.Maps.Core;
 
 internal static class BioShockChecks
 {
@@ -57,8 +58,25 @@ internal static class BioShockChecks
         check(BioShockProgressWindow.Appearance(GameObjectStatus.Completed, false).Color == "#45C987", "BioShock collected diary green");
         check(BioShockProgressWindow.Appearance(GameObjectStatus.Discovered, true).Color == "#F4CD55", "BioShock active quest yellow");
         check(BioShockProgressWindow.Appearance(GameObjectStatus.Available, true).Label == "Не активно" && BioShockProgressWindow.Appearance(GameObjectStatus.Unknown, true).Label.Contains("Нет данных"), "BioShock unknown is distinct from inactive");
-        check(BioShockGame.CreateCatalog().GameId == "bioshock-legacy" && BioShockGame.CreateCatalog().Objects.Count == 0,
-            "BioShock does not invent collectible identities");
+        var mapCatalog = BioShockGame.CreateCatalog();
+        check(mapCatalog.GameId == "bioshock-legacy" && mapCatalog.Version == 1 && mapCatalog.Objects.Count == 122 &&
+            mapCatalog.Objects.All(o => o.Kind == "audio-diary") && mapCatalog.Objects.Select(o => o.ObjectId).Distinct().Count() == 122,
+            "BioShock map catalog uses all verified stable diary identities");
+        check(mapCatalog.Objects[0].ObjectId == "diary-001" && mapCatalog.Objects[0].Title.Contains("New Year's Eve Alone") &&
+            mapCatalog.Objects[0].Title.Contains("Welcome to Rapture"), "BioShock map diary title and location");
+        var map = new MapDocument { GameId = BioShockGame.Id };
+        var marker = new MapMarker { Binding = new("audio-diary", "diary-001", mapCatalog.Version) };
+        map.Markers.Add(marker);
+        check(MapValidation.CheckCatalog(map, mapCatalog, false).Count == 0, "BioShock diary marker catalog validation");
+        var diaryState = GameStateSnapshot.Create(BioShockGame.Id, "test", "save", StatisticsAvailability.Ready, "",
+            [KeyValuePair.Create(new GameObjectKey("audio-diary", "diary-001"), GameObjectStatus.Completed)]);
+        check(MarkerState.Resolve(map, marker, diaryState) == GameObjectStatus.Completed, "BioShock collected diary map marker completed");
+        check(MarkerState.Resolve(map, marker, diaryState with { Availability = StatisticsAvailability.Unavailable }) == GameObjectStatus.Unknown &&
+            MarkerState.Resolve(map, marker, diaryState with { GameId = "gta3-de" }) == GameObjectStatus.Unknown,
+            "BioShock diary marker rejects unavailable or different-game progress");
+        var earlier = GameStateSnapshot.Create(BioShockGame.Id, "earlier", "save", StatisticsAvailability.Ready, "",
+            [KeyValuePair.Create(new GameObjectKey("audio-diary", "diary-001"), GameObjectStatus.Available)]);
+        check(MarkerState.Resolve(map, marker, earlier) == GameObjectStatus.Available, "BioShock diary marker supports save rollback");
 
         var states = new GameObjectStateStore();
         var window = new BioShockWindow(states); window.Show(); Dispatcher.UIThread.RunJobs();

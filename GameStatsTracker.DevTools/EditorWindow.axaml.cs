@@ -25,6 +25,7 @@ public partial class EditorWindow : Window
     private string? _selected;
     private string? _path;
     private GameObjectCatalog? _catalog = Gta3DeObjectCatalog.Create();
+    private IReadOnlyList<GameObjectDefinition> _catalogItems = [];
     private bool _formDirty;
     private bool _filling;
     private bool _closingConfirmed;
@@ -66,6 +67,13 @@ public partial class EditorWindow : Window
         });
         foreach (var box in new[] { GameId, MapId, MapTitle, MarkerTitle, MarkerDescription, BindingKind, BindingId })
             box.TextChanged += (_, _) => { if (!_filling) _formDirty = true; };
+        GameId.TextChanged += (_, _) =>
+        {
+            if (_filling || _catalog?.GameId == GameId.Text?.Trim()) return;
+            _catalog = BuiltInCatalog(GameId.Text?.Trim() ?? "");
+            FillCatalog();
+        };
+        CatalogSearch.TextChanged += (_, _) => { if (!_filling) FillCatalog(); };
         MarkerCategory.SelectionChanged += (_, _) => { if (!_filling) _formDirty = true; };
         Closing += OnClosing;
         Closed += (_, _) => _map.Dispose();
@@ -181,13 +189,17 @@ public partial class EditorWindow : Window
     private void FillCatalog()
     {
         _filling = true;
-        CatalogObjects.ItemsSource = _catalog?.Objects.Select(o => $"{o.Title} [{o.Kind}/{o.ObjectId}]").ToArray() ?? [];
+        string search = CatalogSearch.Text?.Trim() ?? "";
+        _catalogItems = _catalog?.Objects.Where(o => string.IsNullOrEmpty(search) ||
+            o.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+            o.ObjectId.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray() ?? [];
+        CatalogObjects.ItemsSource = _catalogItems.Select(o => $"{o.Title} [{o.Kind}/{o.ObjectId}]").ToArray();
         CatalogObjects.SelectedIndex = -1; _filling = false;
     }
     private void CatalogSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_filling || _catalog is null || CatalogObjects.SelectedIndex < 0 || _selected is null) return;
-        var item = _catalog.Objects[CatalogObjects.SelectedIndex];
+        var item = _catalogItems[CatalogObjects.SelectedIndex];
         BindingKind.Text = item.Kind; BindingId.Text = item.ObjectId;
         if (MarkerTitle.Text == "Новый маркер") MarkerTitle.Text = item.Title;
     }

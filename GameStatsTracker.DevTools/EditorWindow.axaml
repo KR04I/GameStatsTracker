@@ -57,16 +57,17 @@
           <TextBox x:Name="MarkerDescription" PlaceholderText="Описание" AcceptsReturn="True" Height="100" />
           <ComboBox x:Name="MarkerCategory" />
           <TextBlock Text="Игровая привязка" Foreground="#8F96A3" />
+          <TextBox x:Name="CatalogSearch" PlaceholderText="Поиск объекта: название, уровень или ID" />
           <ComboBox x:Name="CatalogObjects" SelectionChanged="CatalogSelectionChanged" />
-          <TextBox x:Name="BindingKind" PlaceholderText="Тип, например hidden-package" />
-          <TextBox x:Name="BindingId" PlaceholderText="ID, например 30" />
+          <TextBox x:Name="BindingKind" PlaceholderText="Тип: hidden-package или audio-diary" />
+          <TextBox x:Name="BindingId" PlaceholderText="ID: например 30 или diary-001" />
           <Button Content="Добавить скриншот" Click="AddScreenshotClick" />
           <Button Content="Сохранить свойства" Click="ApplyMarkerClick" />
           <Button Content="Удалить маркер" Click="DeleteMarkerClick" />
           <ItemsControl x:Name="Screenshots" />
           <Separator />
           <TextBlock Text="Каталог объектов" FontSize="16" />
-          <TextBlock Text="Выберите отдельное задание/прыжок либо «Все миссии: персонаж» для группы. Нажмите «Сохранить свойства». Карточка покажет только выбранные объекты. Очистите тип и ID для справочного маркера." TextWrapping="Wrap" Foreground="#8F96A3" />
+          <TextBlock Text="Для BioShock укажите игру bioshock-legacy и выберите аудиодневник по названию или уровню. Для GTA доступны отдельные объекты и группы «Все миссии: персонаж». Нажмите «Сохранить свойства». Собранный объект станет зелёным на карте трекера после обновления данных; BioShock читает последнее сохранение, не live. Очистите тип и ID для справочного маркера." TextWrapping="Wrap" Foreground="#8F96A3" />
         </StackPanel>
       </ScrollViewer>
     </Border>

@@ -11,6 +11,7 @@ using Avalonia.Threading;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Desktop.ViewModels;
 using GameStatsTracker.Games.BioShock;
+using GameStatsTracker.Games.BioShock.Runtime;
 
 namespace GameStatsTracker.Desktop.Views;
 
@@ -19,6 +20,7 @@ public sealed class BioShockWindow : Window
 {
     private readonly GameObjectStateStore _states;
     private readonly SteamViewModel _steam = new(appId: BioShockGame.SteamAppId);
+    private readonly BioShockRuntimeMonitor _runtime = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly TextBlock _source = Text("Чтение сохранения…");
     private readonly TextBlock _level = Text("—", 26);
@@ -85,13 +87,13 @@ public sealed class BioShockWindow : Window
             Children =
             {
                 Text("BioShock: Legacy Edition", 32), Text("Steam · 409710"), refresh,
-                Text("Локация последнего сохранения", 20), _level, _source, _save,
+                Text("Текущая локация / последнее сохранение", 20), _level, _source, _save,
                 Text("Прогресс прохождения и предметы", 20),
                 diaries, quests,
                 _diarySummary,
                 Text("Улучшения оружия: —     Little Sisters: —\nДеньги: —     ADAM: —"),
-                Text("Дневники читаются из журнала последнего сохранения. Остальные значения пока недоступны. Статусы предметов не выводятся из достижений Steam."),
-                map, Text("Карты поставляются отдельно для каждой локации. Дневники обновляются после сохранения игры; остальные неподдерживаемые предметы имеют статус «Нет данных»."),
+                Text("При запущенной игре дневники и задания читаются из памяти текущего игрока. Когда игра закрыта — из последнего сохранения. Статусы не выводятся из достижений Steam."),
+                map, Text("Карты обновляются вместе с журналом игрока. Во время смены игровой сессии неподтверждённые статусы сбрасываются в «Нет данных». Отсутствие дневников на поздних уровнях пока не доказывает, что они не собраны."),
                 achievements, signIn, steamStatus
             }
         };
@@ -110,26 +112,49 @@ public sealed class BioShockWindow : Window
         _busy = true;
         try
         {
-            var result = await Task.Run(() => (Running: BioShockDiagnostics.IsRunning(), Save: BioShockDiagnostics.ReadLatestSave()));
+            var live = await Task.Run(_runtime.Poll);
             if (_closed) return;
-            _level.Text = result.Save?.Metadata.LevelTitle ?? "Сохранения не найдены";
-            _save.Text = result.Save is { } save
+            if (live.Running)
+            {
+                _readSavePath = null;
+                _source.Text = live.Message;
+                _save.Text = "Live: выбранный по дате файл .bsb не используется.";
+                if (live.Progress is { } progress)
+                {
+                    var catalog = await Task.Run(ReadDiaryCatalog);
+                    if (_closed) return;
+                    bool absenceVerified = progress.LevelId.Equals("1-Welcome", StringComparison.OrdinalIgnoreCase);
+                    _level.Text = BioShockSaveReader.LevelTitle(progress.LevelId);
+                    _states.Publish(GameStateSnapshot.Create(BioShockGame.Id, progress.SessionId, "Память текущего игрока · live",
+                        StatisticsAvailability.Ready, progress.Quests is null ? "Дневники прочитаны; задания пока не подтверждены."
+                            : "Дневники и задания текущего мира. Выполнено — флаг игры, включая сюжетную замену цели.",
+                        ProgressObjects(catalog, progress.Diaries, progress.Quests, absenceVerified)));
+                    int count = catalog.Values.Count(progress.Diaries.CollectedClasses.Contains);
+                    _diarySummary.Text = $"Аудиодневники: {(absenceVerified ? count.ToString() : $"подтверждено {count}")} / {catalog.Count} · live";
+                }
+                else
+                {
+                    _level.Text = "—"; _diarySummary.Text = "Аудиодневники: —";
+                    _states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "", "Память BioShock · live",
+                        live.Availability, live.Message, []));
+                }
+                return;
+            }
+            var result = await Task.Run(() => BioShockDiagnostics.ReadLatestSave());
+            if (_closed) return;
+            _level.Text = result?.Metadata.LevelTitle ?? "Сохранения не найдены";
+            _save.Text = result is { } save
                 ? $"{save.Metadata.Caption}\n{save.Path}\nИзменено: {save.LastWriteTimeUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}"
                 : BioShockGame.SaveDirectory;
-            _source.Text = result.Running
-                ? "Игра запущена. Ниже — только последнее сохранение, не live. Профиль памяти этой сборки ещё не подтверждён."
-                : "Источник: заголовок .bsb · не live. Игра не запущена.";
-            if (result.Save is { } current)
+            _source.Text = "Источник: последнее сохранение .bsb · не live. Игра не запущена.";
+            if (result is { } current)
             {
                 var info = new FileInfo(current.Path);
                 if (_readSavePath != current.Path || _readSaveTime != current.LastWriteTimeUtc || _readSaveLength != info.Length)
                 {
                     var data = await Task.Run(() =>
                     {
-                        string configuration = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Не найдена установка BioShock для сопоставления дневников.");
-                        string localization = Path.Combine(Path.GetDirectoryName(configuration)!, "Localizedint.lbf");
-                        var catalog = BioShockDiaryReader.ReadCatalogClasses(File.ReadAllText(localization));
-                        if (catalog.Count != BioShockProgressCatalog.Diaries.Count) throw new IOException("Не все дневники удалось однозначно сопоставить с установленной игрой.");
+                        var catalog = ReadDiaryCatalog();
                         byte[] saveBytes = BioShockDiaryReader.ReadSaveBytes(current.Path);
                         var progress = BioShockDiaryReader.Read(saveBytes);
                         BioShockQuestProgress? quests = null;
@@ -143,13 +168,7 @@ public sealed class BioShockWindow : Window
                     // Collection is proven by the journal on every supported package.
                     // Absence is verified only for the initial, non-returnable level.
                     bool absenceVerified = current.Metadata.LevelId.Equals("1-Welcome", StringComparison.OrdinalIgnoreCase);
-                    var objects = data.catalog.Select(pair => new KeyValuePair<GameObjectKey, GameObjectStatus>(
-                        new("audio-diary", pair.Key), data.progress.CollectedClasses.Contains(pair.Value)
-                            ? GameObjectStatus.Completed : absenceVerified ? GameObjectStatus.Available : GameObjectStatus.Unknown)).ToList();
-                    if (data.quests is not null)
-                        objects.AddRange(data.quests.Quests.Select(pair => new KeyValuePair<GameObjectKey, GameObjectStatus>(
-                            new("quest", pair.Key), pair.Value.Completed ? GameObjectStatus.Completed
-                                : pair.Value.Active ? GameObjectStatus.Discovered : GameObjectStatus.Available)));
+                    var objects = ProgressObjects(data.catalog, data.progress, data.quests, absenceVerified);
                     _states.Publish(GameStateSnapshot.Create(BioShockGame.Id, current.Path, "Журнал последнего сохранения .bsb · не live",
                         StatisticsAvailability.Ready, data.quests is null ? "Дневники прочитаны. Формат заданий не поддерживается."
                             : "Дневники и задания прочитаны из сохранения. Выполнено — флаг игры, включая сюжетную замену цели.", objects));
@@ -160,7 +179,7 @@ public sealed class BioShockWindow : Window
             }
             else PublishUnavailable();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
             if (!_closed) { _level.Text = "—"; _source.Text = ex.Message; _save.Text = ""; PublishUnavailable(); }
         }
@@ -172,5 +191,26 @@ public sealed class BioShockWindow : Window
         _readSavePath = null; _diarySummary.Text = "Аудиодневники: —";
         _states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "", "BioShock",
             StatisticsAvailability.Unavailable, "Нет подтверждённых данных сохранения.", []));
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadDiaryCatalog()
+    {
+        string configuration = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Не найдена установка BioShock для сопоставления дневников.");
+        string localization = Path.Combine(Path.GetDirectoryName(configuration)!, "Localizedint.lbf");
+        var catalog = BioShockDiaryReader.ReadCatalogClasses(File.ReadAllText(localization));
+        if (catalog.Count != BioShockProgressCatalog.Diaries.Count) throw new IOException("Не все дневники удалось однозначно сопоставить с установленной игрой.");
+        return catalog;
+    }
+
+    internal static IEnumerable<KeyValuePair<GameObjectKey, GameObjectStatus>> ProgressObjects(
+        IReadOnlyDictionary<string, string> catalog, BioShockDiaryProgress progress, BioShockQuestProgress? quests, bool absenceVerified)
+    {
+        foreach (var pair in catalog)
+            yield return new(new("audio-diary", pair.Key), progress.CollectedClasses.Contains(pair.Value)
+                ? GameObjectStatus.Completed : absenceVerified ? GameObjectStatus.Available : GameObjectStatus.Unknown);
+        if (quests is not null)
+            foreach (var pair in quests.Quests)
+                yield return new(new("quest", pair.Key), pair.Value.Completed ? GameObjectStatus.Completed
+                    : pair.Value.Active ? GameObjectStatus.Discovered : GameObjectStatus.Available);
     }
 }
