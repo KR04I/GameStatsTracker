@@ -138,7 +138,7 @@ public sealed class BioShockRuntimeReader(IBioShockMemory memory)
             if (q == active) activeId = id;
             if (completed && isActive) { states.Remove(id); ambiguous.Add(id); continue; }
             if (ambiguous.Contains(id)) continue;
-            if (!states.TryAdd(id, new(isActive, completed))) { states.Remove(id); ambiguous.Add(id); }
+            if (!states.TryAdd(id, new(isActive, completed, (a & 1) != 0))) { states.Remove(id); ambiguous.Add(id); }
         }
         if (active != 0 && (activeId is null || !states.TryGetValue(activeId, out var s) || !s.Active || s.Completed)) throw Bad();
         if (U(roots.Player + 0x94C) != manager || U(manager + 0x74) != active || Array(manager + 0x80, 2048) != map ||

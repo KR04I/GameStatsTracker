@@ -71,3 +71,37 @@ journal contents differ, demonstrating why latest-write save tracking is not liv
 Verification applications:
 `GameStatsTracker.Desktop/bin/BioShockVerification/GameStatsTracker.Desktop.exe`
 and `GameStatsTracker.DevTools/bin/BioShockVerification/GameStatsTracker.DevTools.exe`.
+
+## HUD visibility research (2026-12-16)
+
+The running supported executable exposes `Quest.Hidden` as a reflected
+BoolProperty. Registry metadata gives offset `0x10C`, mask `1`; `Quest.Active`
+shares that DWORD with mask `2`. `Completed` remains `0x104`, mask `2`.
+The executable also contains `UQuestManager::execToggleQuestVisibility`.
+These are independent gameplay properties, not ID/suffix heuristics.
+
+Read-only sample: current player on `1-Welcome`, active `GoToMedical`.
+`GettoHigherGround`, `OverrideDoor`, `MeetSurvivorsDeck1`: completed, not hidden.
+`GoToMedical`: active, not hidden.
+`BathroomWall`, `UseCredits`, `GoToTheater`: hidden.
+`ShootTheLock`, `EscapeTunnel`: completed AND hidden.
+`GetRadio`, `FindWeapon`, `ListenAtlas`: hidden.
+Future Medical and later-level goals are also hidden until revealed. Hidden is
+therefore CURRENT visibility, not a permanent classification of story goals.
+
+Implementation reads Hidden from the same stable before/after-checked DWORD as
+Active. Snapshots publish independent `quest-visible` keys; only explicitly
+visible goals appear in the default list. No previous-session visibility is
+retained. Hidden completed goals remain available in the technical registry.
+All visible active goals are yellow independently of the single ActiveQuest.
+The saved-property parser also reads Hidden; absent visibility is unknown, not
+inferred false. Unsupported/unknown visibility cannot populate the default list.
+The former IsVisibleStoryQuest heuristic is no longer used by this window.
+
+Validation: build zero warnings/errors; 890 checks passed with --bioshock-live.
+Synthetic coverage includes independent hidden/active masks, multiple yellow
+visible goals, hiding completed goals, actual visibility overriding old ID
+exclusions, loading and snapshot replacement. The read-only live sample supports
+the reported Welcome-level discrepancy. Pixel-for-pixel HUD rendering and
+multiple simultaneous live HUD goals on later levels still require gameplay
+comparison; no claim of a complete static future-goal catalog is made.

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace GameStatsTracker.Games.BioShock;
 
 public sealed record BioShockDiaryProgress(IReadOnlySet<string> CollectedClasses, int JournalEntries);
-public sealed record BioShockQuestState(bool Active, bool Completed);
+public sealed record BioShockQuestState(bool Active, bool Completed, bool? Hidden = null);
 public sealed record BioShockQuestProgress(IReadOnlyDictionary<string, BioShockQuestState> Quests, string? ActiveQuest);
 
 /// <summary>Reads the serialized ShockPlayer journal, never class-name presence in the package.</summary>
@@ -176,7 +176,7 @@ public static class BioShockDiaryReader
                     string id = e.Name.Replace("#", "");
                     if (isActive && completed) throw Bad();
                     if (ambiguous.Contains(id)) continue;
-                    if (!result.TryAdd(id, new(isActive, completed))) { result.Remove(id); ambiguous.Add(id); }
+                    if (!result.TryAdd(id, new(isActive, completed, props.TryGetValue("Hidden", out int hidden) ? hidden == 1 : null))) { result.Remove(id); ambiguous.Add(id); }
                 }
                 catch (InvalidDataException) { /* Unsupported individual records stay unknown. */ }
             }

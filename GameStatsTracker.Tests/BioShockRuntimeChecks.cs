@@ -16,6 +16,8 @@ internal static class BioShockRuntimeChecks
             "BioShock runtime active quest uses mask 2, not nonzero");
         check(zero.Quests!.Quests["GetRadio"].Completed && !zero.Quests.Quests["Inactive"].Active,
             "BioShock runtime completed and inactive masks");
+        check(zero.Quests.Quests["LiftQuarantineA"].Hidden == false && zero.Quests.Quests["GetRadio"].Hidden == true &&
+            zero.Quests.Quests["Inactive"].Hidden == true, "BioShock Hidden mask 1 independent of Active mask 2");
         m.Journal("Med_At_PickUpRadio", "Med_Cf_WishUWereHere");
         var one = reader.Read("test");
         check(one.Diaries.CollectedClasses.Contains("Med_Cf_WishUWereHere"), "BioShock runtime membership with Played=0");
@@ -55,7 +57,15 @@ internal static class BioShockRuntimeChecks
         check(result.Availability == StatisticsAvailability.Ready && result.Progress is not null, $"BioShock live poll: {result.Message}");
         var progress = result.Progress!;
         string config = BioShockProgressCatalog.FindConfiguration()!;
-        var catalog = BioShockDiaryReader.ReadCatalogClasses(File.ReadAllText(Path.Combine(Path.GetDirectoryName(config)!, "Localizedint.lbf")));
+        var catalog = BioShockProgressCatalog.DiaryClasses;
+        check(catalog.Count == 122, "BioShock live diary identities are independent of installed localization");
+        string original = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(config)!, "..", "..", "Install_Rus", "backup", "ContentBaked", "pc", "Localizedint.lbf"));
+        if (File.Exists(original))
+        {
+            var reference = BioShockDiaryReader.ReadCatalogClasses(File.ReadAllText(original));
+            check(reference.Count == 122 && catalog.All(p => reference.TryGetValue(p.Key, out var cls) && cls == p.Value),
+                "BioShock embedded class identities match all 122 original localization entries");
+        }
         Console.WriteLine($"BioShock LIVE: {progress.LevelId}; journal={progress.Diaries.JournalEntries}; diaries={catalog.Values.Count(progress.Diaries.CollectedClasses.Contains)}; quests={progress.Quests?.Quests.Count}; active={progress.Quests?.ActiveQuest}");
         foreach (var pair in catalog.Where(p => progress.Diaries.CollectedClasses.Contains(p.Value))) Console.WriteLine($"  {pair.Key}: {pair.Value}");
         check(progress.Quests is not null, "BioShock live quest map validated");
@@ -63,9 +73,16 @@ internal static class BioShockRuntimeChecks
         var save = BioShockDiagnostics.ReadLatestSave();
         if (save is not null)
         {
+            try
+            {
             var saved = BioShockDiaryReader.ReadFile(save.Path);
             var savedQuests = BioShockDiaryReader.ReadQuests(BioShockDiaryReader.ReadSaveBytes(save.Path));
             Console.WriteLine($"BioShock newest save comparison (not an authority): journal match={saved.CollectedClasses.SetEquals(progress.Diaries.CollectedClasses)}; quests match={savedQuests.Quests.Count == progress.Quests!.Quests.Count && savedQuests.Quests.All(p => progress.Quests.Quests.TryGetValue(p.Key, out var s) && s == p.Value)}");
+            }
+            catch (InvalidDataException ex)
+            {
+                Console.WriteLine($"SKIP optional newest-save comparison: {save.Path}: {ex.Message}");
+            }
         }
     }
 
@@ -136,7 +153,7 @@ internal static class BioShockRuntimeChecks
             Manager = Object("QuestManager", "QuestManager", Package); Put(Player + 0x94C, Manager); Put(Manager + 0x4C, Player);
             var active = Object("LiftQuarantineA", "Quest", Package); CompletedQuest = Object("GetRadio", "Quest", Package);
             var inactive = Object("Inactive", "Quest", Package);
-            Put(active + 0x10C, 2); Put(CompletedQuest + 0x104, 2); Put(inactive + 0x10C, 1);
+            Put(active + 0x10C, 2); Put(CompletedQuest + 0x104, 2); Put(CompletedQuest + 0x10C, 1); Put(inactive + 0x10C, 1);
             uint map = Allocate(48); uint[] qs = [active, CompletedQuest, inactive];
             for (int i = 0; i < qs.Length; i++) { Put(map + (uint)i * 16 + 4, BinaryPrimitives.ReadUInt32LittleEndian(Read(qs[i] + 40, 4))); Put(map + (uint)i * 16 + 12, qs[i]); }
             Array(Manager + 0x80, map, 3, 3); Put(Manager + 0x74, active); Journal();

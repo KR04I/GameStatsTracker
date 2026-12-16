@@ -46,6 +46,61 @@ internal static class BioShockChecks
         catch (InvalidDataException) { check(true, "BioShock rejects compressed text without package tables"); }
         var mapped = BioShockDiaryReader.ReadCatalogClasses("[Med_Cf_WishUWereHere]\nEntry=(test)\nCreatorFriendlyName=author\nFriendlyName=\"New Year's Eve Alone\"\n[Radio]\nFriendlyName=\"Hole in Bathroom Wall\"\n");
         check(mapped.Count == 1 && mapped["diary-001"] == "Med_Cf_WishUWereHere", "BioShock catalog requires diary metadata, not just matching title");
+        byte[] LocalizationMember(string name, string text, bool unicode)
+        {
+            using var data = new MemoryStream();
+            using var writer = new BinaryWriter(data);
+            writer.Write((byte)(name.Length + 1));
+            writer.Write(Encoding.Unicode.GetBytes(name + "\0"));
+            byte[] body = unicode ? Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(text)).ToArray() : Encoding.UTF8.GetBytes(text);
+            writer.Write(body.Length); writer.Write(body);
+            return data.ToArray();
+        }
+        foreach (bool unicode in new[] { false, true })
+        {
+            string title = unicode ? "Новый год в одиночестве" : "New Year's Eve Alone";
+            var archive = LocalizationMember("ShockDesignerClasses.int", $"[Med_Cf_WishUWereHere]\nfriendlyname=\"{title}\"\nrelevantlevel=\"Локация\"", unicode)
+                .Concat(LocalizationMember("Quests.fra", "[GoToMedical]\nfriendlyname=\"Медицинский павильон\"\ndescription=\"Описание\"", true)).ToArray();
+            var localization = BioShockLocalization.Read(archive);
+            check(localization.Diaries()[0].Title == title && localization.Diaries()[0].Id == "diary-001", "BioShock localized diary title preserves stable ID");
+            check(localization.Diaries()[1] == BioShockProgressCatalog.Diaries[1], "BioShock missing localized diary falls back independently");
+            var translatedQuest = localization.Quests([new("GoToMedical", "Original", "", "Welcome")]).Single();
+            check(translatedQuest.Title == "Медицинский павильон" && translatedQuest.Description == "Описание" && translatedQuest.Id == "GoToMedical", "BioShock localized quest fields and member suffix");
+            try { BioShockLocalization.Read(archive[..^1]); check(false, "BioShock truncated localization rejected"); }
+            catch (InvalidDataException) { check(true, "BioShock truncated localization rejected"); }
+        }
+        check(BioShockLocalization.DetectLanguage("[Languages]\nlanguage=fra\n[Engine.Engine]\nLanguage=deu") == "deu", "BioShock language detection ignores installed language list");
+        check(BioShockLocalization.DetectLanguage("[Languages]\nlanguage=fra") == "int", "BioShock unknown language falls back to int");
+        string? installed = BioShockProgressCatalog.FindConfiguration();
+        if (installed is not null)
+        {
+            var originalQuests = BioShockProgressCatalog.ReadQuests(File.ReadAllText(installed));
+            foreach (string file in Directory.GetFiles(Path.GetDirectoryName(installed)!, "Localized*.lbf"))
+            {
+                var localized = BioShockLocalization.Read(File.ReadAllBytes(file));
+                var diaries = localized.Diaries();
+                var quests = localized.Quests(originalQuests);
+                check(diaries.Select(e => e.Id).SequenceEqual(BioShockProgressCatalog.Diaries.Select(e => e.Id)) &&
+                    quests.Select(e => e.Id).SequenceEqual(originalQuests.Select(e => e.Id)), "BioShock installed localization preserves all IDs: " + Path.GetFileName(file));
+                Console.WriteLine($"BioShock localization {Path.GetFileName(file)}: diary={diaries[0].Title}; quest={quests.First(e => e.Id == "LiftQuarantineA").Title}");
+            }
+        }
+        var stableCatalog = BioShockProgressCatalog.DiaryClasses;
+        check(stableCatalog.Count == 122 && stableCatalog.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 122 &&
+            BioShockProgressCatalog.Diaries.All(d => stableCatalog.ContainsKey(d.Id)), "BioShock stable diary catalog has complete unique identities");
+        foreach (string title in new[] { "New Year's Eve Alone", "Новогодняя ночь в одиночестве" })
+        {
+            // The production mapping never consumes localized names or archive bytes.
+            var translated = BioShockProgressCatalog.ReadQuests($"[ShockGame.QuestManager]\nQuestNames=LiftQuarantineA\n[LiftQuarantineA]\nFriendlyName={title}");
+            var objects = ((IEnumerable<KeyValuePair<GameObjectKey, GameObjectStatus>>)typeof(BioShockWindow)
+                .GetMethod("ProgressObjects", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [stableCatalog,
+                new BioShockDiaryProgress(new HashSet<string> { "Med_Cf_WishUWereHere" }, 1),
+                new BioShockQuestProgress(new Dictionary<string, BioShockQuestState> { [translated.Single().Id] = new(true, false) }, "LiftQuarantineA"), true])!).ToDictionary();
+            check(objects[new("audio-diary", "diary-001")] == GameObjectStatus.Completed &&
+                objects[new("audio-diary", "diary-002")] == GameObjectStatus.Available &&
+                objects[new("quest", "LiftQuarantineA")] == GameObjectStatus.Discovered,
+                "BioShock diary bindings and active quest survive display-language changes: " + title);
+        }
         Reject(bytes[..100]);
         var corrupt = (byte[])bytes.Clone(); corrupt[0] = 0; Reject(corrupt);
         corrupt = (byte[])bytes.Clone(); corrupt[8] = 0; Reject(corrupt);
@@ -55,6 +110,12 @@ internal static class BioShockChecks
         check(BioShockProgressCatalog.Diaries.Count == 122 && BioShockProgressCatalog.Diaries.Select(d => d.Id).Distinct().Count() == 122, "BioShock full reference diary list");
         var questCatalog = BioShockProgressCatalog.ReadQuests("[ShockGame.QuestManager]\r\nQuestNames=GoToMedical\r\n[GoToMedical]\r\nFriendlyName=Head to Medical!\r\nDescription=Reach Medical.\r\nLevelFriendlyName=Welcome");
         check(questCatalog.Count == 1 && questCatalog[0].Id == "GoToMedical" && questCatalog[0].Description == "Reach Medical.", "BioShock quest configuration parser");
+        var orderedFixture = BioShockProgressCatalog.ReadQuests("[ShockGame.QuestManager]\nQuestNames=Deck2AllLittleOnes\nQuestNames=GoToMedical\nQuestNames=CRCSister\nQuestNames=ListenAtlas\n[Deck2AllLittleOnes]\nFriendlyName=Optional\nLevelFriendlyName=Neptune\n[GoToMedical]\nFriendlyName=Medical\nLevelFriendlyName=Medical\n[CRCSister]\nFriendlyName=Challenge\nLevelFriendlyName=Challenge\n[ListenAtlas]\nFriendlyName=Welcome\nLevelFriendlyName=Welcome");
+        check(orderedFixture.Select(q => q.Id).SequenceEqual(new[] { "ListenAtlas", "GoToMedical", "Deck2AllLittleOnes", "CRCSister" }), "BioShock quest story ordering separates optional and challenge quests");
+        check(BioShockProgressCatalog.IsVisibleStoryQuest("GettoHigherGround") && BioShockProgressCatalog.IsVisibleStoryQuest("BringRoseToLangfordUpdateA") &&
+            !BioShockProgressCatalog.IsVisibleStoryQuest("Deck2AllLittleOnes") && !BioShockProgressCatalog.IsVisibleStoryQuest("CRCSister"), "BioShock separates visible story quests from internal and optional goals");
+        check(BioShockProgressCatalog.IsVisibleStoryQuest("LiftQuarantineA") && !BioShockProgressCatalog.IsVisibleStoryQuest("ListenAtlas"),
+            "BioShock keeps Medical active goal and excludes auxiliary intro goal");
         check(BioShockProgressWindow.Appearance(GameObjectStatus.Completed, false).Color == "#45C987", "BioShock collected diary green");
         check(BioShockProgressWindow.Appearance(GameObjectStatus.Discovered, true).Color == "#F4CD55", "BioShock active quest yellow");
         check(BioShockProgressWindow.Appearance(GameObjectStatus.Available, true).Label == "Не активно" && BioShockProgressWindow.Appearance(GameObjectStatus.Unknown, true).Label.Contains("Нет данных"), "BioShock unknown is distinct from inactive");
@@ -86,6 +147,80 @@ internal static class BioShockChecks
         progress.Show(); Dispatcher.UIThread.RunJobs();
         check(progress.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "New Year's Eve Alone"), "BioShock diary list window");
         progress.Close();
+        var questWindow = new BioShockProgressWindow(states, questCatalog, true);
+        questWindow.Show(); Dispatcher.UIThread.RunJobs();
+        void PublishQuest(GameObjectStatus status, StatisticsAvailability availability = StatisticsAvailability.Ready)
+        {
+            states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "live-test", "Память текущего игрока · live", availability, "",
+                [KeyValuePair.Create(new GameObjectKey("quest", "GoToMedical"), status),
+                 KeyValuePair.Create(new GameObjectKey("quest-visible", "GoToMedical"), GameObjectStatus.Discovered)]));
+            Dispatcher.UIThread.RunJobs();
+        }
+        bool HasQuestLabel(string label) => questWindow.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains(label) == true);
+        PublishQuest(GameObjectStatus.Discovered);
+        check(HasQuestLabel("● Текущее задание"), "BioShock quest window receives live active state without reopening");
+        PublishQuest(GameObjectStatus.Completed);
+        check(HasQuestLabel("✓ Выполнено") && !HasQuestLabel("● Текущее задание"), "BioShock quest window receives live completion without reopening");
+        PublishQuest(GameObjectStatus.Available);
+        check(HasQuestLabel("Не активно") && !HasQuestLabel("✓ Выполнено"), "BioShock quest window rolls back after older session snapshot");
+        PublishQuest(GameObjectStatus.Completed, StatisticsAvailability.Loading);
+        check(!HasQuestLabel("Head to Medical!") && !HasQuestLabel("✓ Выполнено"), "BioShock quest window clears stale visibility and state during loading");
+        questWindow.Close();
+        var medicalEntries = new[]
+        {
+            new BioShockProgressEntry("GettoHigherGround", "Get to higher ground", "", "Welcome"),
+            new BioShockProgressEntry("ListenAtlas", "Listen to the man on the radio", "", "Welcome"),
+            new BioShockProgressEntry("LiftQuarantineA", "Use Emergency Access Route", "", "Medical Pavilion"),
+            new BioShockProgressEntry("QuarantineKey", "Get the key from Steinman", "", "Medical Pavilion"),
+            new BioShockProgressEntry("GetRadio", "Find the radio", "", "Welcome"),
+            new BioShockProgressEntry("FindWeapon", "Find a weapon", "", "Welcome")
+        };
+        states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "medical", "live", StatisticsAvailability.Ready, "",
+            [KeyValuePair.Create(new GameObjectKey("quest", "LiftQuarantineA"), GameObjectStatus.Discovered),
+             KeyValuePair.Create(new GameObjectKey("quest-visible", "LiftQuarantineA"), GameObjectStatus.Discovered)]));
+        var medicalWindow = new BioShockProgressWindow(states, medicalEntries, true);
+        medicalWindow.Show(); Dispatcher.UIThread.RunJobs();
+        string[] VisibleTitles() => medicalWindow.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => medicalEntries.Any(e => e.Title == t.Text)).Select(t => t.Text!).ToArray();
+        check(VisibleTitles().SequenceEqual(new[] { "Use Emergency Access Route" }),
+            "BioShock campaign uses current visibility, not guessed story catalog");
+        check(medicalWindow.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Medical Pavilion · ● Текущее задание") == true),
+            "BioShock Medical current goal is yellow in campaign window");
+        var technical = medicalWindow.GetVisualDescendants().OfType<CheckBox>().Single();
+        technical.IsChecked = true; Dispatcher.UIThread.RunJobs();
+        check(VisibleTitles().Contains("Listen to the man on the radio"), "BioShock full technical registry remains accessible");
+        technical.IsChecked = false; Dispatcher.UIThread.RunJobs();
+        states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "intro", "live", StatisticsAvailability.Ready, "",
+            [KeyValuePair.Create(new GameObjectKey("quest", "ListenAtlas"), GameObjectStatus.Discovered)]));
+        Dispatcher.UIThread.RunJobs();
+        check(!VisibleTitles().Contains("Listen to the man on the radio"), "BioShock active technical goal stays hidden from campaign view");
+        states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "parallel", "live", StatisticsAvailability.Ready, "",
+            new[] { "LiftQuarantineA", "QuarantineKey", "GetRadio", "FindWeapon" }.SelectMany(id => new[] {
+                KeyValuePair.Create(new GameObjectKey("quest", id), GameObjectStatus.Discovered),
+                KeyValuePair.Create(new GameObjectKey("quest-visible", id),
+                    id is "GetRadio" or "FindWeapon" ? GameObjectStatus.Available : GameObjectStatus.Discovered) })));
+        Dispatcher.UIThread.RunJobs();
+        var activeLabels = medicalWindow.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.Text?.Contains("· ● Текущее задание") == true).ToArray();
+        check(activeLabels.Length == 2 && activeLabels.All(t => t.Foreground is Avalonia.Media.SolidColorBrush b &&
+            b.Color == Avalonia.Media.Color.Parse("#F4CD55")), "BioShock simultaneous campaign goals are both yellow while active radio and weapon goals remain hidden");
+        states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "rollback", "live", StatisticsAvailability.Ready, "",
+            [KeyValuePair.Create(new GameObjectKey("quest", "QuarantineKey"), GameObjectStatus.Discovered),
+             KeyValuePair.Create(new GameObjectKey("quest", "LiftQuarantineA"), GameObjectStatus.Completed),
+             KeyValuePair.Create(new GameObjectKey("quest-visible", "QuarantineKey"), GameObjectStatus.Discovered),
+             KeyValuePair.Create(new GameObjectKey("quest-visible", "LiftQuarantineA"), GameObjectStatus.Discovered)]));
+        Dispatcher.UIThread.RunJobs();
+        check(medicalWindow.GetVisualDescendants().OfType<TextBlock>().Count(t => t.Text?.Contains("· ● Текущее задание") == true) == 1,
+            "BioShock parallel goal highlighting follows replacement snapshot without stale active flags");
+        states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "hidden", "live", StatisticsAvailability.Ready, "",
+            [KeyValuePair.Create(new GameObjectKey("quest", "LiftQuarantineA"), GameObjectStatus.Completed),
+             KeyValuePair.Create(new GameObjectKey("quest-visible", "LiftQuarantineA"), GameObjectStatus.Available),
+             KeyValuePair.Create(new GameObjectKey("quest", "ListenAtlas"), GameObjectStatus.Discovered),
+             KeyValuePair.Create(new GameObjectKey("quest-visible", "ListenAtlas"), GameObjectStatus.Discovered)]));
+        Dispatcher.UIThread.RunJobs();
+        check(VisibleTitles().SequenceEqual(new[] { "Listen to the man on the radio" }),
+            "BioShock actual game visibility overrides old exclusions and hides completed hidden goals");
+        medicalWindow.Close();
         var diagnostics = new BioShockDiagnosticsWindow(); diagnostics.Show(); Dispatcher.UIThread.RunJobs();
         check(diagnostics.GetVisualDescendants().OfType<Button>().Count() == 3, "BioShock read-only diagnostics controls");
         diagnostics.Close();
@@ -106,8 +241,8 @@ internal static class BioShockChecks
         var diaryProgress = BioShockDiaryReader.Read(File.ReadAllBytes(paths.OrderByDescending(File.GetLastWriteTimeUtc).First()));
         var questProgress = BioShockDiaryReader.ReadQuests(File.ReadAllBytes(paths.OrderByDescending(File.GetLastWriteTimeUtc).First()));
         Console.WriteLine($"BioShock quests: {questProgress.Quests.Count}; active={questProgress.ActiveQuest}; completed={string.Join(",", questProgress.Quests.Where(q => q.Value.Completed).Select(q => q.Key))}");
-        var diaryCatalog = BioShockDiaryReader.ReadCatalogClasses(File.ReadAllText(Path.Combine(Path.GetDirectoryName(configuration)!, "Localizedint.lbf")));
-        check(diaryCatalog.Count == 122, "BioShock installed localization maps all 122 diary IDs uniquely");
+        var diaryCatalog = BioShockProgressCatalog.DiaryClasses;
+        check(diaryCatalog.Count == 122, "BioShock embedded catalog maps all 122 diary IDs uniquely");
         check(diaryCatalog["diary-001"] == "Med_Cf_WishUWereHere" && diaryCatalog["diary-002"] == "Med_Sb_BathroomWall", "BioShock verified first diary class mappings");
         string preserved = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Temp", "opencode", "bioshock-objective-baseline-20261213-195928");
         if (Directory.Exists(preserved))
@@ -136,7 +271,7 @@ internal static class BioShockChecks
             catch (InvalidDataException) { check(true, "BioShock corrupted quest source rejected"); }
         }
         Console.WriteLine($"BioShock journal: {diaryProgress.JournalEntries}; {string.Join(", ", diaryProgress.CollectedClasses)}");
-        check(quests.Any(q => q.Id == "GoToMedical" && q.Title == "Head to Medical!"), "Local BioShock quest registry");
+        check(quests.Any(q => q.Id == "GoToMedical" && !string.IsNullOrWhiteSpace(q.Title)), "Local BioShock quest registry identity independent of title language");
         Console.WriteLine($"BioShock installed quest catalog: {quests.Count} entries");
         check(paths.Length > 0, "Local BioShock saves exist");
         foreach (var path in paths)

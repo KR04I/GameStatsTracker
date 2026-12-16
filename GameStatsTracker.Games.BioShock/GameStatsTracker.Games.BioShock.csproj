@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Catalogs/diaries.txt" />
+    <EmbeddedResource Include="Catalogs/diary-classes.txt" />
     <ProjectReference Include="../GameStatsTracker.Core/GameStatsTracker.Core.csproj" />
   </ItemGroup>
 </Project>

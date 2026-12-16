@@ -35,6 +35,41 @@ public sealed class BioShockWindow : Window
     private BioShockProgressWindow? _quests;
     private bool _busy;
     private bool _closed;
+    private BioShockLocalization? _localization;
+    private readonly TextBlock _languageStatus = Text("");
+    private readonly ComboBox _language = new();
+
+    private IReadOnlyList<BioShockProgressEntry> DiaryEntries => _localization?.Diaries() ?? BioShockProgressCatalog.Diaries;
+
+    private IReadOnlyList<BioShockProgressEntry> QuestEntries()
+    {
+        string path = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Не найден ConfigINI.IBF установленной BioShock.");
+        var entries = BioShockProgressCatalog.ReadQuests(File.ReadAllText(path));
+        return _localization?.Quests(entries) ?? entries;
+    }
+
+    private void ReloadLocalization()
+    {
+        _localization = null;
+        try
+        {
+            string configuration = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Установка BioShock не найдена.");
+            string code = _language.SelectedIndex <= 0 ? BioShockLocalization.GameLanguage() : (string)_language.SelectedItem!;
+            string path = Path.Combine(Path.GetDirectoryName(configuration)!, $"Localized{code}.lbf");
+            _localization = BioShockLocalization.Read(File.ReadAllBytes(path));
+            _languageStatus.Text = $"Тексты: {Path.GetFileName(path)}. Используется содержимое файла, включая русификатор.";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _languageStatus.Text = $"Локализация недоступна: {ex.Message} Используются исходные названия; прогресс не затронут.";
+        }
+        _diaries?.SetEntries(DiaryEntries);
+        if (_quests is not null)
+        {
+            try { _quests.SetEntries(QuestEntries()); }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { _languageStatus.Text = ex.Message; }
+        }
+    }
 
     public BioShockWindow(GameObjectStateStore states)
     {
@@ -42,12 +77,20 @@ public sealed class BioShockWindow : Window
         Title = "BioShock: Legacy Edition · GameStatsTracker";
         Width = 1000; Height = 760; MinWidth = 720; MinHeight = 500;
         Background = new SolidColorBrush(Color.Parse("#101216"));
+        var languages = new List<string> { "Язык игры (автоматически)" };
+        string? config = BioShockProgressCatalog.FindConfiguration();
+        if (config is not null)
+            languages.AddRange(Directory.GetFiles(Path.GetDirectoryName(config)!, "Localized*.lbf")
+                .Select(Path.GetFileNameWithoutExtension).Select(n => n![9..]).Where(c => c.Length == 3 && c.All(char.IsAsciiLetter)).Order());
+        _language.ItemsSource = languages;
+        _language.SelectionChanged += (_, _) => ReloadLocalization();
+        _language.SelectedIndex = 0;
         var refresh = new Button { Content = "Обновить" };
         var diaries = new Button { Content = "Аудиодневники" };
         diaries.Click += (_, _) =>
         {
             if (_diaries is not null) { _diaries.Activate(); return; }
-            _diaries = new(_states, BioShockProgressCatalog.Diaries, false);
+            _diaries = new(_states, DiaryEntries, false);
             _diaries.Closed += (_, _) => _diaries = null; _diaries.Show(this);
         };
         var quests = new Button { Content = "Задания" };
@@ -56,13 +99,12 @@ public sealed class BioShockWindow : Window
             if (_quests is not null) { _quests.Activate(); return; }
             try
             {
-                string path = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Не найден ConfigINI.IBF установленной BioShock. Каталог заданий недоступен.");
-                _quests = new(_states, BioShockProgressCatalog.ReadQuests(File.ReadAllText(path)), true);
+                _quests = new(_states, QuestEntries(), true);
                 _quests.Closed += (_, _) => _quests = null; _quests.Show(this);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _source.Text = ex.Message; }
         };
-        refresh.Click += async (_, _) => await RefreshAsync();
+        refresh.Click += async (_, _) => { ReloadLocalization(); await RefreshAsync(); };
         var map = new Button { Content = "Открыть интерактивные карты" };
         map.Click += (_, _) =>
         {
@@ -89,6 +131,7 @@ public sealed class BioShockWindow : Window
                 Text("BioShock: Legacy Edition", 32), Text("Steam · 409710"), refresh,
                 Text("Текущая локация / последнее сохранение", 20), _level, _source, _save,
                 Text("Прогресс прохождения и предметы", 20),
+                Text("Язык названий и описаний (int может содержать русский перевод)"), _language, _languageStatus,
                 diaries, quests,
                 _diarySummary,
                 Text("Улучшения оружия: —     Little Sisters: —\nДеньги: —     ADAM: —"),
@@ -195,11 +238,8 @@ public sealed class BioShockWindow : Window
 
     private static IReadOnlyDictionary<string, string> ReadDiaryCatalog()
     {
-        string configuration = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Не найдена установка BioShock для сопоставления дневников.");
-        string localization = Path.Combine(Path.GetDirectoryName(configuration)!, "Localizedint.lbf");
-        var catalog = BioShockDiaryReader.ReadCatalogClasses(File.ReadAllText(localization));
-        if (catalog.Count != BioShockProgressCatalog.Diaries.Count) throw new IOException("Не все дневники удалось однозначно сопоставить с установленной игрой.");
-        return catalog;
+        // Progress identity must not depend on translated titles or LBF encoding.
+        return BioShockProgressCatalog.DiaryClasses;
     }
 
     internal static IEnumerable<KeyValuePair<GameObjectKey, GameObjectStatus>> ProgressObjects(
@@ -210,7 +250,11 @@ public sealed class BioShockWindow : Window
                 ? GameObjectStatus.Completed : absenceVerified ? GameObjectStatus.Available : GameObjectStatus.Unknown);
         if (quests is not null)
             foreach (var pair in quests.Quests)
+            {
                 yield return new(new("quest", pair.Key), pair.Value.Completed ? GameObjectStatus.Completed
                     : pair.Value.Active ? GameObjectStatus.Discovered : GameObjectStatus.Available);
+                if (pair.Value.Hidden is bool hidden)
+                    yield return new(new("quest-visible", pair.Key), hidden ? GameObjectStatus.Available : GameObjectStatus.Discovered);
+            }
     }
 }
