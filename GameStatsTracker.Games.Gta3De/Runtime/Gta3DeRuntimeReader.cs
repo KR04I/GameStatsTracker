@@ -11,6 +11,7 @@ namespace GameStatsTracker.Games.Gta3De.Runtime;
 public sealed class Gta3DeRuntimeReader : IDisposable
 {
     public MissionSnapshot? Missions { get; private set; }
+    public DetailedStatisticsSnapshot? DetailedStatistics { get; private set; }
     private ReadOnlyGameProcess? _process;
     private Gta3DeRuntimeProfile? _profile;
     private DateTime _retryAfter;
@@ -25,6 +26,7 @@ public sealed class Gta3DeRuntimeReader : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         Missions = null;
+        DetailedStatistics = null;
         if (!OperatingSystem.IsWindows() || !Environment.Is64BitProcess)
             return new(RuntimeReadState.Unavailable, "Live-чтение GTA III DE требует Windows x64.");
         try
@@ -69,6 +71,8 @@ public sealed class Gta3DeRuntimeReader : IDisposable
             try
             {
                 packages = ReadConsistent(profile, _process.Read);
+                try { DetailedStatistics = Gta3DeDetailedStatisticsReader.ReadRuntime(profile, _process.Read); }
+                catch (InvalidDataException) { DetailedStatistics = null; }
                 // Mission support must never disable the independently validated package reader.
                 try
                 {

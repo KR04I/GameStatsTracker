@@ -34,6 +34,11 @@
                                         <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding Definition.Description}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="12"/>
+                                        <StackPanel IsVisible="{Binding HasStatisticProgress}" Spacing="5" Margin="0,8,0,0">
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding StatisticPercent}" Height="8" Foreground="#75D99A"/>
+                                            <TextBlock Text="{Binding StatisticProgress}" Foreground="#75D99A"/>
+                                            <TextBlock Text="{Binding StatisticSource}" Foreground="#8F96A3" FontSize="12" TextWrapping="Wrap"/>
+                                        </StackPanel>
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Text="Подробнее →" Foreground="#AEB4C0" VerticalAlignment="Center"/>
                                 </Grid>

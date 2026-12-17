@@ -23,6 +23,13 @@ internal static class AchievementUiChecks
         string directory = Path.Combine(AppContext.BaseDirectory, "achievement-ui-" + Guid.NewGuid().ToString("N"));
         using var vm = new SteamViewModel(storageDirectory: directory);
         var achievement = new SteamAchievementViewModel(new("ach01", "First Day on the Job", "Complete Luigi's Girls", "", "", false, null), guides.GetDescription(1546970, "ach01"));
+        achievement.ApplyStatistic(new("jumps", 20), 7, "live");
+        check(achievement.StatisticPercent == 35 && achievement.StatisticProgress.StartsWith("7/20"), "7 of 20 is 35 percent");
+        achievement.ApplyStatistic(new("jumps", 20), 25, "live");
+        check(achievement.StatisticPercent == 100 && achievement.StatisticProgress.StartsWith("20/20") && achievement.Definition.IsUnlocked == false, "Overachievement clamped without unlocking Steam");
+        achievement.ApplyStatistic(new("jumps", 20), null, "loading");
+        check(achievement.StatisticPercent == 0 && achievement.StatisticProgress.Contains("неизвестен"), "Unknown progress clears stale percentage");
+        achievement.ApplyStatistic(new("jumps", 20), 7, "live");
         vm.Achievements.Add(achievement);
         var window = new AchievementsWindow { DataContext = vm };
         window.Show(); Dispatcher.UIThread.RunJobs();
@@ -35,6 +42,9 @@ internal static class AchievementUiChecks
         var row = window.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == achievement);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
         var detail = window.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+        check(detail.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 35, "Achievement detail progress rendered");
+        achievement.ApplyStatistic(new("jumps", 20), 25, "save"); Dispatcher.UIThread.RunJobs();
+        check(detail.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 100, "Open achievement progress updates");
         check(detail.DataContext == achievement, "Achievement click opens correct details");
         check(detail.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == achievement.Guide), "Read-only developer guide displayed");
         check(!detail.GetVisualDescendants().OfType<TextBox>().Any(), "Consumer achievement details contain no editor");
@@ -46,6 +56,19 @@ internal static class AchievementUiChecks
         missions.Close();
 
         using var mainVm = new MainWindowViewModel();
+        var counterModel = new DetailedStatisticsViewModel();
+        counterModel.Apply(new("Память игры · live", true,
+            [new("gangs", "Убито членов банд", 100), new("weapons", "Убийства по оружию", null, "Источник не найден.")]));
+        var counter = new DetailedStatisticsWindow { DataContext = counterModel };
+        counter.Show(); Dispatcher.UIThread.RunJobs();
+        check(counter.Title == "Счетчик", "Detailed statistics window title");
+        check(counter.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Убито членов банд — 100"), "Counter name and value rendered");
+        check(counter.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Убийства по оружию — нет данных"), "Unavailable is not zero");
+        counterModel.Apply(GameStatsTracker.Games.Gta3De.Readers.Gta3DeDetailedStatisticsReader.Empty("Загрузка игры"));
+        Dispatcher.UIThread.RunJobs();
+        check(counter.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Загрузка игры"), "Counter source updates");
+        check(!counter.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Убито членов банд — 100"), "Loading clears stale counter");
+        counter.Close();
         check(mainVm.Missions.Rows.Single(r => r.Definition.Id == "luigi-1").Achievements.Single().Definition.IsUnlocked is null,
             "Mission-linked achievement unknown without Steam data");
         var linked = new SteamAchievementViewModel(new("ach01", "First Day on the Job", "Complete Luigi's Girls", "", "", true, DateTimeOffset.UtcNow));

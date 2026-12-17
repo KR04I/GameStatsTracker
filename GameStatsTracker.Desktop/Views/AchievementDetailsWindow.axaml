@@ -16,6 +16,14 @@
             </Grid>
             <TextBlock Text="Условие Steam" FontSize="18" Foreground="#75D99A"/>
             <SelectableTextBlock Text="{Binding Definition.Description}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+            <Border IsVisible="{Binding HasStatisticProgress}" Background="#20252E" CornerRadius="8" Padding="14">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Прогресс по статистике игры (не статус Steam)" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding StatisticPercent}" Height="10" Foreground="#75D99A"/>
+                    <TextBlock Text="{Binding StatisticProgress}" Foreground="#75D99A"/>
+                    <TextBlock Text="{Binding StatisticSource}" Foreground="#8F96A3" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
             <TextBlock Text="Как получить" FontSize="18" Foreground="#75D99A"/>
             <SelectableTextBlock Text="{Binding Guide}" Foreground="#FFFFFF" TextWrapping="Wrap"/>
         </StackPanel>

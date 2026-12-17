@@ -44,10 +44,37 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     public bool IsSignedOut => !IsSignedIn;
     public ObservableCollection<SteamAchievementViewModel> Achievements { get; } = [];
     public event Action? AchievementsChanged;
+    private GameStatsTracker.Games.Gta3De.Models.DetailedStatisticsSnapshot? _statistics;
+    private readonly System.Collections.Generic.Dictionary<string, SteamAchievementViewModel> _missionPlaceholders = [];
+
+    public void ApplyStatistics(GameStatsTracker.Games.Gta3De.Models.DetailedStatisticsSnapshot snapshot)
+    {
+        if (_appId != SteamApiClient.Gta3AppId) return;
+        _statistics = snapshot;
+        foreach (var row in Achievements.Concat(_missionPlaceholders.Values)) ApplyStatistic(row);
+    }
+
+    private void ApplyStatistic(SteamAchievementViewModel row)
+    {
+        var binding = _appId == SteamApiClient.Gta3AppId ? _guides.GetStatisticBinding(_appId, row.Definition.Id) : null;
+        var value = binding is null ? null : _statistics?.Rows.FirstOrDefault(r => r.Id == binding.StatisticId)?.Value;
+        row.ApplyStatistic(binding, value, _statistics?.Source ?? "Ожидание статистики игры");
+    }
+
+    private SteamAchievementViewModel MissionPlaceholder(string id)
+    {
+        if (!_missionPlaceholders.TryGetValue(id, out var row))
+        {
+            row = new(new(id, id, "Войдите в Steam и загрузите достижения для проверки статуса.", "", "", null, null), _guides.GetDescription(_appId, id));
+            _missionPlaceholders[id] = row;
+        }
+        ApplyStatistic(row);
+        return row;
+    }
     public System.Collections.Generic.IReadOnlyList<SteamAchievementViewModel> GetMissionAchievements(string missionId) =>
         _guides.GetAchievementsForMission(_appId, missionId)
             .Select(id => Achievements.FirstOrDefault(a => a.Definition.Id == id) ??
-                new SteamAchievementViewModel(new(id, id, "Войдите в Steam и загрузите достижения для проверки статуса.", "", "", null, null), _guides.GetDescription(_appId, id))).ToArray();
+                MissionPlaceholder(id)).ToArray();
 
     public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null, int appId = SteamApiClient.Gta3AppId)
     {
@@ -181,7 +208,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             var result = data.Value;
             ClearAchievements();
             foreach (var achievement in result.Achievements)
-                Achievements.Add(new(achievement, _guides.GetDescription(_appId, achievement.Id)));
+            {
+                var row = new SteamAchievementViewModel(achievement, _guides.GetDescription(_appId, achievement.Id));
+                ApplyStatistic(row);
+                Achievements.Add(row);
+            }
             AchievementsChanged?.Invoke();
             int unlocked = 0, known = 0;
             foreach (var row in Achievements) { if (row.Definition.IsUnlocked.HasValue) known++; if (row.Definition.IsUnlocked == true) unlocked++; }
@@ -237,6 +268,28 @@ public partial class SteamViewModel : ObservableObject, IDisposable
 
 public partial class SteamAchievementViewModel(SteamAchievement definition, string? guide = null) : ObservableObject
 {
+    [ObservableProperty] private bool hasStatisticProgress;
+    [ObservableProperty] private double statisticPercent;
+    [ObservableProperty] private string statisticProgress = "";
+    [ObservableProperty] private string statisticSource = "";
+
+    public void ApplyStatistic(AchievementStatisticBinding? binding, decimal? current, string source)
+    {
+        HasStatisticProgress = binding is not null;
+        StatisticSource = source;
+        StatisticPercent = 0;
+        StatisticProgress = "";
+        if (binding is null) return;
+        if (binding.Target <= 0 || current is null or < 0)
+        {
+            StatisticProgress = $"Нет данных / {binding.Target:0.##} · прогресс неизвестен";
+            return;
+        }
+        decimal capped = Math.Min(current.Value, binding.Target);
+        decimal percent = capped / binding.Target * 100m;
+        StatisticPercent = (double)percent;
+        StatisticProgress = $"{capped:0.##}/{binding.Target:0.##} — {percent:0.##}% выполнено";
+    }
     public SteamAchievement Definition { get; } = definition;
     public string Guide { get; } = guide ?? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
     [ObservableProperty] private Bitmap? icon;

@@ -426,6 +426,8 @@
 
 					</Grid>
 
+                    <Button Content="Подробная статистика" Command="{Binding ShowDetailedStatisticsCommand}"
+                            HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="White"/>
 					<Border Background="#1A1E26" CornerRadius="14" Padding="24">
                         <StackPanel Spacing="12">
                             <TextBlock Text="Спрятанные пакеты" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>

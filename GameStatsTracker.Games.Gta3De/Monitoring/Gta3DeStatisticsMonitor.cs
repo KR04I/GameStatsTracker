@@ -39,6 +39,7 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
     public event Action<string>? PackagesUnavailable;
     public event Action<MissionSnapshot>? MissionsChanged;
     public event Action<string>? MissionsUnavailable;
+    public event Action<DetailedStatisticsSnapshot>? DetailedStatisticsChanged;
     private MissionSnapshot? _missions;
 
     public Gta3DeStatisticsMonitor(GameObjectStateStore store)
@@ -89,6 +90,7 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
             if (live.State == RuntimeReadState.Ready && live.Packages is { } packages)
             {
                 _missions = _runtime.Missions;
+                DetailedStatisticsChanged?.Invoke(_runtime.DetailedStatistics ?? Gta3DeDetailedStatisticsReader.Empty("Ожидание согласованной live-статистики."));
                 if (_missions is not null) MissionsChanged?.Invoke(_missions);
                 else MissionsUnavailable?.Invoke("Ожидание согласованного live-состояния миссий.");
                 Publish(packages, true, live.SessionId ?? "runtime");
@@ -116,6 +118,8 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
                 MoneyChanged?.Invoke(_money.ReadSnapshot(saved.Path, saved.Data));
                 if (_runtimeState == RuntimeReadState.NotRunning)
                 {
+                    try { DetailedStatisticsChanged?.Invoke(Gta3DeDetailedStatisticsReader.ReadSave(saved.Data, $"Сохранение · не live · {Path.GetFileName(saved.Path)} · {saved.WriteTime.ToLocalTime():dd.MM.yyyy HH:mm:ss}")); }
+                    catch (InvalidDataException ex) { DetailedStatisticsChanged?.Invoke(Gta3DeDetailedStatisticsReader.Empty(ex.Message)); }
                     try
                     {
                         _missions = Gta3DeMissionReader.ReadSave(saved.Data, "Сохранение · не live", "save:" + saved.Path);
@@ -187,6 +191,7 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
 
     private void Unavailable(string message, StatisticsAvailability availability, string source)
     {
+        DetailedStatisticsChanged?.Invoke(Gta3DeDetailedStatisticsReader.Empty(message));
         _missions = null; MissionsUnavailable?.Invoke(message);
         _store.Publish(GameStateSnapshot.Create(Gta3DeObjectCatalog.GameId, "", source, availability, message, []));
         PackagesUnavailable?.Invoke(message);

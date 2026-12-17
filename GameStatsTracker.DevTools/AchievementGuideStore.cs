@@ -17,15 +17,23 @@ public sealed class AchievementGuideStore(string directory)
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
         if (document is null || document.AppId != appId || document.Achievements is null || document.MissionLinks is null)
             throw new InvalidDataException("Некорректный файл руководств. Сохранение отменено.");
+        AchievementGuideCatalog.ValidateStatistics(document);
         return document;
     }
-    public void Save(int appId, string achievementId, string text, string[]? missionIds = null)
+    public void Save(int appId, string achievementId, string text, string[]? missionIds = null,
+        AchievementStatisticBinding? statistic = null, bool updateStatistic = false)
     {
         if (appId <= 0 || string.IsNullOrWhiteSpace(achievementId)) throw new ArgumentException("Не выбрано достижение.");
         // Re-read before each write to preserve descriptions edited elsewhere.
         var document = Read(appId);
         document.Achievements[achievementId] = text;
         if (missionIds is not null) document.MissionLinks[achievementId] = missionIds;
+        if (updateStatistic)
+        {
+            if (statistic is null) document.StatisticLinks.Remove(achievementId);
+            else document.StatisticLinks[achievementId] = statistic;
+        }
+        AchievementGuideCatalog.ValidateStatistics(document);
         Directory.CreateDirectory(directory);
         string path = GetPath(appId), temporary = path + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(document, new JsonSerializerOptions

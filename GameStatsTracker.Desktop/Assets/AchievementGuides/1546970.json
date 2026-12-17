@@ -46,6 +46,48 @@
     ],
     "ach05": [
       "toni-4"
-    ]
+    ],
+    "ach22": [],
+    "ach13": [],
+    "ach28": [],
+    "ach24": [],
+    "ach12": [],
+    "ach25": [],
+    "ach06": [],
+    "ach11": []
+  },
+  "statisticLinks": {
+    "ach22": {
+      "statisticId": "medic-best",
+      "target": 12
+    },
+    "ach13": {
+      "statisticId": "taxi",
+      "target": 100
+    },
+    "ach28": {
+      "statisticId": "completion",
+      "target": 100
+    },
+    "ach24": {
+      "statisticId": "money",
+      "target": 1000000
+    },
+    "ach12": {
+      "statisticId": "melee",
+      "target": 25
+    },
+    "ach25": {
+      "statisticId": "rank",
+      "target": 2500
+    },
+    "ach06": {
+      "statisticId": "gangs",
+      "target": 100
+    },
+    "ach11": {
+      "statisticId": "jumps",
+      "target": 20
+    }
   }
 }

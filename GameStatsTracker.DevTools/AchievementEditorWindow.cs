@@ -5,6 +5,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Media.Imaging;
 using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Core.Steam;
+using GameStatsTracker.Games.Gta3De.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,10 +38,19 @@ public sealed class AchievementEditorWindow : Window
     private string _saved = "";
     private readonly StackPanel _missions = new() { Spacing = 4 };
     private string[] _savedMissions = [];
+    private sealed record StatisticOption(string Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
+    private readonly ComboBox _statistic = new() { IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly NumericUpDown _target = new() { Minimum = 1, Maximum = 1000000000, Value = 20, IsEnabled = false };
+    private AchievementStatisticBinding? _savedStatistic;
+    private AchievementStatisticBinding? SelectedStatistic => AppId == 1546970 && _statistic.SelectedItem is StatisticOption { Id.Length: > 0 } option
+        ? new(option.Id, _target.Value ?? 0) : null;
     private readonly List<Bitmap> _icons = [];
     private readonly SteamImageCache _imageCache;
     private string[] SelectedMissions => _missions.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag!).OrderBy(id => id).ToArray();
-    private bool Dirty => _selected is not null && (_text.Text != _saved || !SelectedMissions.SequenceEqual(_savedMissions));
+    private bool Dirty => _selected is not null && (_text.Text != _saved || !SelectedMissions.SequenceEqual(_savedMissions) || SelectedStatistic != _savedStatistic);
     private sealed record Row(SteamAchievement Achievement)
     {
         public override string ToString() => $"{Achievement.Title} · {Achievement.Id}";
@@ -68,12 +78,12 @@ public sealed class AchievementEditorWindow : Window
         Grid.SetRow(_status, 1); grid.Children.Add(_status);
         var body = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 20 };
         body.Children.Add(_list);
-        var right = new Grid { RowDefinitions = new("Auto,Auto,*,180,Auto"), RowSpacing = 12 };
+        var right = new Grid { RowDefinitions = new("Auto,Auto,*,150,Auto,Auto"), RowSpacing = 12 };
         right.Children.Add(_condition);
         var label = new TextBlock { Text = "Дополнительное руководство (обычный текст)" }; Grid.SetRow(label, 1); right.Children.Add(label);
         Grid.SetRow(_text, 2); right.Children.Add(_text);
         var discard = new Button { Content = "Отменить изменения" };
-        discard.Click += (_, _) => { _text.Text = _saved; SetMissionChecks(_savedMissions); _save.IsEnabled = false; _status.Text = "Несохранённые изменения отменены."; };
+        discard.Click += (_, _) => { _text.Text = _saved; SetMissionChecks(_savedMissions); SetStatistic(_savedStatistic); _save.IsEnabled = false; _status.Text = "Несохранённые изменения отменены."; };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _save, discard } };
         var missionScroll = new ScrollViewer { Content = _missions };
         var missionGroup = new Expander { Header = "Связанные миссии (можно выбрать несколько)", Content = missionScroll, IsExpanded = true };
@@ -84,7 +94,18 @@ public sealed class AchievementEditorWindow : Window
             check.IsCheckedChanged += (_, _) => _save.IsEnabled = Dirty;
             _missions.Children.Add(check);
         }
-        Grid.SetRow(actions, 4); right.Children.Add(actions);
+        _statistic.ItemsSource = new[] { new StatisticOption("", "Не привязывать статистику") }
+            .Concat(Gta3DeStatisticCatalog.All.Select(s => new StatisticOption(s.Id, s.Name))).ToArray();
+        _statistic.SelectedIndex = 0;
+        var statisticGroup = new StackPanel { Spacing = 6, Children = {
+            new TextBlock { Text = "Статистика достижения", FontWeight = Avalonia.Media.FontWeight.SemiBold }, _statistic,
+            new TextBlock { Text = "Цель (задаётся разработчиком, например 20)" }, _target,
+            new TextBlock { Text = "Текущий результат берётся из игры. При превышении цели показывается 100%. Статус Steam не изменяется.", TextWrapping = Avalonia.Media.TextWrapping.Wrap }
+        } };
+        _statistic.SelectionChanged += (_, _) => { _target.IsEnabled = _selected is not null && SelectedStatistic is not null; _save.IsEnabled = Dirty; };
+        _target.ValueChanged += (_, _) => _save.IsEnabled = Dirty;
+        Grid.SetRow(statisticGroup, 4); right.Children.Add(statisticGroup);
+        Grid.SetRow(actions, 5); right.Children.Add(actions);
         Grid.SetColumn(right, 1); body.Children.Add(right); Grid.SetRow(body, 3); grid.Children.Add(body);
         var path = new TextBlock { Text = _store?.GetPath(1546970) ?? "Исходники проекта не найдены. Запустите DevTools из репозитория.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         Grid.SetRow(path, 4); grid.Children.Add(path); Content = grid;
@@ -99,8 +120,10 @@ public sealed class AchievementEditorWindow : Window
             _selectedGame = _game.SelectedIndex;
             _changing = true; _list.ItemsSource = null; _selected = null; _changing = false;
             _saved = ""; _savedMissions = []; _text.Text = ""; _text.IsEnabled = _save.IsEnabled = false;
+            _savedStatistic = null; SetStatistic(null); _statistic.IsEnabled = _target.IsEnabled = false;
             SetMissionChecks([]);
             missionGroup.IsVisible = AppId == 1546970;
+            statisticGroup.IsVisible = AppId == 1546970;
             path.Text = _store?.GetPath(AppId) ?? "Исходники проекта не найдены.";
             _condition.Text = "Загрузите достижения выбранной игры.";
         };
@@ -137,6 +160,7 @@ public sealed class AchievementEditorWindow : Window
             if (data.Availability != SteamDataAvailability.Available) { _status.Text = data.Message; return; }
             _changing = true; _list.ItemsSource = data.Value.Achievements.Select(a => new Row(a)).ToArray(); _selected = null; _changing = false;
             _text.Text = ""; _text.IsEnabled = false; _save.IsEnabled = false; _condition.Text = "Выберите достижение в списке.";
+            _savedStatistic = null; SetStatistic(null); _statistic.IsEnabled = _target.IsEnabled = false;
             foreach (var check in _missions.Children.OfType<CheckBox>()) { check.IsChecked = false; check.IsEnabled = false; }
             _status.Text = $"Загружено достижений: {data.Value.Achievements.Count}. После сохранения пересоберите Desktop, чтобы включить описания в приложение.";
         }
@@ -160,7 +184,11 @@ public sealed class AchievementEditorWindow : Window
             string text = document.Achievements.GetValueOrDefault(row.Achievement.Id) ?? "";
             _savedMissions = (document.MissionLinks.GetValueOrDefault(row.Achievement.Id) ?? []).OrderBy(id => id).ToArray();
             SetMissionChecks(_savedMissions);
+            _savedStatistic = document.StatisticLinks.GetValueOrDefault(row.Achievement.Id);
+            SetStatistic(_savedStatistic);
             _selected = row; _saved = text; _text.Text = text; _text.IsEnabled = true; _save.IsEnabled = false;
+            _statistic.IsEnabled = AppId == 1546970;
+            _target.IsEnabled = SelectedStatistic is not null;
             _condition.Text = row.Achievement.Title + "\n" + row.Achievement.Description + "\nAPI ID: " + row.Achievement.Id;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
@@ -172,7 +200,9 @@ public sealed class AchievementEditorWindow : Window
         if (_selected is null || _store is null) return;
         try
         {
-            _store.Save(AppId, _selected.Achievement.Id, _text.Text ?? "", AppId == 1546970 ? SelectedMissions : []);
+            if (SelectedStatistic is { Target: <= 0 }) { _status.Text = "Укажите положительную цель статистики."; return; }
+            _store.Save(AppId, _selected.Achievement.Id, _text.Text ?? "", AppId == 1546970 ? SelectedMissions : [], SelectedStatistic, AppId == 1546970);
+            _savedStatistic = SelectedStatistic;
             _savedMissions = SelectedMissions;
             _saved = _text.Text ?? ""; _save.IsEnabled = false;
             _status.Text = "Описание сохранено в JSON. Пересоберите Desktop для публикации пользователям.";
@@ -185,6 +215,18 @@ public sealed class AchievementEditorWindow : Window
     {
         foreach (var check in _missions.Children.OfType<CheckBox>())
         { check.IsChecked = ids.Contains((string)check.Tag!); check.IsEnabled = true; }
+    }
+
+    private void SetStatistic(AchievementStatisticBinding? binding)
+    {
+        var options = ((IEnumerable<StatisticOption>)_statistic.ItemsSource!).ToList();
+        if (binding is not null && options.All(o => o.Id != binding.StatisticId))
+        {
+            options.Add(new(binding.StatisticId, "Неизвестный счётчик: " + binding.StatisticId));
+            _statistic.ItemsSource = options.ToArray();
+        }
+        _statistic.SelectedItem = options.First(o => o.Id == (binding?.StatisticId ?? ""));
+        _target.Value = binding?.Target ?? 20;
     }
 
     private async Task LoadIconAsync(Image image, string url)

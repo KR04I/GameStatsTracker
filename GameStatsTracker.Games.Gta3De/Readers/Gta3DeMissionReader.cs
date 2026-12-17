@@ -11,6 +11,11 @@ namespace GameStatsTracker.Games.Gta3De.Readers;
 public static class Gta3DeMissionReader
 {
     public const int RuntimeReadLength = 0xCD0; // Through USJ.FLAG_USJ20_PASSED, including all four bytes.
+    internal static IReadOnlyDictionary<string, (int Offset, int Type)> ReadSymbols(byte[] data)
+    {
+        var layout = Gta3DeSaveLayoutReader.Read(data);
+        return ParseSymbols(ExpandMetadata(data.AsSpan(layout.Metadata.DataOffset, layout.Metadata.DataLength)));
+    }
     private const int MaxMetadata = 16 * 1024 * 1024;
 
     public static IReadOnlyDictionary<string, int> ReadJumpSymbolOffsets(byte[] data)

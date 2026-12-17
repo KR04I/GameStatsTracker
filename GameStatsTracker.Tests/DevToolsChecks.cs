@@ -27,6 +27,18 @@ internal static class DevToolsChecks
             check(catalog.GetAchievementsForMission(123, "luigi-1").Count == 0, "Mission link app isolation");
             check(store.Read(1546970).MissionLinks["ach01"].Length == 2, "Description-only update preserves mission links");
             check(store.Read(123).Achievements.Count == 0, "DevTools per-game isolation");
+            store.Save(1546970, "ach01", "progress", statistic: new("jumps", 20), updateStatistic: true);
+            store.Save(1546970, "ach02", "other");
+            using (var stream = File.OpenRead(store.GetPath(1546970))) catalog.Load(stream);
+            check(catalog.GetStatisticBinding(1546970, "ach01") == new AchievementStatisticBinding("jumps", 20), "Statistic binding roundtrip and preservation");
+            check(catalog.GetStatisticBinding(409710, "ach01") is null, "Statistic app isolation");
+            string before = File.ReadAllText(store.GetPath(1546970));
+            bool badTarget = false;
+            try { store.Save(1546970, "ach01", "bad", statistic: new("jumps", 0), updateStatistic: true); }
+            catch (InvalidDataException) { badTarget = true; }
+            check(badTarget && File.ReadAllText(store.GetPath(1546970)) == before, "Invalid target does not overwrite file");
+            store.Save(1546970, "ach01", "removed", statistic: null, updateStatistic: true);
+            check(!store.Read(1546970).StatisticLinks.ContainsKey("ach01"), "Statistic unlink");
             File.WriteAllText(store.GetPath(1546970), "invalid json", Encoding.UTF8);
             bool rejected = false;
             try { store.Save(1546970, "ach01", "must not overwrite"); }
@@ -45,7 +57,8 @@ internal static class DevToolsChecks
         check(home.GetVisualDescendants().OfType<Button>().Count() == 3, "DevTools home offers maps, achievements and BioShock diagnostics");
         home.Close();
         var editor = new AchievementEditorWindow(); editor.Show(); Dispatcher.UIThread.RunJobs();
-        check(editor.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex == 0, "DevTools game selection initialized");
+        check(editor.GetVisualDescendants().OfType<ComboBox>().First().SelectedIndex == 0, "DevTools game selection initialized");
+        check(editor.GetVisualDescendants().OfType<ComboBox>().Count() == 2 && editor.GetVisualDescendants().OfType<NumericUpDown>().Single().Value == 20, "DevTools statistic picker and editable target");
         check(editor.GetVisualDescendants().OfType<TextBox>().Any(t => t.AcceptsReturn), "DevTools multiline achievement description editor");
         editor.Close(); Dispatcher.UIThread.RunJobs();
         Console.WriteLine("PASS DevTools: home, game selection, JSON save/update and consumer compatibility");

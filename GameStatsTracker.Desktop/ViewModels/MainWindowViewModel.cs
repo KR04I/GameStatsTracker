@@ -20,6 +20,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly Gta3DeStatisticsMonitor _monitor;
     private HiddenPackagesWindow? _packagesWindow;
     private MissionsWindow? _missionsWindow;
+    private DetailedStatisticsWindow? _detailedStatisticsWindow;
+    public DetailedStatisticsViewModel DetailedStatistics { get; } = new();
     private AchievementsWindow? _achievementsWindow;
     private InteractiveMapWindow? _mapWindow;
     [ObservableProperty] private BioShockPage? bioShockContent;
@@ -44,6 +46,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Steam.AchievementsChanged += UpdateMissionAchievements;
         UpdateMissionAchievements();
         _monitor = new(_states);
+        _monitor.DetailedStatisticsChanged += snapshot => OnUi(() => { DetailedStatistics.Apply(snapshot); Steam.ApplyStatistics(snapshot); });
         _monitor.MissionsChanged += snapshot => OnUi(() => Missions.Apply(snapshot));
         _monitor.MissionsUnavailable += message => OnUi(() => Missions.SetUnavailable(message));
         _monitor.Log += message => OnUi(() => AppendLog(message));
@@ -93,8 +96,18 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     }
     [RelayCommand] private void Refresh() => _monitor.Refresh();
     [RelayCommand]
+    private void ShowDetailedStatistics()
+    {
+        if (_detailedStatisticsWindow is not null) { _detailedStatisticsWindow.Activate(); return; }
+        _monitor.Start();
+        _detailedStatisticsWindow = new DetailedStatisticsWindow { DataContext = DetailedStatistics };
+        _detailedStatisticsWindow.Closed += (_, _) => _detailedStatisticsWindow = null;
+        _detailedStatisticsWindow.Show();
+    }
+    [RelayCommand]
     private void ShowAchievements()
     {
+        _monitor.Start();
         if (_achievementsWindow is not null) { _achievementsWindow.Activate(); return; }
         _achievementsWindow = new AchievementsWindow { DataContext = Steam };
         _achievementsWindow.Closed += (_, _) => _achievementsWindow = null;
@@ -133,6 +146,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
         _missionsWindow?.Close(); _achievementsWindow?.Close();
+        _detailedStatisticsWindow?.Close();
         BioShockContent?.Dispose();
         foreach (var game in Games) game.ImageSource?.Dispose();
     }

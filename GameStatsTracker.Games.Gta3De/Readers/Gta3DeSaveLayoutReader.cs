@@ -8,6 +8,7 @@ internal sealed record Gta3DeSaveLayout(SaveBlockRange Pickups, SaveBlockRange P
 {
     public SaveBlockRange Metadata { get; init; }
     public SaveBlockRange Scripts { get; init; }
+    public SaveBlockRange Stats { get; init; }
 }
 
 /// <summary>
@@ -52,7 +53,7 @@ internal static class Gta3DeSaveLayoutReader
         }
 
         int cursor = scriptsOffset + 8 + scriptsLength;
-        SaveBlockRange pickups = default, playerInfo = default;
+        SaveBlockRange pickups = default, playerInfo = default, stats = default;
         for (int index = 0; index < 19; index++)
         {
             int size = ReadInt32(data, cursor);
@@ -79,6 +80,7 @@ internal static class Gta3DeSaveLayoutReader
 
             if (index == 6) pickups = new SaveBlockRange(payloadOffset, size);
             if (index == 15) playerInfo = new SaveBlockRange(payloadOffset, size);
+            if (index == 16) stats = new SaveBlockRange(payloadOffset, size);
             cursor = payloadOffset + size;
         }
 
@@ -88,7 +90,8 @@ internal static class Gta3DeSaveLayoutReader
         return new Gta3DeSaveLayout(pickups, playerInfo)
         {
             Metadata = new(metadataLengthOffset + 4, metadataLength),
-            Scripts = new(scriptsOffset + 8, scriptsLength)
+            Scripts = new(scriptsOffset + 8, scriptsLength),
+            Stats = stats
         };
     }
 
