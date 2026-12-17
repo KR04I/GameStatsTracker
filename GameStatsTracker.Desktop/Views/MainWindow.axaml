@@ -519,7 +519,8 @@
 
 				</StackPanel>
 
-				<!-- Страница логов -->
+				<ContentControl Content="{Binding BioShockContent}" IsVisible="{Binding IsBioShockPage}" />
+                <!-- Страница логов -->
 				<StackPanel
                     IsVisible="{Binding IsLogsPage}"
                     Spacing="28">

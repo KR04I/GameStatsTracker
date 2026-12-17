@@ -92,7 +92,7 @@ internal static class BioShockChecks
         {
             // The production mapping never consumes localized names or archive bytes.
             var translated = BioShockProgressCatalog.ReadQuests($"[ShockGame.QuestManager]\nQuestNames=LiftQuarantineA\n[LiftQuarantineA]\nFriendlyName={title}");
-            var objects = ((IEnumerable<KeyValuePair<GameObjectKey, GameObjectStatus>>)typeof(BioShockWindow)
+            var objects = ((IEnumerable<KeyValuePair<GameObjectKey, GameObjectStatus>>)typeof(BioShockPage)
                 .GetMethod("ProgressObjects", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [stableCatalog,
                 new BioShockDiaryProgress(new HashSet<string> { "Med_Cf_WishUWereHere" }, 1),
                 new BioShockQuestProgress(new Dictionary<string, BioShockQuestState> { [translated.Single().Id] = new(true, false) }, "LiftQuarantineA"), true])!).ToDictionary();
@@ -140,9 +140,32 @@ internal static class BioShockChecks
         check(MarkerState.Resolve(map, marker, earlier) == GameObjectStatus.Available, "BioShock diary marker supports save rollback");
 
         var states = new GameObjectStateStore();
-        var window = new BioShockWindow(states); window.Show(); Dispatcher.UIThread.RunJobs();
+        using var bioShockPage = new BioShockPage(states);
+        var window = new Window { Content = bioShockPage }; window.Show(); Dispatcher.UIThread.RunJobs();
         check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Открыть интерактивные карты"), "BioShock map navigation");
         window.Close(); Dispatcher.UIThread.RunJobs();
+        using (var mainModel = new GameStatsTracker.Desktop.ViewModels.MainWindowViewModel())
+        {
+            var mainWindow = new MainWindow { DataContext = mainModel };
+            mainWindow.Show(); Dispatcher.UIThread.RunJobs();
+            var bioShockCard = mainModel.Games.Single(g => g.Title == "BioShock");
+            check(bioShockCard.ImageSource is not null && bioShockCard.ImagePath!.EndsWith("Bioshock-le.jpg"),
+                "BioShock card uses requested embedded cover");
+            bioShockCard.OpenCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            var page = mainModel.BioShockContent;
+            check(mainModel.IsBioShockPage && !mainModel.IsGamesPage && !mainModel.IsGameDetailsPage &&
+                page is not null && TopLevel.GetTopLevel(page) == mainWindow && !mainWindow.OwnedWindows.Any(),
+                "BioShock opens embedded in main window without a child window");
+            mainModel.ShowGamesCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            check(mainModel.IsGamesPage && !mainModel.IsBioShockPage, "BioShock back navigation returns to game cards");
+            mainModel.Games.Single(g => g.Title == "Grand Theft Auto III").OpenCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            check(mainModel.IsGameDetailsPage && !mainModel.IsBioShockPage, "GTA details remain independent of BioShock");
+            bioShockCard.OpenCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+            check(ReferenceEquals(page, mainModel.BioShockContent) && !mainWindow.OwnedWindows.Any(),
+                "BioShock navigation reuses its page without duplicate windows");
+            mainWindow.Close(); Dispatcher.UIThread.RunJobs();
+        }
         var progress = new BioShockProgressWindow(states, BioShockProgressCatalog.Diaries, false);
         progress.Show(); Dispatcher.UIThread.RunJobs();
         check(progress.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "New Year's Eve Alone"), "BioShock diary list window");

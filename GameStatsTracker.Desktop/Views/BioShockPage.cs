@@ -15,8 +15,8 @@ using GameStatsTracker.Games.BioShock.Runtime;
 
 namespace GameStatsTracker.Desktop.Views;
 
-/// <summary>BioShock sources are deliberately separate from GTA progress and Steam achievements.</summary>
-public sealed class BioShockWindow : Window
+/// <summary>Embedded game details; BioShock sources remain separate from GTA progress.</summary>
+public sealed class BioShockPage : UserControl, IDisposable
 {
     private readonly GameObjectStateStore _states;
     private readonly SteamViewModel _steam = new(appId: BioShockGame.SteamAppId);
@@ -71,11 +71,9 @@ public sealed class BioShockWindow : Window
         }
     }
 
-    public BioShockWindow(GameObjectStateStore states)
+    public BioShockPage(GameObjectStateStore states, Action? back = null)
     {
         _states = states;
-        Title = "BioShock: Legacy Edition · GameStatsTracker";
-        Width = 1000; Height = 760; MinWidth = 720; MinHeight = 500;
         Background = new SolidColorBrush(Color.Parse("#101216"));
         var languages = new List<string> { "Язык игры (автоматически)" };
         string? config = BioShockProgressCatalog.FindConfiguration();
@@ -91,7 +89,7 @@ public sealed class BioShockWindow : Window
         {
             if (_diaries is not null) { _diaries.Activate(); return; }
             _diaries = new(_states, DiaryEntries, false);
-            _diaries.Closed += (_, _) => _diaries = null; _diaries.Show(this);
+            _diaries.Closed += (_, _) => _diaries = null; ShowChild(_diaries);
         };
         var quests = new Button { Content = "Задания" };
         quests.Click += (_, _) =>
@@ -100,52 +98,84 @@ public sealed class BioShockWindow : Window
             try
             {
                 _quests = new(_states, QuestEntries(), true);
-                _quests.Closed += (_, _) => _quests = null; _quests.Show(this);
+                _quests.Closed += (_, _) => _quests = null; ShowChild(_quests);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _source.Text = ex.Message; }
         };
-        refresh.Click += async (_, _) => { ReloadLocalization(); await RefreshAsync(); };
+        refresh.Click += async (_, _) => await RefreshPageAsync();
         var map = new Button { Content = "Открыть интерактивные карты" };
         map.Click += (_, _) =>
         {
             if (_map is not null) { _map.Activate(); return; }
             _map = new(_states, BioShockGame.Id, steam: _steam);
-            _map.Closed += (_, _) => _map = null; _map.Show(this);
+            _map.Closed += (_, _) => _map = null; ShowChild(_map);
         };
         var achievements = new Button { Content = "Достижения Steam" };
         achievements.Click += (_, _) =>
         {
             if (_achievements is not null) { _achievements.Activate(); return; }
             _achievements = new() { DataContext = _steam };
-            _achievements.Closed += (_, _) => _achievements = null; _achievements.Show(this);
+            _achievements.Closed += (_, _) => _achievements = null; ShowChild(_achievements);
             if (_steam.RefreshCommand.CanExecute(null)) _steam.RefreshCommand.Execute(null);
         };
         var signIn = new Button { Content = "Войти через Steam", Command = _steam.SignInCommand };
         var steamStatus = Text("");
         steamStatus.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(SteamViewModel.Status)) { Source = _steam });
-        var panel = new StackPanel
+        var backButton = new Button { Content = "← Назад", Padding = new Thickness(16, 9), Background = Brush("#292E38"), Foreground = Brushes.White };
+        backButton.Click += (_, _) => back?.Invoke();
+        var header = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 18 };
+        header.Children.Add(backButton);
+        var heading = new StackPanel { Spacing = 4, Children = { Text("BioShock", 28), Text("Legacy Edition", 15) } };
+        Grid.SetColumn(heading, 1); header.Children.Add(heading);
+        Grid.SetColumn(refresh, 2); header.Children.Add(refresh);
+        var cover = new Image { Width = 200, Height = 280, Stretch = Stretch.UniformToFill };
+        using (var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://GameStatsTracker.Desktop/Assets/Bioshock-le.jpg")))
+            cover.Source = _cover = new Avalonia.Media.Imaging.Bitmap(stream);
+        var hero = new Grid { ColumnDefinitions = new("220,*"), ColumnSpacing = 26 };
+        hero.Children.Add(new Border { CornerRadius = new CornerRadius(12), ClipToBounds = true, Child = cover });
+        var heroText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 12,
+            Children = { Text("BioShock", 30), Text("Legacy Edition", 17), Text("Steam · 409710"), Text("Прогресс текущей игры · дневники · задания") } };
+        Grid.SetColumn(heroText, 1); hero.Children.Add(heroText);
+        var panel = new StackPanel { Spacing = 28, Children =
         {
-            Margin = new Thickness(32), Spacing = 20,
-            Children =
-            {
-                Text("BioShock: Legacy Edition", 32), Text("Steam · 409710"), refresh,
-                Text("Текущая локация / последнее сохранение", 20), _level, _source, _save,
-                Text("Прогресс прохождения и предметы", 20),
-                Text("Язык названий и описаний (int может содержать русский перевод)"), _language, _languageStatus,
-                diaries, quests,
-                _diarySummary,
-                Text("Улучшения оружия: —     Little Sisters: —\nДеньги: —     ADAM: —"),
-                Text("При запущенной игре дневники и задания читаются из памяти текущего игрока. Когда игра закрыта — из последнего сохранения. Статусы не выводятся из достижений Steam."),
-                map, Text("Карты обновляются вместе с журналом игрока. Во время смены игровой сессии неподтверждённые статусы сбрасываются в «Нет данных». Отсутствие дневников на поздних уровнях пока не доказывает, что они не собраны."),
-                achievements, signIn, steamStatus
-            }
-        };
-        Content = new ScrollViewer { Content = panel };
+            header, Card(hero), Text("Игровая статистика", 21),
+            Card(new StackPanel { Spacing = 12, Children = { Text("Текущая локация", 20), _level, _source, _save } }),
+            Card(new StackPanel { Spacing = 12, Children = { Text("Аудиодневники", 21), _diarySummary,
+                Text("Сбор определяется по журналу текущего игрока. При закрытой игре используется последнее сохранение."), diaries } }),
+            Card(new StackPanel { Spacing = 12, Children = { Text("Задания", 21),
+                Text("В основном списке — цели, раскрытые игрой. Активные цели жёлтые, выполненные — зелёные."), quests } }),
+            Card(new StackPanel { Spacing = 12, Children = { Text("Интерактивная карта", 20),
+                Text("Карта Восторга с привязками аудиодневников. Цвета отметок синхронизируются с подтверждённым прогрессом."), map } }),
+            Card(new StackPanel { Spacing = 12, Children = { Text("Достижения", 20), Text("Steam · BioShock Remastered"), steamStatus, achievements, signIn } }),
+            Card(new StackPanel { Spacing = 12, Children = { Text("Язык названий и описаний", 20), _language, _languageStatus } })
+        } };
+        Content = panel;
         _timer.Tick += async (_, _) => await RefreshAsync();
-        Opened += async (_, _) => { _timer.Start(); await RefreshAsync(); if (!_closed) await _steam.InitializeAsync(); };
-        Closed += (_, _) => { _closed = true; _timer.Stop(); _diaries?.Close(); _quests?.Close(); _map?.Close(); _achievements?.Close(); _steam.Dispose(); };
+        AttachedToVisualTree += async (_, _) =>
+        {
+            if (_closed) return;
+            _timer.Start(); await RefreshAsync();
+            if (!_closed && !_steamInitialized) { _steamInitialized = true; await _steam.InitializeAsync(); }
+        };
+        DetachedFromVisualTree += (_, _) => _timer.Stop();
     }
 
+    private Avalonia.Media.Imaging.Bitmap? _cover;
+    private bool _steamInitialized;
+    private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
+    private static Border Card(Control content) => new() { Background = Brush("#1A1E26"), CornerRadius = new CornerRadius(14), Padding = new Thickness(24), Child = content };
+    private void ShowChild(Window child)
+    {
+        if (TopLevel.GetTopLevel(this) is Window owner) child.Show(owner);
+        else child.Show();
+    }
+    public async Task RefreshPageAsync() { ReloadLocalization(); await RefreshAsync(); }
+    public void Dispose()
+    {
+        if (_closed) return;
+        _closed = true; _timer.Stop(); _diaries?.Close(); _quests?.Close(); _map?.Close(); _achievements?.Close(); _steam.Dispose();
+        _cover?.Dispose();
+    }
     private static TextBlock Text(string value, double size = 14) => new()
     { Text = value, FontSize = size, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
 

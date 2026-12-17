@@ -22,7 +22,8 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private MissionsWindow? _missionsWindow;
     private AchievementsWindow? _achievementsWindow;
     private InteractiveMapWindow? _mapWindow;
-    private BioShockWindow? _bioShockWindow;
+    [ObservableProperty] private BioShockPage? bioShockContent;
+    [ObservableProperty] private bool isBioShockPage;
     private bool _disposed;
     public HiddenPackagesViewModel HiddenPackages { get; } = new();
     public MissionsViewModel Missions { get; } = new();
@@ -58,11 +59,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         Games = [new GameItemViewModel("Grand Theft Auto III", "Definitive Edition",
             "Статистика игры и локальные интерактивные карты.",
             "avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg", OpenGame),
-            new GameItemViewModel("BioShock", "Legacy Edition", "Локация сохранения, достижения и карты Восторга.", null, _ =>
-            {
-                if (_bioShockWindow is not null) { _bioShockWindow.Activate(); return; }
-                _bioShockWindow = new(_states); _bioShockWindow.Closed += (_, _) => _bioShockWindow = null; _bioShockWindow.Show();
-            })];
+            new GameItemViewModel("BioShock", "Legacy Edition", "Локация сохранения, достижения и карты Восторга.", "avares://GameStatsTracker.Desktop/Assets/Bioshock-le.jpg", OpenGame)];
     }
 
     private void UpdateMissionAchievements()
@@ -77,12 +74,19 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
     private void OnUi(Action action) => Dispatcher.UIThread.Post(() => { if (!_disposed) action(); });
 
     [RelayCommand]
-    private void ShowGames() { SelectedGame = null; IsGameDetailsPage = IsLogsPage = false; IsGamesPage = true; }
+    private void ShowGames() { IsBioShockPage = false; SelectedGame = null; IsGameDetailsPage = IsLogsPage = false; IsGamesPage = true; }
     [RelayCommand]
-    private void ShowLogs() { IsGamesPage = IsGameDetailsPage = false; IsLogsPage = true; }
+    private void ShowLogs() { IsBioShockPage = false; IsGamesPage = IsGameDetailsPage = false; IsLogsPage = true; }
     [RelayCommand]
     private void OpenGame(GameItemViewModel game)
     {
+        if (game.Title == "BioShock")
+        {
+            BioShockContent ??= new BioShockPage(_states, ShowGames);
+            SelectedGame = game; IsGamesPage = IsLogsPage = IsGameDetailsPage = false; IsBioShockPage = true;
+            return;
+        }
+        IsBioShockPage = false;
         SelectedGame = game; IsGamesPage = IsLogsPage = false; IsGameDetailsPage = true;
         AppendLog($"Открыта игра: {game.Title} ({game.Edition})."); _monitor.Refresh();
         if (Steam.RefreshCommand.CanExecute(null)) Steam.RefreshCommand.Execute(null);
@@ -129,7 +133,7 @@ public partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
         _missionsWindow?.Close(); _achievementsWindow?.Close();
-        _bioShockWindow?.Close();
+        BioShockContent?.Dispose();
         foreach (var game in Games) game.ImageSource?.Dispose();
     }
     private void AppendLog(string message) => LogsText += $"{DateTime.Now:HH:mm:ss.fff}  {message}{Environment.NewLine}";
