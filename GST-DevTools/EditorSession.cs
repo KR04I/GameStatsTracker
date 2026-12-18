@@ -43,4 +43,5 @@ public sealed class EditorSession
         _undo.Add(Project!); Project = _redo[^1]; _redo.RemoveAt(_redo.Count - 1);
     }
     public void MarkSaved() => _saved = Project;
+    public void MarkSaved(MapProject snapshot) => _saved = snapshot;
 }

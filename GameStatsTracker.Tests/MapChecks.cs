@@ -70,6 +70,24 @@ internal static class MapChecks
                 "Achievement and marker icon must survive package roundtrip");
             var invalidIcon = achievementProject.Clone(); invalidIcon.Document.Markers[0].Icon = "https://example.com/icon.png";
             Reject(() => MapValidation.Validate(invalidIcon), "Remote marker icon accepted");
+            achievementProject.Document.AchievementGuides.Add(new() { AppId = 1546970, Id = "TEST", Title = "Каталог Steam", Description = "Условие",
+                Guide = "Авторское руководство", Icon = "assets/icon.png", Screenshots = ["assets/photo.png"], MissionIds = ["luigi-1"], Statistic = new("jumps", 20) });
+            achievementProject.AddAsset("assets/guide-only.png", Png);
+            achievementProject.Document.AchievementGuides[0].Screenshots = ["assets/guide-only.png"];
+            MapPackage.Save(achievementPackage, achievementProject);
+            var guidePackage = MapPackage.Load(achievementPackage);
+            check(guidePackage.Document.AchievementGuides.Single() is { Guide: "Авторское руководство", Description: "Условие", Statistic.Target: 20 } &&
+                guidePackage.Document.AchievementGuides[0].MissionIds.SequenceEqual(["luigi-1"]) && guidePackage.GetAsset("assets/guide-only.png").SequenceEqual(Png),
+                "Standalone gstmap contains guide text, quest links, statistic and guide-only images");
+            var duplicateGuide = achievementProject.Clone();
+            duplicateGuide.Document.AchievementGuides.Add(new() { AppId = 1546970, Id = "test", Title = "duplicate" });
+            Reject(() => MapValidation.Validate(duplicateGuide), "Case-insensitive duplicate guide accepted");
+            var unsafeGuide = achievementProject.Clone(); unsafeGuide.Document.AchievementGuides[0].Screenshots = ["assets/../escape.png"];
+            Reject(() => MapValidation.Validate(unsafeGuide), "Unsafe package guide image path accepted");
+            var missingGuide = achievementProject.Clone(); missingGuide.Document.AchievementGuides[0].Icon = "assets/missing.png";
+            Reject(() => MapValidation.Validate(missingGuide), "Missing package guide icon accepted");
+            var invalidStatistic = achievementProject.Clone(); invalidStatistic.Document.AchievementGuides[0].Statistic = new("jumps", 0);
+            Reject(() => MapValidation.Validate(invalidStatistic), "Invalid package guide target accepted");
             var key = new GameObjectKey("hidden-package", "30");
             var store = new GameObjectStateStore();
             int updates = 0; store.Changed += _ => updates++;
@@ -170,6 +188,10 @@ internal static class MapChecks
             check(!session.IsDirty && session.Project!.Document.Markers[0].V == 0.7, "Failed command corrupted current draft");
             session.Change(p => p.Document.Markers.RemoveAt(0)); session.Undo();
             check(session.Project!.Document.Markers[0].Id == marker.Id && session.Project.Document.Markers[0].Screenshots.Count == 1, "Undo delete lost metadata");
+            var writing = session.Project!;
+            session.Change(p => p.Document.Title = "Edited while saving");
+            session.MarkSaved(writing);
+            check(session.IsDirty, "Background save must not mark newer edits as saved");
 
             string libraryDir = Path.Combine(directory, "library"); var library = new MapLibrary(libraryDir);
             library.Import(package, "gta3-de");

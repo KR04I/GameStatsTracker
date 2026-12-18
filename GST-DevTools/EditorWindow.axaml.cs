@@ -14,6 +14,8 @@ using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Controls.Templates;
 using Avalonia.Media.Imaging;
+using Avalonia.Media;
+using Avalonia.Input;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Games.BioShock;
@@ -25,7 +27,7 @@ namespace GameStatsTracker.DevTools;
 public partial class EditorWindow : Window
 {
     private readonly EditorSession _session = new();
-    private readonly MapView _map = new() { EditorGestures = true };
+    private readonly MapView _map = new() { EditorGestures = true, PlacementEnabled = false };
     private readonly MapPreferences _viewport = new();
     private string? _selected;
     private string? _path;
@@ -40,10 +42,18 @@ public partial class EditorWindow : Window
     private readonly TextBox _steamAppId = new() { Text = "1546970", PlaceholderText = "Steam App ID, например 409710" };
     private readonly TextBox _steamApiKey = new() { PasswordChar = '●', PlaceholderText = "Steam Web API Key (не сохраняется)" };
     private readonly List<Bitmap> _achievementIcons = [];
+    private readonly List<Bitmap> _thumbnails = [];
+    private readonly StackPanel _steamSettings = new() { Spacing = 12 };
+    private readonly TextBlock _steamStatus = new() { TextWrapping = TextWrapping.Wrap };
+    private Window? _steamDialog;
+    private AchievementEditorWindow? _guideEditor;
     private int _achievementGeneration;
     private readonly ComboBox _achievementList = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _achievementInfo = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
     private readonly TextBlock _iconInfo = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
+    private readonly TextBox _achievementSearch = new() { PlaceholderText = "Поиск достижения по названию или ID" };
+    private IReadOnlyList<SteamAchievement> _achievementCatalog = [];
+    private string? _achievementSignature;
     private sealed record AchievementOption(SteamAchievement Value)
     { public override string ToString() => Value.Title + " · " + Value.Id; }
     private int SteamAppId => int.TryParse(_steamAppId.Text?.Trim(), out int id) && id > 0 ? id : 0;
@@ -51,10 +61,38 @@ public partial class EditorWindow : Window
     public EditorWindow()
     {
         InitializeComponent(); MapHost.Children.Add(_map);
+        var categoryTemplate = new FuncDataTemplate<string>((id, _) => new TextBlock
+        {
+            Text = _session.Project?.Document.Categories.FirstOrDefault(c => c.Id == id) is { } c ? c.Symbol + " " + c.Title : id,
+            TextWrapping = TextWrapping.Wrap
+        });
+        Category.ItemTemplate = MarkerCategory.ItemTemplate = categoryTemplate;
         AddMarkerTools();
+        void ToolChanged()
+        {
+            _map.PlacementEnabled = PlaceTool.IsChecked == true;
+            _map.PanOnly = PanTool.IsChecked == true;
+            if (_map.PanOnly || _map.PlacementEnabled) EditImages.IsChecked = false;
+            UpdateDocumentStatus();
+        }
+        SelectTool.IsCheckedChanged += (_, _) => ToolChanged();
+        PlaceTool.IsCheckedChanged += (_, _) => ToolChanged();
+        PanTool.IsCheckedChanged += (_, _) => ToolChanged();
+        MarkerSearch.TextChanged += (_, _) => FillMarkerList();
+        MarkerFilter.SelectionChanged += (_, _) => FillMarkerList();
+        MarkerList.SelectionChanged += (_, _) => Run(() =>
+        {
+            if (_filling || MarkerList.SelectedItem is not ListBoxItem { Tag: string id }) return;
+            if (!CanLeaveForm()) return;
+            _selected = id; FillMarker(); FillMarkerList(); _map.Select(id);
+            if (_session.Project?.Document.Markers.FirstOrDefault(m => m.Id == id) is { } marker) _map.FocusMarker(marker);
+        });
+        _map.ViewportChanged += UpdateDocumentStatus;
+        AddHandler(KeyDownEvent, Shortcut, RoutingStrategies.Bubble);
         EditImages.IsCheckedChanged += (_, _) => Run(() =>
         {
             _map.ImageEditing = EditImages.IsChecked == true;
+            if (_map.ImageEditing) SelectTool.IsChecked = true;
             if (_map.ImageEditing && _session.Project is { Document.ImageLayers.Count: 0 })
             { if (!CanLeaveForm()) return; _session.Change(EnsureImageLayers); Refresh(); }
             _map.Refresh();
@@ -76,7 +114,7 @@ public partial class EditorWindow : Window
             _session.Change(p => p.Document.Markers.Add(marker));
             _selected = marker.Id; Refresh();
         });
-        _map.MarkerClicked += marker => Run(() => { if (CanLeaveForm()) { _selected = marker.Id; FillMarker(); _map.Select(_selected); } });
+        _map.MarkerClicked += marker => Run(() => { if (CanLeaveForm()) { _selected = marker.Id; FillMarker(); FillMarkerList(); _map.Select(_selected); } });
         _map.MarkerMoved += (marker, u, v) => Run(() =>
         {
             if (!CanLeaveForm()) return;
@@ -84,7 +122,7 @@ public partial class EditorWindow : Window
             _selected = marker.Id; Refresh();
         });
         foreach (var box in new[] { GameId, MapId, MapTitle, MarkerTitle, MarkerDescription, BindingKind, BindingId })
-            box.TextChanged += (_, _) => { if (!_filling) _formDirty = true; };
+            box.TextChanged += (_, _) => { if (!_filling) { _formDirty = true; UpdateDocumentStatus(); } };
         GameId.TextChanged += (_, _) =>
         {
             if (_filling || _catalog?.GameId == GameId.Text?.Trim()) return;
@@ -93,10 +131,11 @@ public partial class EditorWindow : Window
             FillCatalog();
         };
         CatalogSearch.TextChanged += (_, _) => { if (!_filling) FillCatalog(); };
-        MarkerCategory.SelectionChanged += (_, _) => { if (!_filling) _formDirty = true; };
+        MarkerCategory.SelectionChanged += (_, _) => { if (!_filling) { _formDirty = true; UpdateDocumentStatus(); } };
         Closing += OnClosing;
-        Closed += (_, _) => { _lifetime.Cancel(); _http.Dispose(); _map.Dispose(); foreach (var icon in _achievementIcons) icon.Dispose(); };
+        Closed += (_, _) => { _lifetime.Cancel(); _http.Dispose(); _map.Dispose(); ClearThumbnails(); foreach (var icon in _achievementIcons) icon.Dispose(); };
         FillCatalog();
+        FillMarker(); UpdateDocumentStatus();
         SetMessage("Импортируйте карту: PNG, JPEG или WebP. Иконки сохраняются внутри .gstmap; Steam используется только по запросу.");
     }
 
@@ -107,26 +146,36 @@ public partial class EditorWindow : Window
             var image = new Image { Width = 32, Height = 32 };
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { image,
                 new TextBlock { Text = option?.ToString(), TextWrapping = global::Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center } } };
-            if (option is not null) _ = LoadAchievementIconAsync(image, option.Value.IconUrl);
+            var local = _session.Project?.Document.AchievementGuides.FirstOrDefault(g => g.AppId == SteamAppId && string.Equals(g.Id, option?.Value.Id, StringComparison.OrdinalIgnoreCase))?.Icon;
+            if (local is not null)
+            {
+                var bitmap = LocalImages.Decode(_session.Project!.GetAsset(local), thumbnailWidth: 32);
+                _achievementIcons.Add(bitmap); image.Source = bitmap;
+            }
+            else if (option is not null && option.Value.IconUrl.Length > 0) _ = LoadAchievementIconAsync(image, option.Value.IconUrl);
             return row;
         });
         _steamAppId.TextChanged += (_, _) =>
         {
             _achievementGeneration++;
+            _achievementSignature = null; _achievementCatalog = [];
             _achievementList.ItemsSource = null; _achievementList.Tag = null;
+            FillSavedAchievements();
         };
-        var panel = (StackPanel)MarkerTitle.Parent!;
-        var tools = new StackPanel { Spacing = 8 };
-        tools.Children.Add(new Separator());
-        tools.Children.Add(new TextBlock { Text = "Иконка маркера и достижение Steam", FontSize = 16 });
-        tools.Children.Add(_iconInfo);
-        void Button(string title, Func<Task> action)
+        _achievementSearch.TextChanged += (_, _) => FilterAchievements();
+        AppearanceTools.Children.Add(_iconInfo);
+        void Button(StackPanel target, string title, Func<Task> action)
         {
-            var button = new Button { Content = title };
-            button.Click += async (_, _) => await RunAsync(action);
-            tools.Children.Add(button);
+            var button = new Button { Content = new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap }, HorizontalAlignment = HorizontalAlignment.Stretch };
+            button.Click += async (_, _) =>
+            {
+                button.IsEnabled = false;
+                try { await RunAsync(action); }
+                finally { button.IsEnabled = true; }
+            };
+            target.Children.Add(button);
         }
-        Button("Выбрать картинку маркера", async () =>
+        Button(AppearanceTools, "Выбрать картинку маркера…", async () =>
         {
             CanLeaveForm();
             string id = _selected ?? throw new InvalidOperationException("Выберите маркер.");
@@ -136,33 +185,71 @@ public partial class EditorWindow : Window
             string asset = "assets/" + Guid.NewGuid().ToString("N") + Path.GetExtension(path).ToLowerInvariant();
             _session.Change(p => { p.AddAsset(asset, bytes); p.Document.Markers.Single(m => m.Id == id).Icon = asset; }); Refresh();
         });
-        Button("Убрать картинку", () =>
+        Button(AppearanceTools, "Убрать картинку", () =>
         {
             CanLeaveForm(); if (_selected is null) throw new InvalidOperationException("Выберите маркер.");
             _session.Change(p => p.Document.Markers.Single(m => m.Id == _selected).Icon = null); Refresh();
             return Task.CompletedTask;
         });
-        tools.Children.Add(_steamAppId);
-        tools.Children.Add(_steamApiKey);
-        tools.Children.Add(new TextBlock { Text = "Каталог по App ID: нужен Steam Web API Key со steamcommunity.com/dev/apikey. Профиль игрока не нужен; ключ не записывается в карту.", TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
-        Button("Загрузить достижения игры из Steam", async () =>
+        _steamSettings.Children.Add(_steamAppId);
+        _steamSettings.Children.Add(_steamApiKey);
+        _steamSettings.Children.Add(new TextBlock { Text = "Каталог по App ID: нужен Steam Web API Key со steamcommunity.com/dev/apikey. Профиль игрока не нужен; ключ не записывается в карту.", TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
+        Button(_steamSettings, "Загрузить достижения игры из Steam", async () =>
         {
             int appId = SteamAppId;
             if (appId == 0) throw new InvalidOperationException("Введите Steam App ID игры, например 409710.");
+            CanLeaveForm();
+            var requestedProject = _session.Project ?? throw new InvalidOperationException("Сначала откройте карту.");
+            int? expected = requestedProject.Document.GameId switch { "gta3-de" => 1546970, "bioshock-legacy" => 409710, _ => null };
+            if (expected is not null && expected != appId) throw new InvalidOperationException("App ID не соответствует игре карты.");
             int generation = ++_achievementGeneration;
             SetMessage("Загрузка достижений Steam…");
             var result = await new SteamAchievementCatalog(_http).LoadAsync(appId, _steamApiKey.Text?.Trim() ?? "", _lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
             if (SteamAppId != appId || generation != _achievementGeneration) return;
-            if (AchievementGuideStore.FindWorkspace() is { } root)
-                new AchievementGuideStore(Path.Combine(root, "GameStatsTracker.Desktop", "Assets", "AchievementGuides")).SaveDefinitions(appId, result);
-            _achievementList.Tag = appId;
-            _achievementList.ItemsSource = result.Select(a => new AchievementOption(a)).ToArray();
-            SetMessage($"Загружено {result.Count} достижений с иконками. Личный прогресс не запрашивается.");
+            var cache = new SteamImageCache(_http, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GST-DevTools", "SteamCache", "images"));
+            using var limit = new SemaphoreSlim(4);
+            var icons = await Task.WhenAll(result.Select(async achievement =>
+            {
+                await limit.WaitAsync(_lifetime.Token);
+                try
+                {
+                    var data = await cache.GetAsync(achievement.IconUrl, _lifetime.Token);
+                    if (data is not null) { using var image = LocalImages.Decode(data); }
+                    return (achievement.Id, Data: data, Extension: new Uri(achievement.IconUrl).AbsolutePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg");
+                }
+                catch (Exception ex) when (ex is IOException or HttpRequestException or ArgumentException or InvalidOperationException)
+                { return (achievement.Id, Data: (byte[]?)null, Extension: ".jpg"); }
+                finally { limit.Release(); }
+            }));
+            if (_lifetime.IsCancellationRequested || generation != _achievementGeneration) return;
+            if (!ReferenceEquals(requestedProject, _session.Project)) throw new InvalidOperationException("Карта изменилась во время загрузки. Повторите запрос.");
+            _session.Change(p =>
+            {
+                foreach (var achievement in result)
+                {
+                    var guide = p.Document.AchievementGuides.FirstOrDefault(g => g.AppId == appId && string.Equals(g.Id, achievement.Id, StringComparison.OrdinalIgnoreCase));
+                    if (guide is null) p.Document.AchievementGuides.Add(guide = new() { AppId = appId, Id = achievement.Id });
+                    guide.Title = achievement.Title; guide.Description = achievement.Description;
+                    var icon = icons.First(i => i.Id == achievement.Id);
+                    if (icon.Data is not null)
+                    {
+                        string asset = "assets/" + Guid.NewGuid().ToString("N") + icon.Extension;
+                        p.AddAsset(asset, icon.Data); guide.Icon = asset;
+                    }
+                }
+            });
+            _achievementCatalog = result; _achievementSignature = null;
+            Refresh();
+            SetMessage($"Загружено {result.Count} достижений; локальных иконок: {icons.Count(i => i.Data is not null)}. Личный прогресс не запрашивается.");
+            _steamDialog?.Close();
         });
-        tools.Children.Add(_achievementList);
-        tools.Children.Add(_achievementInfo);
-        Button("Привязать выбранное достижение", () =>
+        _steamSettings.Children.Add(_steamStatus);
+        Button(AchievementTools, "Каталог Steam / загрузить…", () => { SteamCatalogClick(null, new()); return Task.CompletedTask; });
+        AchievementTools.Children.Add(_achievementInfo);
+        AchievementTools.Children.Add(_achievementSearch);
+        AchievementTools.Children.Add(_achievementList);
+        Button(AchievementTools, "Привязать выбранное достижение", () =>
         {
             CanLeaveForm();
             if (_selected is null) throw new InvalidOperationException("Выберите маркер.");
@@ -175,19 +262,24 @@ public partial class EditorWindow : Window
                 if (marker.Title == "Новый маркер") marker.Title = option.Value.Title;
             }); Refresh(); return Task.CompletedTask;
         });
-        Button("Убрать привязку достижения", () =>
+        Button(AchievementTools, "Убрать привязку достижения", () =>
         {
             CanLeaveForm(); if (_selected is null) throw new InvalidOperationException("Выберите маркер.");
             _session.Change(p => p.Document.Markers.Single(m => m.Id == _selected).Achievement = null); Refresh();
             return Task.CompletedTask;
         });
-        Button("Использовать иконку выбранного достижения", async () =>
+        Button(AppearanceTools, "Использовать иконку выбранного достижения", async () =>
         {
             CanLeaveForm();
             string id = _selected ?? throw new InvalidOperationException("Выберите маркер.");
             var project = _session.Project!;
             if (_achievementList.SelectedItem is not AchievementOption option || _achievementList.Tag is not int appId || appId != SteamAppId)
                 throw new InvalidOperationException("Загрузите и выберите достижение этой игры.");
+            var existingIcon = project.Document.AchievementGuides.FirstOrDefault(g => g.AppId == appId && string.Equals(g.Id, option.Value.Id, StringComparison.OrdinalIgnoreCase))?.Icon;
+            if (existingIcon is not null)
+            {
+                _session.Change(p => p.Document.Markers.Single(m => m.Id == id).Icon = existingIcon); Refresh(); return;
+            }
             var cache = new SteamImageCache(_http, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker", "SteamCache", "images"));
             var bytes = await cache.GetAsync(option.Value.IconUrl, _lifetime.Token)
                 ?? throw new InvalidDataException("Не удалось загрузить иконку достижения.");
@@ -196,9 +288,13 @@ public partial class EditorWindow : Window
             using var bitmap = LocalImages.Decode(bytes);
             string extension = new Uri(option.Value.IconUrl).AbsolutePath.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".jpg";
             string asset = "assets/" + Guid.NewGuid().ToString("N") + extension;
-            _session.Change(p => { p.AddAsset(asset, bytes); p.Document.Markers.Single(m => m.Id == id).Icon = asset; }); Refresh();
+            _session.Change(p =>
+            {
+                p.AddAsset(asset, bytes); p.Document.Markers.Single(m => m.Id == id).Icon = asset;
+                var guide = p.Document.AchievementGuides.FirstOrDefault(g => g.AppId == appId && string.Equals(g.Id, option.Value.Id, StringComparison.OrdinalIgnoreCase));
+                if (guide is not null) guide.Icon = asset;
+            }); Refresh();
         });
-        panel.Children.Insert(panel.Children.IndexOf(MarkerCategory) + 1, tools);
     }
 
     private async Task LoadAchievementIconAsync(Image image, string url)
@@ -228,7 +324,7 @@ public partial class EditorWindow : Window
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or ArgumentException or JsonException or HttpRequestException or SteamCommunityException or OperationCanceledException)
         { SetMessage(ex.Message); }
     }
-    private void SetMessage(string text) => Message.Text = text;
+    private void SetMessage(string text) { Message.Text = text; _steamStatus.Text = text; }
 
     // Explicitly refuse silent loss of property edits when selecting/dragging another marker.
     private bool CanLeaveForm()
@@ -285,15 +381,17 @@ public partial class EditorWindow : Window
         ImageList.SelectedItem = project.Document.ImageLayers.FirstOrDefault(l => l.Id == selectedImage) ?? project.Document.ImageLayers.LastOrDefault();
         _filling = false;
         FillMarker();
-        Title = $"{(_session.IsDirty ? "* " : "")}Редактор карт — {project.Document.Title}";
-        SetMessage($"{project.Document.Markers.Count} маркеров · {project.Document.Categories.Count} категорий");
+        FillMarkerList(); FillSavedAchievements(); UpdateDocumentStatus();
+        Title = $"{(_session.IsDirty ? "* " : "")}GST-DevTools — {project.Document.Title}";
     }
 
     private void FillMarker()
     {
         _filling = true;
         var marker = _session.Project?.Document.Markers.FirstOrDefault(m => m.Id == _selected);
-        MarkerHint.Text = marker is null ? "Щёлкните по карте, чтобы добавить маркер" : $"ID: {marker.Id}";
+        MarkerHint.Text = marker is null ? "Выберите маркер или инструмент «+ Маркер»" : $"ID: {marker.Id}";
+        MarkerPosition.Text = marker is null ? "" : $"Координаты: {marker.U:0.0000}; {marker.V:0.0000}";
+        MarkerProperties.IsEnabled = DeleteButton.IsEnabled = marker is not null;
         MarkerTitle.Text = marker?.Title ?? ""; MarkerDescription.Text = marker?.Description ?? "";
         MarkerCategory.ItemsSource = _session.Project?.Document.Categories.Select(c => c.Id).ToArray();
         MarkerCategory.SelectedItem = marker?.CategoryId;
@@ -301,20 +399,29 @@ public partial class EditorWindow : Window
         _achievementInfo.Text = marker?.Achievement is { } achievement ? $"Steam {achievement.AppId}: {achievement.Title} [{achievement.Id}]" : "Достижение не привязано";
         _iconInfo.Text = marker?.Icon is { } icon ? "Иконка: " + Path.GetFileName(icon) : "Обычный маркер";
         CatalogObjects.SelectedIndex = -1;
+        ClearThumbnails();
         var rows = new List<Control>();
+        if (marker?.Icon is { } markerIcon)
+        {
+            var preview = LocalImages.Decode(_session.Project!.GetAsset(markerIcon), thumbnailWidth: 64); _thumbnails.Add(preview);
+            MarkerIconPreview.Source = preview;
+        }
+        else MarkerIconPreview.Source = null;
         if (marker is not null)
             foreach (string path in marker.Screenshots)
             {
-                var button = new Button { Content = $"Удалить: {Path.GetFileName(path)}", MaxWidth = 305 };
+                var bitmap = LocalImages.Decode(_session.Project!.GetAsset(path), thumbnailWidth: 300); _thumbnails.Add(bitmap);
+                var image = new Image { Source = bitmap, MaxHeight = 150, Stretch = Stretch.Uniform };
+                var button = new Button { Content = "Удалить скриншот" };
                 button.Click += (_, _) => Run(() =>
                 {
                     if (!CanLeaveForm()) return;
                     _session.Change(p => p.Document.Markers.Single(m => m.Id == marker.Id).Screenshots.Remove(path)); Refresh();
                 });
-                rows.Add(button);
+                rows.Add(new StackPanel { Spacing = 6, Children = { image, button } });
             }
         Screenshots.ItemsSource = rows;
-        _formDirty = false; _filling = false;
+        _formDirty = false; _filling = false; UpdateDocumentStatus();
     }
     private static GameObjectCatalog? BuiltInCatalog(string gameId) => gameId switch
     {
@@ -418,36 +525,45 @@ public partial class EditorWindow : Window
     {
         if (!await ConfirmDiscard()) return;
         string? path = await PickOpen("Открыть карту"); if (path is null) return;
-        var project = MapPackage.Load(path);
+        OpenProject(MapPackage.Load(path), path);
+    });
+    public void OpenProject(MapProject project, string? path = null)
+    {
         using var image = LocalImages.Decode(project.GetAsset(project.Document.BaseImage));
         _session.Open(project); _path = path; _selected = null; _formDirty = false;
-        _steamAppId.Text = project.Document.GameId switch { "gta3-de" => "1546970", "bioshock-legacy" => "409710", _ => "" };
+        _achievementSignature = null; _achievementCatalog = [];
+        _achievementList.ItemsSource = null; _achievementList.Tag = null;
+        _steamAppId.Text = project.Document.GameId switch { "gta3-de" => "1546970", "bioshock-legacy" => "409710", _ =>
+            (project.Document.AchievementGuides.FirstOrDefault()?.AppId ?? project.Document.Markers.FirstOrDefault(m => m.Achievement is not null)?.Achievement?.AppId)?.ToString() ?? "" };
         _catalog = BuiltInCatalog(project.Document.GameId);
         FillCatalog(); _viewport.Zoom = 1; _viewport.CenterU = _viewport.CenterV = 0.5; Refresh(); _map.Fit();
-    });
-    private async void SaveClick(object? sender, RoutedEventArgs e) => await RunAsync(SaveAsync);
+    }
+    private async void SaveClick(object? sender, RoutedEventArgs e) => await RunAsync(() => SaveAsync());
+    private async void SaveAsClick(object? sender, RoutedEventArgs e) => await RunAsync(() => SaveAsync(true));
     private async void PublishClick(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         CanLeaveForm();
         ValidateProject();
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Выберите папку проекта GameStatsTracker.Desktop", AllowMultiple = false
+            Title = "Папка приложения GameStatsTracker (будет создана BundledMaps)", AllowMultiple = false
         });
         string? directory = folders.FirstOrDefault()?.TryGetLocalPath();
         if (directory is null) return;
-        if (!File.Exists(Path.Combine(directory, "GameStatsTracker.Desktop.csproj")))
-            throw new InvalidDataException("Выберите папку с GameStatsTracker.Desktop.csproj. Карта будет включена в следующую сборку трекера.");
         var project = _session.Project!;
         var published = await Task.Run(() => new BundledMapCatalog(directory).Publish(project));
-        _path = published.Path; _session.MarkSaved(); Refresh();
-        SetMessage($"Карта привязана к игре {project.Document.GameId} и включена в поставку: {published.Path}. Пересоберите или опубликуйте Desktop.");
+        SetMessage($"Карта опубликована: {published.Path}. Перезапустите GameStatsTracker, чтобы загрузить пакет. Рабочий файл не изменён.");
     });
-    private async Task SaveAsync()
+    private async Task SaveAsync(bool saveAs = false)
     {
         CanLeaveForm();
         var project = _session.Project ?? throw new InvalidOperationException("Сначала импортируйте изображение.");
         ValidateProject();
+        if (!saveAs && _path is not null)
+        {
+            await Task.Run(() => MapPackage.Save(_path, project));
+            _session.MarkSaved(project); UpdateDocumentStatus(); SetMessage("Карта сохранена: " + _path); return;
+        }
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Экспорт готовой карты", SuggestedFileName = Path.GetFileName(_path ?? project.Document.MapId + ".gstmap"),
@@ -455,7 +571,7 @@ public partial class EditorWindow : Window
         });
         string? path = file?.TryGetLocalPath(); if (path is null) return;
         await Task.Run(() => MapPackage.Save(path, project));
-        _path = path; _session.MarkSaved(); Refresh(); SetMessage("Карта сохранена. Этот пакет можно поставить вместе с трекером.");
+        _path = path; _session.MarkSaved(project); UpdateDocumentStatus(); SetMessage("Карта сохранена. Этот пакет можно поставить вместе с трекером.");
     }
     private void ValidateProject()
     {
@@ -470,6 +586,17 @@ public partial class EditorWindow : Window
     }
     private void ValidateClick(object? sender, RoutedEventArgs e) => Run(() => { CanLeaveForm(); ValidateProject(); SetMessage("Проверка пройдена."); });
     private void ApplyMarkerClick(object? sender, RoutedEventArgs e) => Run(() => { ApplyForm(); });
+    private void DiscardFieldsClick(object? sender, RoutedEventArgs e) => Run(() => { _formDirty = false; Refresh(); SetMessage("Изменения полей отменены. Для отмены операций с изображениями используйте ↶."); });
+    private void DuplicateMarkerClick(object? sender, RoutedEventArgs e) => Run(() =>
+    {
+        CanLeaveForm();
+        if (_selected is null || _session.Project is null) return;
+        var copy = _session.Project.Clone().Document.Markers.Single(m => m.Id == _selected);
+        copy.Id = Guid.NewGuid().ToString(); copy.Title += " (копия)";
+        copy.U = Math.Clamp(copy.U + .02, 0, 1); copy.V = Math.Clamp(copy.V + .02, 0, 1);
+        copy.Binding = null; // Object bindings are unique; the copy needs an explicit new object.
+        _session.Change(p => p.Document.Markers.Add(copy)); _selected = copy.Id; Refresh();
+    });
     private void DeleteMarkerClick(object? sender, RoutedEventArgs e) => Run(() =>
     {
         if (_selected is null) return;
@@ -494,6 +621,8 @@ public partial class EditorWindow : Window
         _session.Open(new(new MapDocument { BaseImage = asset,
             Categories = [new() { Id = "hidden-packages", Title = "Спрятанные пакеты", Symbol = "◆" }] }, new() { [asset] = data }));
         _session.Change(_ => { }); _path = _selected = null; _formDirty = false;
+        _achievementSignature = null; _achievementCatalog = [];
+        _achievementList.ItemsSource = null; _achievementList.Tag = null;
         _steamAppId.Text = "1546970";
         _catalog = Gta3DeObjectCatalog.Create(); FillCatalog();
         if (EditImages.IsChecked == true) _session.Change(EnsureImageLayers);
@@ -566,28 +695,154 @@ public partial class EditorWindow : Window
         CanLeaveForm(); ValidateProject(); var project = _session.Project!.Clone();
         var view = new MapView(); view.SetProject(project);
         var window = new Window { Title = "Предпросмотр пользователя (не влияет на игру)", Width = 1000, Height = 760 };
-        var complete = new CheckBox { Content = "Тест: все привязанные маркеры выполнены", Margin = new Thickness(10) };
+        var state = new ComboBox { ItemsSource = new[] { "Без синхронизации Steam", "Не получено / не выполнено", "Получено / выполнено" }, SelectedIndex = 0, Margin = new Thickness(10) };
         void State()
         {
             var objects = project.Document.Markers.SelectMany(m => MarkerState.Details(project.Document, m, null))
                 .Select(d => new GameObjectKey(d.Object.Kind, d.Object.ObjectId)).Distinct().ToDictionary(
                 key => key,
-                _ => complete.IsChecked == true ? GameObjectStatus.Completed : GameObjectStatus.Available);
+                 _ => state.SelectedIndex == 2 ? GameObjectStatus.Completed : state.SelectedIndex == 1 ? GameObjectStatus.Available : GameObjectStatus.Unknown);
             view.SetState(GameStateSnapshot.Create(project.Document.GameId, "preview", "Тест редактора", StatisticsAvailability.Ready, "Тест", objects));
             view.SetAchievements(project.Document.Markers.Where(m => m.Achievement is not null)
                 .Select(m => m.Achievement!).DistinctBy(a => (a.AppId, a.Id))
-                .ToDictionary(a => (a.AppId, a.Id), _ => (bool?)(complete.IsChecked == true)));
+                .ToDictionary(a => (a.AppId, a.Id), _ => state.SelectedIndex == 0 ? (bool?)null : state.SelectedIndex == 2));
         }
-        complete.IsCheckedChanged += (_, _) => State(); State();
+        state.SelectionChanged += (_, _) => State(); State();
         view.MarkerClicked += m =>
         {
-            var card = new MarkerDetailsWindow(project, m, "Предпросмотр");
+            var shown = project.Clone().Document.Markers.Single(marker => marker.Id == m.Id);
+            if (m.Achievement is { } a)
+            {
+                var guide = project.Document.AchievementGuides.FirstOrDefault(g => g.AppId == a.AppId && string.Equals(g.Id, a.Id, StringComparison.OrdinalIgnoreCase));
+                shown.Title = a.Title;
+                shown.Description = a.Description + "\n\n" + (guide?.Guide ?? "") + "\n\n" + m.Description;
+                shown.Screenshots = (guide?.Screenshots ?? []).Concat(m.Screenshots).Distinct().ToList();
+            }
+            var card = new MarkerDetailsWindow(project, shown, state.SelectedIndex switch { 2 => "Получено (тест)", 1 => "Не получено (тест)", _ => "Достижения не синхронизированы (тест)" });
             var objects = MarkerState.Details(project.Document, m, null).Select(d => KeyValuePair.Create(
-                new GameObjectKey(d.Object.Kind, d.Object.ObjectId), complete.IsChecked == true ? GameObjectStatus.Completed : GameObjectStatus.Available));
+                new GameObjectKey(d.Object.Kind, d.Object.ObjectId), state.SelectedIndex == 2 ? GameObjectStatus.Completed : state.SelectedIndex == 1 ? GameObjectStatus.Available : GameObjectStatus.Unknown));
             card.SetProgress(project.Document, m, GameStateSnapshot.Create(project.Document.GameId, "preview", "Тест", StatisticsAvailability.Ready, "Тест", objects));
             card.Show(window);
         };
-        var layout = new DockPanel(); DockPanel.SetDock(complete, Dock.Top); layout.Children.Add(complete); layout.Children.Add(view);
+        var layout = new DockPanel(); DockPanel.SetDock(state, Dock.Top); layout.Children.Add(state); layout.Children.Add(view);
         window.Content = layout; window.Closed += (_, _) => view.Dispose(); window.Show(this);
+    });
+
+    private void ClearThumbnails()
+    {
+        Screenshots.ItemsSource = null;
+        MarkerIconPreview.Source = null;
+        foreach (var image in _thumbnails) image.Dispose();
+        _thumbnails.Clear();
+    }
+
+    private void FillMarkerList()
+    {
+        if (_filling) return;
+        _filling = true;
+        string search = MarkerSearch.Text?.Trim() ?? "";
+        var project = _session.Project;
+        var markers = project?.Document.Markers.Where(m =>
+            (search.Length == 0 || (m.Title + " " + m.Id + " " + m.Achievement?.Id + " " + m.Binding?.ObjectId).Contains(search, StringComparison.OrdinalIgnoreCase)) &&
+            (MarkerFilter.SelectedIndex switch { 1 => m.Binding is null && m.Achievement is null, 2 => m.Achievement is not null, 3 => m.Icon is null, _ => true }))
+            .OrderBy(m => m.CategoryId).ThenBy(m => m.Title).ToArray() ?? [];
+        MarkerList.ItemsSource = markers.Select(m => new ListBoxItem { Tag = m.Id,
+            Content = new TextBlock { Text = (project!.Document.Categories.FirstOrDefault(c => c.Id == m.CategoryId)?.Title ?? m.CategoryId) + "\n" + m.Title,
+                TextWrapping = TextWrapping.Wrap }, IsSelected = m.Id == _selected }).ToArray();
+        MarkerList.SelectedItem = MarkerList.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string?)i.Tag == _selected);
+        _filling = false;
+    }
+
+    private void FillSavedAchievements()
+    {
+        if (_session.Project is not { } project) return;
+        var guides = project.Document.AchievementGuides.Where(g => g.AppId == SteamAppId).ToArray();
+        string signature = JsonSerializer.Serialize(guides.Select(g => new { g.Id, g.Title, g.Description, g.Icon }));
+        if (_achievementSignature == signature && Equals(_achievementList.Tag, SteamAppId) && _achievementList.ItemsSource is not null) return;
+        var previous = _achievementCatalog.ToDictionary(a => a.Id, StringComparer.OrdinalIgnoreCase);
+        _achievementCatalog = guides.Select(g => new SteamAchievement(g.Id, g.Title, g.Description, previous.GetValueOrDefault(g.Id)?.IconUrl ?? "", "", null, null)).ToArray();
+        _achievementSignature = signature;
+        _achievementList.Tag = SteamAppId;
+        FilterAchievements();
+    }
+    private void FilterAchievements()
+    {
+        string? selected = (_achievementList.SelectedItem as AchievementOption)?.Value.Id;
+        string search = _achievementSearch.Text?.Trim() ?? "";
+        _achievementList.ItemsSource = _achievementCatalog.Where(a => (a.Title + " " + a.Id).Contains(search, StringComparison.OrdinalIgnoreCase)).Select(a => new AchievementOption(a)).ToArray();
+        _achievementList.SelectedItem = _achievementList.Items.OfType<AchievementOption>().FirstOrDefault(o => o.Value.Id == selected);
+    }
+
+    private void UpdateDocumentStatus()
+    {
+        SaveButton.IsEnabled = ApplyButton.IsEnabled = _session.Project is not null;
+        UndoButton.IsEnabled = _session.CanUndo; RedoButton.IsEnabled = _session.CanRedo;
+        DocumentStatus.Text = _session.Project is { } p
+            ? $"{(_session.IsDirty || _formDirty ? "● Есть изменения" : "Сохранено")} · {p.Document.Markers.Count} маркеров · {_map.Viewport.Zoom * 100:0}%"
+            : "Нет открытой карты";
+        if (_session.Project is { } project) Title = $"{(_session.IsDirty || _formDirty ? "* " : "")}GST-DevTools — {project.Document.Title}";
+    }
+
+    private async void Shortcut(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled) return;
+        bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (ctrl && e.Key == Key.S) { e.Handled = true; await RunAsync(() => SaveAsync(e.KeyModifiers.HasFlag(KeyModifiers.Shift))); }
+        else if (ctrl && e.Key == Key.O) { e.Handled = true; OpenClick(null, new()); }
+        else if (ctrl && e.Key == Key.N) { e.Handled = true; NewClick(null, new()); }
+        else if (e.Source is TextBox or NumericUpDown) return;
+        else if (ctrl && e.Key == Key.Z) { e.Handled = true; UndoClick(null, new()); }
+        else if (ctrl && e.Key == Key.Y) { e.Handled = true; RedoClick(null, new()); }
+        else if (ctrl && e.Key == Key.D) { e.Handled = true; DuplicateMarkerClick(null, new()); }
+        else if (e.Key == Key.Delete) { e.Handled = true; DeleteMarkerClick(null, new()); }
+        else if (e.Key == Key.Escape) { SelectTool.IsChecked = true; e.Handled = true; }
+    }
+
+    private void SteamCatalogClick(object? sender, RoutedEventArgs e) => Run(() =>
+    {
+        if (_session.Project is null) throw new InvalidOperationException("Сначала создайте или откройте карту.");
+        if (_steamDialog is not null) { _steamDialog.Activate(); return; }
+        _steamStatus.Text = "Загрузите каталог игры. Иконки и названия будут включены в .gstmap.";
+        _steamDialog = new Window { Title = "Данные проекта · Steam", Width = 560, Height = 440,
+            Content = new Border { Padding = new Thickness(24), Child = _steamSettings }, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        _steamDialog.Closed += (_, _) => { ((Border)_steamDialog.Content!).Child = null; _steamDialog = null; };
+        _ = _steamDialog.ShowDialog(this);
+    });
+    private void DiagnosticsClick(object? sender, RoutedEventArgs e) => new BioShockDiagnosticsWindow().Show(this);
+
+    private void AchievementGuidesClick(object? sender, RoutedEventArgs e) => Run(() =>
+        OpenAchievementGuides());
+    public void OpenAchievementGuides()
+    {
+        CanLeaveForm();
+        if (_session.Project is null) throw new InvalidOperationException("Сначала создайте или откройте карту.");
+        if (_guideEditor is not null) { _guideEditor.Activate(); return; }
+        var missing = _session.Project.Document.Markers.Select(m => m.Achievement).OfType<MapAchievement>()
+            .Where(a => !_session.Project.Document.AchievementGuides.Any(g => g.AppId == a.AppId && string.Equals(g.Id, a.Id, StringComparison.OrdinalIgnoreCase)))
+            .DistinctBy(a => a.AppId + ":" + a.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (missing.Length > 0)
+        {
+            _session.Change(p =>
+            {
+                foreach (var achievement in missing)
+                    p.Document.AchievementGuides.Add(new() { AppId = achievement.AppId, Id = achievement.Id, Title = achievement.Title, Description = achievement.Description,
+                        Icon = p.Document.Markers.FirstOrDefault(m => m.Achievement?.AppId == achievement.AppId && string.Equals(m.Achievement.Id, achievement.Id, StringComparison.OrdinalIgnoreCase))?.Icon });
+            });
+            Refresh();
+        }
+        _guideEditor = new AchievementEditorWindow(_session, () => { _achievementList.ItemsSource = null; Refresh(); }, SteamAppId,
+            _session.Project.Document.Markers.FirstOrDefault(m => m.Id == _selected)?.Achievement?.Id);
+        _guideEditor.Closed += (_, _) => _guideEditor = null;
+        _ = _guideEditor.ShowDialog(this);
+    }
+
+    private async void ImportGuidesClick(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
+    {
+        CanLeaveForm();
+        if (_session.Project is null) throw new InvalidOperationException("Сначала откройте карту.");
+        string? path = await PickOpen("Старый каталог руководств достижений", catalog: true);
+        if (path is null) return;
+        _session.Change(p => AchievementGuideStore.ImportInto(p, path));
+        _achievementList.ItemsSource = null; Refresh(); SetMessage("Старые руководства и изображения включены в .gstmap. Исходный JSON не изменён.");
     });
 }

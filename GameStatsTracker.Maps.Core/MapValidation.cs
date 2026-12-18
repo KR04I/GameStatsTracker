@@ -16,6 +16,21 @@ public static partial class MapValidation
         if (map.Categories is null || map.Markers is null || map.Categories.Count > 200 || map.Markers.Count > 10000)
             Fail("Некорректное количество категорий или маркеров.");
         RequireAsset(project, map.BaseImage);
+        if (map.AchievementGuides is null || map.AchievementGuides.Count > 5000)
+            Fail("Некорректный каталог достижений карты.");
+        var achievementIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var guide in map.AchievementGuides!)
+        {
+            if (guide is null || guide.AppId <= 0 || string.IsNullOrWhiteSpace(guide.Id) || guide.Id.Length > 160 ||
+                !achievementIds.Add(guide.AppId + ":" + guide.Id) || string.IsNullOrWhiteSpace(guide.Title) || guide.Title.Length > 200 ||
+                guide.Description is null || guide.Description.Length > 20000 || guide.Guide is null || guide.Guide.Length > 20000 ||
+                guide.Screenshots is null || guide.Screenshots.Count > 20 || guide.MissionIds is null || guide.MissionIds.Count > 500 ||
+                guide.MissionIds.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 160) ||
+                guide.Statistic is { } stat && (string.IsNullOrWhiteSpace(stat.StatisticId) || stat.StatisticId.Length > 160 || stat.Target <= 0))
+                Fail("Некорректное руководство достижения, связи или цель статистики.");
+            if (guide.Icon is not null) RequireAsset(project, guide.Icon);
+            foreach (string image in guide.Screenshots) RequireAsset(project, image);
+        }
         if (map.ImageLayers is null || map.ImageLayers.Count > 100) Fail("Допускается не более 100 изображений.");
         var layerIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var layer in map.ImageLayers!)

@@ -3,7 +3,9 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <AssemblyName>GameStatsTracker.DevTools</AssemblyName>
+    <AssemblyName>GST-DevTools</AssemblyName>
+    <RootNamespace>GameStatsTracker.DevTools</RootNamespace>
+    <Product>GST-DevTools</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>

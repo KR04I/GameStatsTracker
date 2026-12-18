@@ -25,11 +25,14 @@ public sealed class MapView : Control, IDisposable
     private bool _dragged;
     private bool _panning;
     private bool _movingMarker;
+    private bool _placing;
     private readonly Dictionary<string, (byte[] Data, Bitmap Image)> _layers = new();
     private MapImageLayer? _pressedLayer;
     private string? _selectedLayer;
     private bool _movingLayer;
     public bool ImageEditing { get; set; }
+    public bool PlacementEnabled { get; set; } = true;
+    public bool PanOnly { get; set; }
     public event Action<string>? ImageSelected;
     public event Action<string, double, double>? ImageMoved;
     public void SelectImage(string? id) { _selectedLayer = id; InvalidateVisual(); }
@@ -182,10 +185,11 @@ public sealed class MapView : Control, IDisposable
         if (!properties.IsLeftButtonPressed && !properties.IsMiddleButtonPressed) return;
         Viewport.Width = Bounds.Width; Viewport.Height = Bounds.Height;
         _pressed = _last = e.GetPosition(this);
+        _placing = properties.IsLeftButtonPressed;
         _pressedLayer = EditorGestures && ImageEditing && properties.IsLeftButtonPressed ? HitImage(_pressed) : null;
         _movingLayer = _pressedLayer is not null;
         if (_pressedLayer is not null) { _selectedLayer = _pressedLayer.Id; ImageSelected?.Invoke(_pressedLayer.Id); }
-        _pressedMarker = ImageEditing && EditorGestures ? null : Hit(_pressed);
+        _pressedMarker = (ImageEditing || PanOnly) && EditorGestures || !properties.IsLeftButtonPressed ? null : Hit(_pressed);
         _movingMarker = EditorGestures && properties.IsLeftButtonPressed && _pressedMarker is not null;
         _panning = !_movingMarker && !_movingLayer;
         _dragged = false;
@@ -232,7 +236,7 @@ public sealed class MapView : Control, IDisposable
             MarkerMoved?.Invoke(_pressedMarker, Math.Clamp(uv.U, layered ? -1000 : 0, layered ? 1000 : 1), Math.Clamp(uv.V, layered ? -1000 : 0, layered ? 1000 : 1));
         }
         else if (!_dragged && _pressedMarker is not null) MarkerClicked?.Invoke(_pressedMarker);
-        else if (!_dragged && EditorGestures && !ImageEditing)
+        else if (!_dragged && _placing && EditorGestures && PlacementEnabled && !ImageEditing && !PanOnly)
         {
             var uv = Viewport.FromScreen(point.X, point.Y);
             if (HitImage(point) is not null || (uv.U is >= 0 and <= 1 && uv.V is >= 0 and <= 1)) PlacementRequested?.Invoke(uv.U, uv.V);

@@ -36,6 +36,9 @@ internal static class AchievementUiChecks
             "Signed-out map must not use personal achievement rows");
         vm.IsSignedIn = true;
         check(ReferenceEquals(vm.GetAchievement("ach01"), achievement), "Map and achievement list share signed-in achievement row");
+        check(ReferenceEquals(vm.GetAchievement("ACH01"), achievement), "Achievement lookup ignores Web API versus Community ID casing");
+        check(!vm.GetAchievement("missing-achievement").UnlockStatus.Contains("войдите"),
+            "Signed-in user must not be asked to sign in when a specific achievement is missing");
         vm.IsSignedIn = false;
         check(vm.GetAchievement("unknown", "Название", "Условие").UnlockStatus.Contains("Достижения не синхронизированы"),
             "Signed-out achievement explains synchronization");

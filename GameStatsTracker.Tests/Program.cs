@@ -180,6 +180,8 @@ if (args.Contains("--bioshock-local")) BioShockChecks.RunLocal(Check);
 SynchronizationContext.SetSynchronizationContext(null);
 await SteamChecks.RunAsync(Check);
 await SteamCommunityChecks.RunAsync(Check);
+await SteamCatalogChecks.RunAsync(Check);
+if (args.Contains("--steam-catalog-live")) await SteamCatalogChecks.RunLiveAsync(Check);
 if (args.Contains("--steam-live")) await SteamCommunityChecks.RunLiveAsync(Check);
 if (args.Contains("--live")) await RuntimeChecks.RunLiveAsync(Check);
 if (args.Contains("--bioshock-live")) await BioShockRuntimeChecks.RunLiveAsync(Check);

@@ -13,6 +13,8 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using GameStatsTracker.Maps.Core;
+using GameStatsTracker.Maps.Avalonia;
 
 namespace GameStatsTracker.Desktop.ViewModels;
 
@@ -60,28 +62,64 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     public event Action? AchievementsChanged;
     public int AppId => _appId;
     private GameStatsTracker.Games.Gta3De.Models.DetailedStatisticsSnapshot? _statistics;
-    private readonly System.Collections.Generic.Dictionary<string, SteamAchievementViewModel> _missionPlaceholders = [];
-    private readonly System.Collections.Generic.Dictionary<string, SteamAchievement> _definitions = [];
+    private readonly System.Collections.Generic.Dictionary<string, SteamAchievementViewModel> _missionPlaceholders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly System.Collections.Generic.Dictionary<string, SteamAchievement> _definitions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (MapAchievementGuide Guide, MapProject Project)> _packageGuides = new(StringComparer.OrdinalIgnoreCase);
+
+    public void LoadMapContent(MapProject project)
+    {
+        foreach (var guide in project.Document.AchievementGuides.Where(g => g.AppId == _appId))
+            _packageGuides[guide.Id] = (guide, project);
+        foreach (var row in Achievements.Concat(_missionPlaceholders.Values)) { ApplyPackageContent(row); ApplyStatistic(row); }
+        AchievementsChanged?.Invoke();
+    }
+
+    private void ApplyPackageContent(SteamAchievementViewModel row)
+    {
+        if (!_packageGuides.TryGetValue(row.Definition.Id, out var content)) return;
+        row.Guide = string.IsNullOrWhiteSpace(content.Guide.Guide)
+            ? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше."
+            : content.Guide.Guide;
+        row.ScreenshotUris = [];
+        row.ScreenshotAssets = content.Guide.Screenshots.Select(content.Project.GetAsset).ToArray();
+        if (row.Icon is null && content.Guide.Icon is { } icon)
+            row.Icon = LocalImages.Decode(content.Project.GetAsset(icon), thumbnailWidth: 64);
+    }
 
     partial void OnIsSignedInChanged(bool value) => AchievementsChanged?.Invoke();
 
     public SteamAchievementViewModel GetAchievement(string id, string? title = null, string? description = null)
     {
-        if (IsSignedIn && Achievements.FirstOrDefault(a => a.Definition.Id == id) is { } live) return live;
-        var definition = _definitions.GetValueOrDefault(id) ?? _guides.GetDefinition(_appId, id) ??
+        // Community XML and Web API schemas may return different casing for the same API name.
+        if (IsSignedIn && Achievements.FirstOrDefault(a => string.Equals(a.Definition.Id, id, StringComparison.OrdinalIgnoreCase)) is { } live) return live;
+        var packaged = _packageGuides.GetValueOrDefault(id).Guide;
+        var definition = _definitions.GetValueOrDefault(id) ?? (packaged is null ? null :
+            new SteamAchievement(packaged.Id, packaged.Title, packaged.Description, "", "", null, null)) ?? _guides.GetDefinition(_appId, id) ??
             new SteamAchievement(id, title ?? id, description ?? "Условие Steam пока не загружено.", "", "", null, null);
         // Metadata may survive logout; personal progress must never survive it.
-        if (!_missionPlaceholders.TryGetValue(id, out var row) || row.Definition != definition)
-            _missionPlaceholders[id] = row = CreateRow(definition with { IsUnlocked = null, UnlockedAt = null });
+        string message = IsSignedIn
+            ? "Статус этого достижения не получен от Steam. Обновите данные во вкладке «Достижения»."
+            : SteamAchievementViewModel.SignInMessage;
+        if (!_missionPlaceholders.TryGetValue(id, out var row) || row.Definition != definition || row.UnsynchronizedMessage != message)
+        {
+            row?.Icon?.Dispose();
+            _missionPlaceholders[id] = row = CreateRow(definition with { IsUnlocked = null, UnlockedAt = null }, message);
+        }
         ApplyStatistic(row);
         return row;
     }
 
-    private SteamAchievementViewModel CreateRow(SteamAchievement definition) => new(definition, _guides.GetDescription(_appId, definition.Id))
+    private SteamAchievementViewModel CreateRow(SteamAchievement definition, string? unknownMessage = null)
     {
-        ScreenshotUris = _guides.GetScreenshots(_appId, definition.Id)
-            .Select(p => "avares://GameStatsTracker.Desktop/Assets/AchievementGuides/" + p).ToArray()
-    };
+        var row = new SteamAchievementViewModel(definition, _guides.GetDescription(_appId, definition.Id))
+        {
+            UnsynchronizedMessage = unknownMessage ?? "Steam не предоставил статус этого достижения. Обновите данные и проверьте доступ к игровой информации профиля.",
+            ScreenshotUris = _guides.GetScreenshots(_appId, definition.Id)
+                .Select(p => "avares://GameStatsTracker.Desktop/Assets/AchievementGuides/" + p).ToArray()
+        };
+        ApplyPackageContent(row);
+        return row;
+    }
 
     public void ApplyStatistics(GameStatsTracker.Games.Gta3De.Models.DetailedStatisticsSnapshot snapshot)
     {
@@ -92,7 +130,8 @@ public partial class SteamViewModel : ObservableObject, IDisposable
 
     private void ApplyStatistic(SteamAchievementViewModel row)
     {
-        var binding = _appId == SteamApiClient.Gta3AppId ? _guides.GetStatisticBinding(_appId, row.Definition.Id) : null;
+        var binding = _appId != SteamApiClient.Gta3AppId ? null : _packageGuides.TryGetValue(row.Definition.Id, out var content)
+            ? content.Guide.Statistic : _guides.GetStatisticBinding(_appId, row.Definition.Id);
         var value = binding is null ? null : _statistics?.Rows.FirstOrDefault(r => r.Id == binding.StatisticId)?.Value;
         row.ApplyStatistic(binding, value, _statistics?.Source ?? "Ожидание статистики игры");
     }
@@ -103,6 +142,9 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     }
     public System.Collections.Generic.IReadOnlyList<SteamAchievementViewModel> GetMissionAchievements(string missionId) =>
         _guides.GetAchievementsForMission(_appId, missionId)
+            .Where(id => !_packageGuides.ContainsKey(id))
+            .Concat(_packageGuides.Values.Where(c => c.Guide.MissionIds.Contains(missionId, StringComparer.Ordinal)).Select(c => c.Guide.Id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(MissionPlaceholder).ToArray();
 
     public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null, int appId = SteamApiClient.Gta3AppId)
@@ -120,6 +162,9 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             using var stream = AssetLoader.Open(guideUri);
             _guides.Load(stream);
         }
+        string? gameId = appId switch { 1546970 => "gta3-de", 409710 => "bioshock-legacy", _ => null };
+        if (gameId is not null)
+            foreach (var map in new BundledMapCatalog(AppContext.BaseDirectory).List(gameId)) LoadMapContent(map.Project);
         try
         {
             if (File.Exists(_accountPath))
@@ -287,7 +332,8 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             byte[]? data = await _images.GetAsync(url, _lifetime.Token);
             if (_disposed || data is null) return;
             using var stream = new MemoryStream(data);
-            row.Icon = Bitmap.DecodeToWidth(stream, 64);
+            var icon = Bitmap.DecodeToWidth(stream, 64);
+            row.Icon?.Dispose(); row.Icon = icon;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or ArgumentException or IOException) { }
         finally { parallelism.Release(); }
@@ -306,11 +352,15 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         _disposed = true; _lifetime.Cancel(); if (_ownsHttp) _http.Dispose(); ClearAchievements();
         AccountChanged -= SharedAccountChanged;
         Avatar?.Dispose(); Avatar = null;
+        foreach (var row in _missionPlaceholders.Values) row.Icon?.Dispose();
+        _missionPlaceholders.Clear();
     }
 }
 
 public partial class SteamAchievementViewModel(SteamAchievement definition, string? guide = null) : ObservableObject
 {
+    public const string SignInMessage = "Достижения не синхронизированы. Чтобы отслеживать достижения, войдите в ваш профиль Steam.";
+    public string UnsynchronizedMessage { get; init; } = SignInMessage;
     [ObservableProperty] private bool hasStatisticProgress;
     [ObservableProperty] private double statisticPercent;
     [ObservableProperty] private string statisticProgress = "";
@@ -334,14 +384,15 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
         StatisticProgress = $"{capped:0.##}/{binding.Target:0.##} — {percent:0.##}% выполнено";
     }
     public SteamAchievement Definition { get; } = definition;
-    public string Guide { get; } = guide ?? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
-    public System.Collections.Generic.IReadOnlyList<string> ScreenshotUris { get; init; } = [];
+    [ObservableProperty] private string guide = guide ?? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
+    [ObservableProperty] private System.Collections.Generic.IReadOnlyList<string> screenshotUris = [];
+    [ObservableProperty] private System.Collections.Generic.IReadOnlyList<byte[]> screenshotAssets = [];
     [ObservableProperty] private Bitmap? icon;
     public string Color => Definition.IsUnlocked switch { true => "#75D99A", false => "#FF647C", _ => "#8F96A3" };
     public string UnlockStatus => Definition.IsUnlocked switch
     {
         true => Definition.UnlockedAt is { } time ? $"Получено {time.ToLocalTime():dd.MM.yyyy HH:mm:ss}" : "Получено · Steam не указал время",
         false => "Не получено",
-        null => "Достижения не синхронизированы. Чтобы отслеживать достижения, войдите в ваш профиль Steam."
+        null => UnsynchronizedMessage
     };
 }

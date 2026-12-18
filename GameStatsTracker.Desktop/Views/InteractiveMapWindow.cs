@@ -95,6 +95,7 @@ public sealed class InteractiveMapWindow : Window
     private void Reload(string? select = null)
     {
         _installed = _library.List(_gameId, m => _message.Text = m);
+        if (_steam is not null) foreach (var map in _installed) _steam.LoadMapContent(map.Project);
         bool available = _installed.Count > 0;
         _empty.IsVisible = !available;
         _toolbar.IsVisible = _sidebar.IsVisible = _map.IsVisible = available;
@@ -127,6 +128,7 @@ public sealed class InteractiveMapWindow : Window
                 _categories.Children.Add(check);
             }
             _switching = false; _message.Text = "Колесо: масштаб · перетаскивание: перемещение · щелчок: карточка";
+            _steam?.LoadMapContent(project);
             Title = project.Document.Title + " — Интерактивная карта"; UpdateState();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException) { _message.Text = ex.Message; }
@@ -139,7 +141,12 @@ public sealed class InteractiveMapWindow : Window
     }
     private void UpdateState()
     {
-        _map.SetAchievements(_steam is { IsSignedIn: true } ? _steam.Achievements.ToDictionary(a => (_steam.AppId, a.Definition.Id), a => a.Definition.IsUnlocked) : null);
+        // Resolve through the same lookup as the card instead of a second, case-sensitive ID index.
+        _map.SetAchievements(_project is not null && _steam is { IsSignedIn: true }
+            ? _project.Document.Markers.Select(m => m.Achievement).OfType<MapAchievement>()
+                .Where(a => a.AppId == _steam.AppId).DistinctBy(a => (a.AppId, a.Id))
+                .ToDictionary(a => (a.AppId, a.Id), a => _steam.GetAchievement(a.Id, a.Title, a.Description).Definition.IsUnlocked)
+            : null);
         var snapshot = _states.Get(_gameId); _map.SetState(snapshot);
         _status.Text = snapshot is null ? "Нет актуальных данных игры" : $"{snapshot.Source}\n{snapshot.Message}";
         if (_project is not null)
@@ -213,8 +220,11 @@ public sealed class InteractiveMapWindow : Window
     private SteamAchievementViewModel AchievementRow(MapMarker marker)
     {
         var achievement = marker.Achievement!;
-        return _steam?.AppId == achievement.AppId ? _steam.GetAchievement(achievement.Id, achievement.Title, achievement.Description)
-            : new(new(achievement.Id, achievement.Title, achievement.Description, "", "", null, null));
+        if (_steam?.AppId == achievement.AppId) return _steam.GetAchievement(achievement.Id, achievement.Title, achievement.Description);
+        var guide = _project?.Document.AchievementGuides.FirstOrDefault(g => g.AppId == achievement.AppId &&
+            string.Equals(g.Id, achievement.Id, StringComparison.OrdinalIgnoreCase));
+        return new(new(achievement.Id, guide?.Title ?? achievement.Title, guide?.Description ?? achievement.Description, "", "", null, null), guide?.Guide)
+        { ScreenshotAssets = guide?.Screenshots.Select(_project!.GetAsset).ToArray() ?? [] };
     }
     private void UpdateAchievementCards()
     {

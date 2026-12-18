@@ -47,6 +47,8 @@ public static class MapPackage
         MapValidation.Validate(project);
         // Export only referenced resources; deleted screenshots don't accumulate in published maps.
         var used = project.Document.Markers.SelectMany(m => m.Screenshots)
+            .Concat(project.Document.AchievementGuides.SelectMany(g => g.Screenshots))
+            .Concat(project.Document.AchievementGuides.Select(g => g.Icon).OfType<string>())
             .Concat(project.Document.Markers.Select(m => m.Icon).OfType<string>())
             .Concat(project.Document.ImageLayers.Select(l => l.Asset))
             .Append(project.Document.BaseImage).Distinct(StringComparer.Ordinal).ToArray();

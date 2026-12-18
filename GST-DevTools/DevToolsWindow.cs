@@ -6,13 +6,12 @@ namespace GameStatsTracker.DevTools;
 public sealed class DevToolsWindow : Window
 {
     private EditorWindow? _maps;
-    private AchievementEditorWindow? _achievements;
     private BioShockDiagnosticsWindow? _bioShock;
     public DevToolsWindow()
     {
-        Title = "GameStatsTracker · DevTools"; Width = 620; Height = 360;
+        Title = "GST-DevTools"; Width = 620; Height = 360;
         var maps = new Button { Content = "Интерактивная карта", HorizontalAlignment = HorizontalAlignment.Stretch };
-        var achievements = new Button { Content = "Достижения", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var achievements = new Button { Content = "Руководства находятся в меню «Данные» редактора", HorizontalAlignment = HorizontalAlignment.Stretch };
         var bioShock = new Button { Content = "BioShock: Legacy Edition · Диагностика", HorizontalAlignment = HorizontalAlignment.Stretch };
         Content = new StackPanel
         {
@@ -26,8 +25,8 @@ public sealed class DevToolsWindow : Window
         };
         achievements.Click += (_, _) =>
         {
-            if (_achievements is not null) { _achievements.Activate(); return; }
-            _achievements = new AchievementEditorWindow(); _achievements.Closed += (_, _) => _achievements = null; _achievements.Show(this);
+            if (_maps is null) { _maps = new EditorWindow(); _maps.Closed += (_, _) => _maps = null; _maps.Show(this); }
+            _maps.Activate();
         };
         bioShock.Click += (_, _) =>
         {

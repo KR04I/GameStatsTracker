@@ -35,8 +35,15 @@ public sealed class AchievementGuideCatalog
             throw new InvalidDataException("Каталог разработчика не должен содержать личный прогресс Steam.");
     }
 
-    public SteamAchievement? GetDefinition(int appId, string id) => _documents.GetValueOrDefault(appId)?.Definitions.GetValueOrDefault(id);
-    public IReadOnlyList<string> GetScreenshots(int appId, string id) => _documents.GetValueOrDefault(appId)?.Screenshots.GetValueOrDefault(id) ?? [];
+    private static T? Find<T>(IReadOnlyDictionary<string, T>? values, string id)
+    {
+        if (values is null) return default;
+        if (values.TryGetValue(id, out var exact)) return exact;
+        return values.FirstOrDefault(p => string.Equals(p.Key, id, StringComparison.OrdinalIgnoreCase)).Value;
+    }
+
+    public SteamAchievement? GetDefinition(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Definitions, id);
+    public IReadOnlyList<string> GetScreenshots(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Screenshots, id) ?? [];
 
     public static void ValidateStatistics(AchievementGuideDocument document)
     {
@@ -46,7 +53,7 @@ public sealed class AchievementGuideCatalog
     }
 
     public AchievementStatisticBinding? GetStatisticBinding(int appId, string achievementId) =>
-        _statistics.TryGetValue(appId, out var bindings) ? bindings.GetValueOrDefault(achievementId) : null;
+        Find(_statistics.GetValueOrDefault(appId), achievementId);
 
     public void Load(Stream stream)
     {
@@ -66,7 +73,7 @@ public sealed class AchievementGuideCatalog
     }
 
     public string GetDescription(int appId, string achievementId) =>
-        _games.TryGetValue(appId, out var game) && game.TryGetValue(achievementId, out var text) && !string.IsNullOrWhiteSpace(text)
+        Find(_games.GetValueOrDefault(appId), achievementId) is { } text && !string.IsNullOrWhiteSpace(text)
             ? text : "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
 
     public IReadOnlyList<string> GetAchievementsForMission(int appId, string missionId) =>

@@ -53,6 +53,13 @@ internal static class MapUiChecks
         int placements = 0; view.PlacementRequested += (_, _) => placements++;
         window.MouseDown(new Point(450, 350), MouseButton.Left); window.MouseUp(new Point(450, 350), MouseButton.Left);
         check(placements == 1, "Editor placement gesture");
+        view.PlacementEnabled = false;
+        window.MouseDown(new Point(450, 350), MouseButton.Left); window.MouseUp(new Point(450, 350), MouseButton.Left);
+        check(placements == 1, "Select tool must not accidentally place a marker");
+        view.PlacementEnabled = true; view.PanOnly = true;
+        window.MouseDown(new Point(p.X, p.Y), MouseButton.Left); window.MouseUp(new Point(p.X, p.Y), MouseButton.Left);
+        check(clicks == 1 && placements == 1, "Hand tool does not select or place markers");
+        view.PanOnly = false;
         view.EditorGestures = false;
         window.MouseDown(new Point(450, 350), MouseButton.Left); window.MouseUp(new Point(450, 350), MouseButton.Left);
         check(placements == 1, "Viewer enabled author placement");
@@ -118,6 +125,23 @@ internal static class MapUiChecks
         editor.FindControl<TextBox>("GameId")!.Text = "gta3-de";
         Dispatcher.UIThread.RunJobs();
         check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount > 200, "Editor preserves GTA catalog after BioShock switch");
+        check(editor.FindControl<TabControl>("Navigator")!.ItemCount == 3 && editor.FindControl<RadioButton>("SelectTool")!.IsChecked == true,
+            "Standalone map editor separates navigator/project/layers and defaults to selection");
+        check(!editor.GetVisualDescendants().OfType<TextBox>().Any(t => t.PasswordChar != default), "API key settings do not clutter marker properties");
+        editor.OpenProject(MapChecks.Project()); Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<ListBox>("MarkerList")!.ItemCount == 2 && !editor.FindControl<StackPanel>("MarkerProperties")!.IsEnabled,
+            "Editor navigator lists package markers, unselected inspector disabled");
+        editor.FindControl<ListBox>("MarkerList")!.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<StackPanel>("MarkerProperties")!.IsEnabled && editor.FindControl<TextBox>("MarkerTitle")!.Text == "Справка", "Navigator selection edits the matching marker");
+        editor.FindControl<TextBox>("MarkerSearch")!.Text = "stable-30"; Dispatcher.UIThread.RunJobs();
+        check(editor.FindControl<ListBox>("MarkerList")!.ItemCount == 1, "Editor marker search uses stable ID");
+        var originalMap = MapChecks.Project(); originalMap.Document.Markers[0].Achievement = new(1546970, "legacy-ach", "Старое достижение") { Description = "Условие" };
+        editor.OpenProject(originalMap); editor.OpenAchievementGuides(); Dispatcher.UIThread.RunJobs();
+        var legacyGuideEditor = editor.OwnedWindows.OfType<AchievementEditorWindow>().Single();
+        check(legacyGuideEditor.GetVisualDescendants().OfType<ListBox>().Single().ItemCount == 1,
+            "Old marker achievements can be authored without downloading another catalogue");
+        legacyGuideEditor.Close(); Dispatcher.UIThread.RunJobs();
+        editor.OpenProject(MapChecks.Project());
         editor.Close(); Dispatcher.UIThread.RunJobs();
         var card = new MarkerDetailsWindow(project, marker, "Тест"); card.Show(); Dispatcher.UIThread.RunJobs(); card.Close();
         check(true, "Marker details screenshot decoding");
@@ -183,13 +207,13 @@ internal static class MapUiChecks
         using (var steam = new GameStatsTracker.Desktop.ViewModels.SteamViewModel(storageDirectory: Path.Combine(directory, "steam")))
         {
             var unlocked = new GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel(
-                new("map-ach", "Steam live title", "Steam live condition", "", "", true, DateTimeOffset.Parse("2026-12-18T12:00:00Z")), "Общее руководство")
+                new("MAP-ACH", "Steam live title", "Steam live condition", "", "", true, DateTimeOffset.Parse("2026-12-18T12:00:00Z")), "Общее руководство")
             { ScreenshotUris = ["avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg"] };
             steam.Achievements.Add(unlocked); steam.IsSignedIn = true;
             var mapWindow = new InteractiveMapWindow(store, "gta3-de", directory, directory, steam);
             mapWindow.Show(); Dispatcher.UIThread.RunJobs();
             var mapView = mapWindow.GetVisualDescendants().OfType<MapView>().Single();
-            check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Completed, "Map uses signed-in Steam progress");
+            check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Completed, "Map matches schema and Community IDs regardless of case");
             var list = mapWindow.GetVisualDescendants().OfType<ListBox>().Single();
             list.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
             var achievementCard = mapWindow.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
@@ -201,7 +225,32 @@ internal static class MapUiChecks
             check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Unknown &&
                 achievementCard.DataContext is GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel { Definition.IsUnlocked: null },
                 "Sign-out updates open map achievement card and marker");
+            steam.Achievements.Clear();
+            var locked = new GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel(
+                new("MAP-ACH", "Steam title", "Steam condition", "", "", false, null));
+            steam.Achievements.Add(locked); steam.IsSignedIn = true; Dispatcher.UIThread.RunJobs();
+            check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Available &&
+                ReferenceEquals(achievementCard.DataContext, locked) && locked.Color == "#FF647C",
+                "Case-insensitive map matching also shares locked status with achievement list");
             mapWindow.Close(); Dispatcher.UIThread.RunJobs();
+            achievementProject.Document.AchievementGuides.Add(new() { AppId = 1546970, Id = "map-ach", Title = "Название из пакета", Description = "Условие из пакета",
+                Guide = "Руководство без пересборки Desktop", Icon = "assets/photo.png", Screenshots = ["assets/photo.png"], MissionIds = ["custom-mission"] });
+            catalog.Publish(achievementProject);
+            var portableWindow = new InteractiveMapWindow(store, "gta3-de", directory, directory, steam);
+            portableWindow.Show(); Dispatcher.UIThread.RunJobs();
+            check(ReferenceEquals(steam.GetAchievement("map-ach"), locked) && locked.Guide == "Руководство без пересборки Desktop" &&
+                locked.ScreenshotAssets.Count == 1 && locked.Definition.IsUnlocked == false && locked.Icon is not null,
+                "External gstmap content enriches the existing Steam row without overwriting player status");
+            check(steam.GetMissionAchievements("custom-mission").Single() == locked, "Packaged quest links share the achievement tab row");
+            var portableList = portableWindow.GetVisualDescendants().OfType<ListBox>().Single(); portableList.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
+            var portableCard = portableWindow.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+            check(portableCard.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == "Руководство без пересборки Desktop") &&
+                portableCard.GetVisualDescendants().OfType<AchievementScreenshots>().Single().GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null),
+                "Desktop renders guide text and screenshots directly from external package");
+            steam.IsSignedIn = false; Dispatcher.UIThread.RunJobs();
+            check(steam.GetAchievement("MAP-ACH") is { Definition.IsUnlocked: null, Guide: "Руководство без пересборки Desktop", ScreenshotAssets.Count: 1 },
+                "Package guide remains available offline while personal status resets");
+            portableWindow.Close(); Dispatcher.UIThread.RunJobs();
         }
         // A legacy user-installed map must not override a developer's missing-map state.
         string legacyDirectory = Path.Combine(directory, "Maps");

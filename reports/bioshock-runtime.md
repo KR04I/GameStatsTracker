@@ -70,7 +70,7 @@ journal contents differ, demonstrating why latest-write save tracking is not liv
 
 Verification applications:
 `GameStatsTracker.Desktop/bin/BioShockVerification/GameStatsTracker.Desktop.exe`
-and `GameStatsTracker.DevTools/bin/BioShockVerification/GameStatsTracker.DevTools.exe`.
+and `GST-DevTools/bin/BioShockVerification/GST-DevTools.exe`.
 
 ## HUD visibility research (2026-12-16)
 

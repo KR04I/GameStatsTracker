@@ -1,11 +1,19 @@
 # Локальные карты и редактор
 
+> **Актуализация: отдельный GST-DevTools.** Теперь это два приложения с отдельными
+> solutions: `GameStatsTracker.slnx` и `GST-DevTools/GST-DevTools.slnx`.
+> Новый интерфейс, перенос руководств в `.gstmap`, сборка и публикация описаны в
+> [README](../README.md) и [GST-DevTools/README.md](../GST-DevTools/README.md).
+> Публикация в `BundledMaps` рядом с готовым трекером больше не требует исходников
+> или пересборки Desktop. Ниже сохранены исторические заметки по внедрению формата;
+> названия старых кнопок, ограничения и численные результаты относятся к тем этапам.
+
 В решении добавлены три независимых слоя:
 
 - `GameStatsTracker.Maps.Core` — формат карты, проверка содержимого, локальный
   `.gstmap`-пакет, библиотека установленных карт и настройки видимости;
 - `GameStatsTracker.Maps.Avalonia` — локальный просмотрщик изображения и маркеров;
-- `GameStatsTracker.DevTools` — отдельное desktop-приложение разработчика для
+- `GST-DevTools` — отдельное desktop-приложение разработчика для
   создания карт, категорий и маркеров.
 
 ## Формат
@@ -73,7 +81,7 @@ Desktop автоматически загружает карты поставк�
 Из корня репозитория:
 
 ```powershell
-dotnet run --project GameStatsTracker.DevTools
+dotnet run --project GST-DevTools/GST-DevTools.csproj
 dotnet run --project GameStatsTracker.Desktop
 ```
 
@@ -81,8 +89,8 @@ dotnet run --project GameStatsTracker.Desktop
 проверочную сборку, не закрывая чужой процесс:
 
 ```powershell
-dotnet build GameStatsTracker.slnx -p:OutputPath=bin/Verification/
-dotnet GameStatsTracker.DevTools/bin/Verification/GameStatsTracker.DevTools.dll
+dotnet build Verification.slnx -p:OutputPath=bin/Verification/
+dotnet GST-DevTools/bin/Verification/GST-DevTools.dll
 dotnet GameStatsTracker.Desktop/bin/Verification/GameStatsTracker.Desktop.dll
 dotnet GameStatsTracker.Tests/bin/Verification/GameStatsTracker.Tests.dll
 ```
@@ -147,7 +155,7 @@ UI выбора игр Desktop сейчас содержит только реа
 
 ```powershell
 dotnet publish GameStatsTracker.Desktop -c Release -o artifacts/tracker
-dotnet publish GameStatsTracker.DevTools -c Release -o artifacts/devtools
+dotnet publish GST-DevTools/GST-DevTools.csproj -c Release -o artifacts/devtools
 ```
 
 Desktop не ссылается на редактор. Общий renderer имеет жесты, которые включает

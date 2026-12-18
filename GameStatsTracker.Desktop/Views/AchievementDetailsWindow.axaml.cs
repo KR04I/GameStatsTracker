@@ -19,12 +19,22 @@ public partial class AchievementDetailsWindow : Window
     public void SetMapDescription(MapProject project, MapMarker marker)
     {
         MapDescription.Children.Clear();
+        foreach (var image in _images) image.Dispose();
+        _images.Clear();
         if (!string.IsNullOrWhiteSpace(marker.Description))
             MapDescription.Children.Add(new SelectableTextBlock { Text = marker.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
         foreach (string path in marker.Screenshots)
         {
             var bitmap = LocalImages.Decode(project.GetAsset(path), thumbnailWidth: 640); _images.Add(bitmap);
-            MapDescription.Children.Add(new Image { Source = bitmap, MaxHeight = 240, Stretch = Stretch.Uniform });
+            var image = new Image { Source = bitmap, MaxHeight = 240, Stretch = Stretch.Uniform };
+            image.PointerPressed += (_, _) =>
+            {
+                var full = LocalImages.Decode(project.GetAsset(path));
+                var window = new Window { Title = marker.Title, Width = 1000, Height = 740,
+                    Content = new Image { Source = full, Stretch = Stretch.Uniform } };
+                window.Closed += (_, _) => full.Dispose(); window.Show(this);
+            };
+            MapDescription.Children.Add(image);
         }
     }
     public void Follow(SteamViewModel steam)

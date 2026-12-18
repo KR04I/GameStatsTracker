@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GameStatsTracker.Core.Statistics;
+using GameStatsTracker.Core.Steam;
 
 namespace GameStatsTracker.Maps.Core;
 
@@ -14,7 +15,22 @@ public sealed class MapDocument
     public List<MapImageLayer> ImageLayers { get; set; } = [];
     public List<MapCategory> Categories { get; set; } = [];
     public List<MapMarker> Markers { get; set; } = [];
+    // Developer content, never account identity, credentials or player progress.
+    public List<MapAchievementGuide> AchievementGuides { get; set; } = [];
     public MapDocument Clone() => JsonSerializer.Deserialize<MapDocument>(JsonSerializer.Serialize(this, MapJson.Options), MapJson.Options)!;
+}
+
+public sealed class MapAchievementGuide
+{
+    public int AppId { get; set; }
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Guide { get; set; } = "";
+    public string? Icon { get; set; }
+    public List<string> Screenshots { get; set; } = [];
+    public List<string> MissionIds { get; set; } = [];
+    public AchievementStatisticBinding? Statistic { get; set; }
 }
 
 public sealed class MapImageLayer
