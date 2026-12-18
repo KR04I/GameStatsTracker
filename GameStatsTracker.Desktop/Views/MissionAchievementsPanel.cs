@@ -32,6 +32,7 @@ public static class MissionAchievementsPanel
             ToolTip.SetTip(button, "Открыть описание достижения");
             button.Click += (_, _) => open?.Invoke(achievement);
             panel.Children.Add(button);
+            panel.Children.Add(new AchievementScreenshots { DataContext = achievement });
         }
         return panel;
     }

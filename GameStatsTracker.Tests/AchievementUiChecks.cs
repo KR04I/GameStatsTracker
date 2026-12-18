@@ -31,6 +31,14 @@ internal static class AchievementUiChecks
         check(achievement.StatisticPercent == 0 && achievement.StatisticProgress.Contains("неизвестен"), "Unknown progress clears stale percentage");
         achievement.ApplyStatistic(new("jumps", 20), 7, "live");
         vm.Achievements.Add(achievement);
+        check(achievement.Color == "#FF647C" && achievement.UnlockStatus == "Не получено", "Locked achievement is red");
+        check(vm.GetAchievement("ach01", "Fallback", "Condition").Definition.IsUnlocked is null,
+            "Signed-out map must not use personal achievement rows");
+        vm.IsSignedIn = true;
+        check(ReferenceEquals(vm.GetAchievement("ach01"), achievement), "Map and achievement list share signed-in achievement row");
+        vm.IsSignedIn = false;
+        check(vm.GetAchievement("unknown", "Название", "Условие").UnlockStatus.Contains("Достижения не синхронизированы"),
+            "Signed-out achievement explains synchronization");
         var window = new AchievementsWindow { DataContext = vm };
         window.Show(); Dispatcher.UIThread.RunJobs();
         var login = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString() == "Войти через Steam");

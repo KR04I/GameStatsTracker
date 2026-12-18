@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Games.BioShock;
+using GameStatsTracker.Desktop.ViewModels;
 
 namespace GameStatsTracker.Desktop.Views;
 
@@ -15,14 +16,17 @@ public sealed class BioShockProgressWindow : Window
     private readonly GameObjectStateStore _states;
     private IReadOnlyList<BioShockProgressEntry> _entries;
     private readonly bool _quests;
+    private readonly SteamViewModel? _steam;
     private readonly StackPanel _rows = new() { Spacing = 8 };
     private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White };
     private readonly TextBox _search = new() { PlaceholderText = "Поиск по названию, описанию или локации" };
     private bool _closed;
     private readonly CheckBox _technical = new() { Content = "Полный реестр (включая вспомогательные цели и Challenge Rooms)" };
 
-    public BioShockProgressWindow(GameObjectStateStore states, IReadOnlyList<BioShockProgressEntry> entries, bool quests)
+    public BioShockProgressWindow(GameObjectStateStore states, IReadOnlyList<BioShockProgressEntry> entries, bool quests, SteamViewModel? steam = null)
     {
+        _steam = steam;
+        if (_steam is not null) _steam.AchievementsChanged += Refresh;
         _states = states; _entries = entries; _quests = quests;
         Title = quests ? "BioShock · Задания" : "BioShock · Аудиодневники";
         Width = 950; Height = 750; MinWidth = 600; MinHeight = 400;
@@ -35,7 +39,7 @@ public sealed class BioShockProgressWindow : Window
         var scroll = new ScrollViewer { Content = _rows }; Grid.SetRow(scroll, 3); grid.Children.Add(scroll); Content = grid;
         _search.TextChanged += (_, _) => Refresh();
         _states.Changed += StateChanged;
-        Closed += (_, _) => { _closed = true; _states.Changed -= StateChanged; };
+        Closed += (_, _) => { _closed = true; _states.Changed -= StateChanged; if (_steam is not null) _steam.AchievementsChanged -= Refresh; };
         Refresh();
     }
 
@@ -84,6 +88,13 @@ public sealed class BioShockProgressWindow : Window
             content.Children.Add(new TextBlock { Text = entry.Title, FontSize = 18, Foreground = brush, TextWrapping = TextWrapping.Wrap });
             content.Children.Add(new TextBlock { Text = $"{entry.Location} · {appearance.Label}", Foreground = brush, TextWrapping = TextWrapping.Wrap });
             if (!string.IsNullOrWhiteSpace(entry.Description)) content.Children.Add(new TextBlock { Text = entry.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+            if (_quests && _steam is not null)
+                content.Children.Add(MissionAchievementsPanel.Create(_steam.GetMissionAchievements(entry.Id),
+                    achievement =>
+                    {
+                        var detail = new AchievementDetailsWindow { DataContext = achievement }; detail.Follow(_steam);
+                        _ = detail.ShowDialog(this);
+                    }));
             _rows.Children.Add(new Border { Padding = new Thickness(14), CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.Parse("#1B2028")), Child = content });
         }
     }

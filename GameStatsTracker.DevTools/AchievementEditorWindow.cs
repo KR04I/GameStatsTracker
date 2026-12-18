@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Controls.Templates;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using GameStatsTracker.Games.BioShock;
 using GameStatsTracker.Games.Gta3De.Services;
 using GameStatsTracker.Core.Steam;
 using GameStatsTracker.Games.Gta3De.Models;
@@ -38,6 +40,9 @@ public sealed class AchievementEditorWindow : Window
     private string _saved = "";
     private readonly StackPanel _missions = new() { Spacing = 4 };
     private string[] _savedMissions = [];
+    private readonly List<string> _screenshots = [];
+    private string[] _savedScreenshots = [];
+    private readonly StackPanel _screenshotRows = new() { Spacing = 6 };
     private sealed record StatisticOption(string Id, string Name)
     {
         public override string ToString() => Name;
@@ -50,7 +55,8 @@ public sealed class AchievementEditorWindow : Window
     private readonly List<Bitmap> _icons = [];
     private readonly SteamImageCache _imageCache;
     private string[] SelectedMissions => _missions.Children.OfType<CheckBox>().Where(c => c.IsChecked == true).Select(c => (string)c.Tag!).OrderBy(id => id).ToArray();
-    private bool Dirty => _selected is not null && (_text.Text != _saved || !SelectedMissions.SequenceEqual(_savedMissions) || SelectedStatistic != _savedStatistic);
+    private bool Dirty => _selected is not null && (_text.Text != _saved || !SelectedMissions.SequenceEqual(_savedMissions) ||
+        SelectedStatistic != _savedStatistic || !_screenshots.SequenceEqual(_savedScreenshots));
     private sealed record Row(SteamAchievement Achievement)
     {
         public override string ToString() => $"{Achievement.Title} · {Achievement.Id}";
@@ -83,10 +89,25 @@ public sealed class AchievementEditorWindow : Window
         var label = new TextBlock { Text = "Дополнительное руководство (обычный текст)" }; Grid.SetRow(label, 1); right.Children.Add(label);
         Grid.SetRow(_text, 2); right.Children.Add(_text);
         var discard = new Button { Content = "Отменить изменения" };
-        discard.Click += (_, _) => { _text.Text = _saved; SetMissionChecks(_savedMissions); SetStatistic(_savedStatistic); _save.IsEnabled = false; _status.Text = "Несохранённые изменения отменены."; };
+        discard.Click += (_, _) => { _text.Text = _saved; SetMissionChecks(_savedMissions); SetStatistic(_savedStatistic); SetScreenshots(_savedScreenshots); _save.IsEnabled = false; _status.Text = "Несохранённые изменения отменены."; };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _save, discard } };
         var missionScroll = new ScrollViewer { Content = _missions };
-        var missionGroup = new Expander { Header = "Связанные миссии (можно выбрать несколько)", Content = missionScroll, IsExpanded = true };
+        var loadQuests = new Button { Content = "Загрузить задания BioShock из ConfigINI.IBF" };
+        loadQuests.Click += async (_, _) =>
+        {
+            if (AppId != BioShockGame.SteamAppId) { _status.Text = "Выберите BioShock."; return; }
+            try
+            {
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "ConfigINI.IBF установленной BioShock", AllowMultiple = false });
+                if (files.FirstOrDefault()?.TryGetLocalPath() is not { } file) return;
+                var selected = SelectedMissions;
+                FillMissions(BioShockProgressCatalog.ReadQuests(File.ReadAllText(file)).Select(q => (q.Id, q.Title)), selected);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _status.Text = ex.Message; }
+        };
+        var missionGroup = new Expander { Header = "Связанные миссии / задания (можно выбрать несколько)",
+            Content = new DockPanel { Children = { loadQuests, missionScroll } }, IsExpanded = true };
+        DockPanel.SetDock(loadQuests, Dock.Top);
         Grid.SetRow(missionGroup, 3); right.Children.Add(missionGroup);
         foreach (var mission in Gta3DeMissionCatalog.All)
         {
@@ -106,7 +127,27 @@ public sealed class AchievementEditorWindow : Window
         _target.ValueChanged += (_, _) => _save.IsEnabled = Dirty;
         Grid.SetRow(statisticGroup, 4); right.Children.Add(statisticGroup);
         Grid.SetRow(actions, 5); right.Children.Add(actions);
-        Grid.SetColumn(right, 1); body.Children.Add(right); Grid.SetRow(body, 3); grid.Children.Add(body);
+        var addScreenshot = new Button { Content = "Добавить скриншоты к руководству" };
+        addScreenshot.Click += async (_, _) =>
+        {
+            if (_selected is null || _store is null) { _status.Text = "Выберите достижение."; return; }
+            try
+            {
+                var selected = _selected;
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Скриншоты руководства", AllowMultiple = true,
+                    FileTypeFilter = [new("Изображения") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }] });
+                if (_selected != selected) return;
+                if (_screenshots.Count + files.Count > 20) throw new InvalidDataException("Не более 20 скриншотов на достижение.");
+                foreach (var file in files)
+                    _screenshots.Add(_store.ImportScreenshot(file.TryGetLocalPath() ?? throw new InvalidDataException("Выберите локальный файл.")));
+                RefreshScreenshots(); _save.IsEnabled = Dirty;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { _status.Text = ex.Message; }
+        };
+        var rightLayout = new StackPanel { Spacing = 12, Children = { right, addScreenshot, _screenshotRows } };
+        right.MinHeight = 520;
+        var rightScroll = new ScrollViewer { Content = rightLayout };
+        Grid.SetColumn(rightScroll, 1); body.Children.Add(rightScroll); Grid.SetRow(body, 3); grid.Children.Add(body);
         var path = new TextBlock { Text = _store?.GetPath(1546970) ?? "Исходники проекта не найдены. Запустите DevTools из репозитория.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         Grid.SetRow(path, 4); grid.Children.Add(path); Content = grid;
         _game.SelectionChanged += (_, _) =>
@@ -120,12 +161,13 @@ public sealed class AchievementEditorWindow : Window
             _selectedGame = _game.SelectedIndex;
             _changing = true; _list.ItemsSource = null; _selected = null; _changing = false;
             _saved = ""; _savedMissions = []; _text.Text = ""; _text.IsEnabled = _save.IsEnabled = false;
+            _savedScreenshots = []; SetScreenshots([]);
             _savedStatistic = null; SetStatistic(null); _statistic.IsEnabled = _target.IsEnabled = false;
-            SetMissionChecks([]);
-            missionGroup.IsVisible = AppId == 1546970;
+            LoadMissionOptions();
             statisticGroup.IsVisible = AppId == 1546970;
             path.Text = _store?.GetPath(AppId) ?? "Исходники проекта не найдены.";
             _condition.Text = "Загрузите достижения выбранной игры.";
+            LoadSavedCatalog();
         };
         _load.IsEnabled = _store is not null;
         _load.Click += async (_, _) => await LoadAsync();
@@ -145,6 +187,7 @@ public sealed class AchievementEditorWindow : Window
             { e.Cancel = true; _status.Text = "Есть несохранённое описание. Сохраните его или верните исходный текст перед закрытием."; }
         };
         Closed += (_, _) => { _closed = true; _lifetime.Cancel(); _http.Dispose(); foreach (var icon in _icons) icon.Dispose(); };
+        LoadSavedCatalog();
     }
 
     private async Task LoadAsync()
@@ -158,13 +201,15 @@ public sealed class AchievementEditorWindow : Window
             var data = await _provider.GetAchievementsAsync(id, AppId, _lifetime.Token);
             if (_closed) return;
             if (data.Availability != SteamDataAvailability.Available) { _status.Text = data.Message; return; }
+            _store?.SaveDefinitions(AppId, data.Value.Achievements);
             _changing = true; _list.ItemsSource = data.Value.Achievements.Select(a => new Row(a)).ToArray(); _selected = null; _changing = false;
             _text.Text = ""; _text.IsEnabled = false; _save.IsEnabled = false; _condition.Text = "Выберите достижение в списке.";
+            _savedScreenshots = []; SetScreenshots([]);
             _savedStatistic = null; SetStatistic(null); _statistic.IsEnabled = _target.IsEnabled = false;
             foreach (var check in _missions.Children.OfType<CheckBox>()) { check.IsChecked = false; check.IsEnabled = false; }
             _status.Text = $"Загружено достижений: {data.Value.Achievements.Count}. После сохранения пересоберите Desktop, чтобы включить описания в приложение.";
         }
-        catch (Exception ex) when (ex is SteamCommunityException or HttpRequestException or OperationCanceledException)
+        catch (Exception ex) when (ex is SteamCommunityException or HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         { if (!_closed) _status.Text = ex is SteamCommunityException ? ex.Message : "Не удалось загрузить каталог. Проверьте сеть и приватность профиля."; }
         finally { if (!_closed) _load.IsEnabled = _game.IsEnabled = true; }
     }
@@ -183,6 +228,8 @@ public sealed class AchievementEditorWindow : Window
             var document = _store.Read(AppId);
             string text = document.Achievements.GetValueOrDefault(row.Achievement.Id) ?? "";
             _savedMissions = (document.MissionLinks.GetValueOrDefault(row.Achievement.Id) ?? []).OrderBy(id => id).ToArray();
+            _savedScreenshots = document.Screenshots.GetValueOrDefault(row.Achievement.Id) ?? [];
+            SetScreenshots(_savedScreenshots);
             SetMissionChecks(_savedMissions);
             _savedStatistic = document.StatisticLinks.GetValueOrDefault(row.Achievement.Id);
             SetStatistic(_savedStatistic);
@@ -201,9 +248,11 @@ public sealed class AchievementEditorWindow : Window
         try
         {
             if (SelectedStatistic is { Target: <= 0 }) { _status.Text = "Укажите положительную цель статистики."; return; }
-            _store.Save(AppId, _selected.Achievement.Id, _text.Text ?? "", AppId == 1546970 ? SelectedMissions : [], SelectedStatistic, AppId == 1546970);
+            _store.Save(AppId, _selected.Achievement.Id, _text.Text ?? "", SelectedMissions, SelectedStatistic, AppId == 1546970,
+                _screenshots.ToArray(), _selected.Achievement);
             _savedStatistic = SelectedStatistic;
             _savedMissions = SelectedMissions;
+            _savedScreenshots = _screenshots.ToArray();
             _saved = _text.Text ?? ""; _save.IsEnabled = false;
             _status.Text = "Описание сохранено в JSON. Пересоберите Desktop для публикации пользователям.";
         }
@@ -213,8 +262,56 @@ public sealed class AchievementEditorWindow : Window
 
     private void SetMissionChecks(string[] ids)
     {
+        foreach (string id in ids.Where(id => !_missions.Children.OfType<CheckBox>().Any(c => (string)c.Tag! == id)))
+            AddMission(id, id);
         foreach (var check in _missions.Children.OfType<CheckBox>())
         { check.IsChecked = ids.Contains((string)check.Tag!); check.IsEnabled = true; }
+    }
+
+    private void AddMission(string id, string title)
+    {
+        var check = new CheckBox { Content = title + " · " + id, Tag = id, IsEnabled = _selected is not null };
+        check.IsCheckedChanged += (_, _) => _save.IsEnabled = Dirty;
+        _missions.Children.Add(check);
+    }
+    private void FillMissions(IEnumerable<(string Id, string Title)> entries, string[] selected)
+    {
+        _missions.Children.Clear();
+        foreach (var entry in entries) AddMission(entry.Id, entry.Title);
+        SetMissionChecks(selected);
+    }
+    private void LoadMissionOptions()
+    {
+        try
+        {
+            if (AppId == 1546970) FillMissions(Gta3DeMissionCatalog.All.Select(m => (m.Id, m.Title)), []);
+            else if (BioShockProgressCatalog.FindConfiguration() is { } path)
+                FillMissions(BioShockProgressCatalog.ReadQuests(File.ReadAllText(path)).Select(q => (q.Id, q.Title)), []);
+            else { _missions.Children.Clear(); _status.Text = "Для списка заданий выберите ConfigINI.IBF установленной BioShock."; }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _missions.Children.Clear(); _status.Text = ex.Message; }
+    }
+    private void LoadSavedCatalog()
+    {
+        if (_store is null) return;
+        try
+        {
+            var document = _store.Read(AppId);
+            _list.ItemsSource = document.Definitions.Values.Select(a => new Row(a)).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { _status.Text = ex.Message; }
+    }
+    private void SetScreenshots(IEnumerable<string> paths)
+    { _screenshots.Clear(); _screenshots.AddRange(paths); RefreshScreenshots(); }
+    private void RefreshScreenshots()
+    {
+        _screenshotRows.Children.Clear();
+        foreach (string path in _screenshots.ToArray())
+        {
+            var remove = new Button { Content = "Удалить скриншот: " + Path.GetFileName(path) };
+            remove.Click += (_, _) => { _screenshots.Remove(path); RefreshScreenshots(); _save.IsEnabled = Dirty; };
+            _screenshotRows.Children.Add(remove);
+        }
     }
 
     private void SetStatistic(AchievementStatisticBinding? binding)

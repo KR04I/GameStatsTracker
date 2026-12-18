@@ -37,8 +37,39 @@ internal static class MapChecks
         try
         {
             var project = Project();
+            var schema = GameStatsTracker.Core.Steam.SteamAchievementCatalog.Parse(Encoding.UTF8.GetBytes("""
+                {"game":{"availableGameStats":{"achievements":[
+                {"name":"ACH_TEST","displayName":"Тест","description":"Описание","icon":"https://cdn.akamai.steamstatic.com/icon.jpg","icongray":"gray.jpg"}]}}}
+                """));
+            check(schema.Count == 1 && schema[0].Id == "ACH_TEST" && schema[0].Title == "Тест" &&
+                schema[0].IconUrl.EndsWith("icon.jpg") && schema[0].IsUnlocked is null && schema[0].UnlockedAt is null,
+                "App schema must preserve achievement IDs/icons without player progress");
             MapValidation.Validate(project);
             var marker = project.Document.Markers[0];
+            var achievementProject = Project();
+            var achievementMarker = achievementProject.Document.Markers[0];
+            achievementMarker.Achievement = new(1546970, "TEST", "Тестовое достижение");
+            achievementMarker.Icon = "assets/icon.png";
+            achievementProject.AddAsset("assets/icon.png", Png);
+            var achievements = new Dictionary<(int AppId, string Id), bool?> { [(1546970, "TEST")] = true };
+            check(MarkerState.Resolve(achievementProject.Document, achievementMarker, null, achievements) == GameObjectStatus.Completed,
+                "Steam achievement should complete marker without game snapshot");
+            achievements[(1546970, "TEST")] = false;
+            check(MarkerState.Resolve(achievementProject.Document, achievementMarker, Snapshot(completed: true), achievements) == GameObjectStatus.Available,
+                "Save progress must not override locked Steam achievement");
+            check(MarkerState.Resolve(achievementProject.Document, achievementMarker, Snapshot(completed: true)) == GameObjectStatus.Unknown,
+                "Missing Steam progress must stay unknown");
+            achievements.Clear(); achievements[(409710, "TEST")] = true;
+            check(MarkerState.Resolve(achievementProject.Document, achievementMarker, null, achievements) == GameObjectStatus.Unknown,
+                "Steam app IDs must isolate achievement states");
+            string achievementPackage = FilePath("achievement.gstmap");
+            MapPackage.Save(achievementPackage, achievementProject);
+            var achievementLoaded = MapPackage.Load(achievementPackage);
+            check(achievementLoaded.Document.Markers[0].Achievement == achievementMarker.Achievement &&
+                achievementLoaded.Document.Markers[0].Icon == "assets/icon.png" && achievementLoaded.Assets.ContainsKey("assets/icon.png"),
+                "Achievement and marker icon must survive package roundtrip");
+            var invalidIcon = achievementProject.Clone(); invalidIcon.Document.Markers[0].Icon = "https://example.com/icon.png";
+            Reject(() => MapValidation.Validate(invalidIcon), "Remote marker icon accepted");
             var key = new GameObjectKey("hidden-package", "30");
             var store = new GameObjectStateStore();
             int updates = 0; store.Changed += _ => updates++;

@@ -15,6 +15,8 @@ public sealed class MapView : Control, IDisposable
     private byte[]? _imageData;
     private MapProject? _project;
     private GameStateSnapshot? _snapshot;
+    private IReadOnlyDictionary<(int AppId, string Id), bool?>? _achievements;
+    private readonly Dictionary<string, (byte[] Data, Bitmap Image)> _icons = new();
     private MapPreferences _preferences = new();
     private string? _selected;
     private Point _pressed;
@@ -54,6 +56,17 @@ public sealed class MapView : Control, IDisposable
             _image?.Dispose(); _image = bitmap; _imageData = data;
         }
         _project = project;
+        var icons = project.Document.Markers.Select(m => m.Icon).OfType<string>().ToHashSet();
+        foreach (var key in _icons.Keys.Where(k => !icons.Contains(k)).ToArray())
+        { _icons[key].Image.Dispose(); _icons.Remove(key); }
+        foreach (var key in icons)
+        {
+            var bytes = project.GetAsset(key);
+            if (_icons.TryGetValue(key, out var cached) && ReferenceEquals(bytes, cached.Data)) continue;
+            var bitmap = LocalImages.Decode(bytes);
+            if (_icons.Remove(key, out cached)) cached.Image.Dispose();
+            _icons.Add(key, (bytes, bitmap));
+        }
         foreach (var key in _layers.Keys.Where(k => !project.Document.ImageLayers.Any(l => l.Asset == k)).ToArray())
         { _layers[key].Image.Dispose(); _layers.Remove(key); }
         foreach (var layer in project.Document.ImageLayers)
@@ -74,6 +87,10 @@ public sealed class MapView : Control, IDisposable
     }
 
     public void SetState(GameStateSnapshot? snapshot) { _snapshot = snapshot; InvalidateVisual(); }
+    public void SetAchievements(IReadOnlyDictionary<(int AppId, string Id), bool?>? achievements)
+    { _achievements = achievements; InvalidateVisual(); }
+    public GameObjectStatus Resolve(MapMarker marker) => _project is null ? GameObjectStatus.Unknown :
+        MarkerState.Resolve(_project.Document, marker, _snapshot, _achievements);
     public void Select(string? id) { _selected = id; InvalidateVisual(); }
     public void Refresh() => InvalidateVisual();
     public void Fit()
@@ -99,7 +116,7 @@ public sealed class MapView : Control, IDisposable
         if (EditorGestures) return true;
         return !_preferences.HiddenMarkers.Contains(marker.Id) && !_preferences.HiddenCategories.Contains(marker.CategoryId) &&
             !(_preferences.HideCompleted && _project is not null &&
-                MarkerState.Resolve(_project.Document, marker, _snapshot) == GameObjectStatus.Completed);
+                Resolve(marker) == GameObjectStatus.Completed);
     }
 
     public override void Render(DrawingContext context)
@@ -127,17 +144,29 @@ public sealed class MapView : Control, IDisposable
                 ? (_last.X, _last.Y) : Viewport.ToScreen(marker.U, marker.V);
             if (p.X < -20 || p.Y < -20 || p.X > Bounds.Width + 20 || p.Y > Bounds.Height + 20) continue;
             var category = _project.Document.Categories.FirstOrDefault(c => c.Id == marker.CategoryId);
-            var state = MarkerState.Resolve(_project.Document, marker, _snapshot);
+            var state = Resolve(marker);
             string color = state switch
             {
                 GameObjectStatus.Completed => "#45C987",
                 GameObjectStatus.Discovered => "#71B5FF",
-                GameObjectStatus.Unknown when marker.Binding is not null => "#8392A6",
+                GameObjectStatus.Available when marker.Achievement is not null => "#FF647C",
+                GameObjectStatus.Unknown when marker.Binding is not null || marker.Achievement is not null => "#8392A6",
                 GameObjectStatus.Available when marker.Binding?.Kind is "mission" or "mission-group" => "#FF647C",
                 _ => category?.Color ?? "#E6A15C"
             };
+            if (marker.Icon is { } icon && _icons.TryGetValue(icon, out var cachedIcon))
+            {
+                var rect = new Rect(p.X - 16, p.Y - 16, 32, 32);
+                context.DrawRectangle(new SolidColorBrush(Color.Parse(color)), null, rect.Inflate(3));
+                context.DrawImage(cachedIcon.Image, new Rect(0, 0, cachedIcon.Image.PixelSize.Width, cachedIcon.Image.PixelSize.Height), rect);
+                context.DrawRectangle(null, new Pen(marker.Achievement is null && marker.Id == _selected ? Brushes.Yellow : new SolidColorBrush(Color.Parse(color)), 3), rect.Inflate(2));
+                if (state == GameObjectStatus.Completed)
+                    context.DrawEllipse(new SolidColorBrush(Color.Parse("#45C987")), new Pen(Brushes.White, 1), new Point(p.X + 13, p.Y + 13), 5, 5);
+                continue;
+            }
             context.DrawEllipse(new SolidColorBrush(Color.Parse(color)),
-                new Pen(marker.Id == _selected ? Brushes.Yellow : Brushes.White, marker.Id == _selected ? 3 : 1.5), new Point(p.X, p.Y), 11, 11);
+                new Pen(marker.Achievement is not null ? new SolidColorBrush(Color.Parse(color)) : marker.Id == _selected ? Brushes.Yellow : Brushes.White,
+                    marker.Achievement is not null || marker.Id == _selected ? 3 : 1.5), new Point(p.X, p.Y), 11, 11);
             var text = new FormattedText(state == GameObjectStatus.Completed ? "✓" : category?.Symbol ?? "●",
                 System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                 Typeface.Default, 12, Brushes.Black);
@@ -231,7 +260,8 @@ public sealed class MapView : Control, IDisposable
     private MapMarker? Hit(Point point) => _project?.Document.Markers.Where(IsMarkerVisible).Reverse().FirstOrDefault(m =>
     {
         var p = Viewport.ToScreen(m.U, m.V);
-        return Math.Pow(p.X - point.X, 2) + Math.Pow(p.Y - point.Y, 2) <= 16 * 16;
+        return m.Icon is not null ? Math.Abs(p.X - point.X) <= 19 && Math.Abs(p.Y - point.Y) <= 19 :
+            Math.Pow(p.X - point.X, 2) + Math.Pow(p.Y - point.Y, 2) <= 16 * 16;
     });
 
     private MapImageLayer? HitImage(Point point)
@@ -245,5 +275,5 @@ public sealed class MapView : Control, IDisposable
         _preferences.Zoom = Viewport.Zoom; _preferences.CenterU = Viewport.CenterU; _preferences.CenterV = Viewport.CenterV;
         ViewportChanged?.Invoke();
     }
-    public void Dispose() { _image?.Dispose(); _image = null; _imageData = null; foreach (var layer in _layers.Values) layer.Image.Dispose(); _layers.Clear(); }
+    public void Dispose() { _image?.Dispose(); _image = null; _imageData = null; foreach (var layer in _layers.Values) layer.Image.Dispose(); _layers.Clear(); foreach (var icon in _icons.Values) icon.Image.Dispose(); _icons.Clear(); }
 }

@@ -38,6 +38,17 @@ internal static class MapUiChecks
         check(view.IsMarkerVisible(marker), "Loading hid unknown markers as completed");
         prefs.HiddenCategories.Add("packages"); check(!view.IsMarkerVisible(marker), "Category filter ignored");
         prefs.HiddenCategories.Clear(); prefs.HiddenMarkers.Add(marker.Id); check(!view.IsMarkerVisible(marker), "Individual visibility ignored");
+        prefs.HiddenMarkers.Clear();
+        marker.Icon = "assets/photo.png";
+        marker.Achievement = new(1546970, "TEST", "Тест");
+        view.SetProject(project, prefs);
+        view.SetAchievements(new Dictionary<(int, string), bool?> { [(1546970, "TEST")] = false });
+        check(view.IsMarkerVisible(marker) && view.Resolve(marker) == GameObjectStatus.Available, "Locked achievement marker must remain visible");
+        view.SetAchievements(new Dictionary<(int, string), bool?> { [(1546970, "TEST")] = true });
+        check(!view.IsMarkerVisible(marker) && view.Resolve(marker) == GameObjectStatus.Completed, "Unlocked achievement must obey completed filter");
+        view.SetAchievements(null);
+        check(view.IsMarkerVisible(marker) && view.Resolve(marker) == GameObjectStatus.Unknown, "Sign-out must clear marker achievement progress");
+        marker.Achievement = null;
         view.EditorGestures = true; check(view.IsMarkerVisible(marker), "Editor hid marker due to user filters");
         int placements = 0; view.PlacementRequested += (_, _) => placements++;
         window.MouseDown(new Point(450, 350), MouseButton.Left); window.MouseUp(new Point(450, 350), MouseButton.Left);
@@ -165,6 +176,33 @@ internal static class MapUiChecks
         store.Publish(MapChecks.Snapshot(completed: true)); Dispatcher.UIThread.RunJobs();
         viewer.Close(); Dispatcher.UIThread.RunJobs();
         check(true, "Consumer window live-store update and close");
+        var achievementProject = project.Clone();
+        achievementProject.Document.Markers[0].Achievement = new(1546970, "map-ach", "Название Steam") { Description = "Условие Steam" };
+        achievementProject.Document.Markers[0].Description = "Описание автора карты";
+        catalog.Publish(achievementProject);
+        using (var steam = new GameStatsTracker.Desktop.ViewModels.SteamViewModel(storageDirectory: Path.Combine(directory, "steam")))
+        {
+            var unlocked = new GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel(
+                new("map-ach", "Steam live title", "Steam live condition", "", "", true, DateTimeOffset.Parse("2026-12-18T12:00:00Z")), "Общее руководство")
+            { ScreenshotUris = ["avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg"] };
+            steam.Achievements.Add(unlocked); steam.IsSignedIn = true;
+            var mapWindow = new InteractiveMapWindow(store, "gta3-de", directory, directory, steam);
+            mapWindow.Show(); Dispatcher.UIThread.RunJobs();
+            var mapView = mapWindow.GetVisualDescendants().OfType<MapView>().Single();
+            check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Completed, "Map uses signed-in Steam progress");
+            var list = mapWindow.GetVisualDescendants().OfType<ListBox>().Single();
+            list.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
+            var achievementCard = mapWindow.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+            check(ReferenceEquals(achievementCard.DataContext, unlocked) &&
+                achievementCard.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == "Описание автора карты") &&
+                achievementCard.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null),
+                "Map achievement opens shared Steam details with developer text and screenshots");
+            steam.IsSignedIn = false; Dispatcher.UIThread.RunJobs();
+            check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Unknown &&
+                achievementCard.DataContext is GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel { Definition.IsUnlocked: null },
+                "Sign-out updates open map achievement card and marker");
+            mapWindow.Close(); Dispatcher.UIThread.RunJobs();
+        }
         // A legacy user-installed map must not override a developer's missing-map state.
         string legacyDirectory = Path.Combine(directory, "Maps");
         Directory.CreateDirectory(legacyDirectory);

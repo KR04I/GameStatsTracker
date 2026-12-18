@@ -39,6 +39,24 @@ internal static class DevToolsChecks
             check(badTarget && File.ReadAllText(store.GetPath(1546970)) == before, "Invalid target does not overwrite file");
             store.Save(1546970, "ach01", "removed", statistic: null, updateStatistic: true);
             check(!store.Read(1546970).StatisticLinks.ContainsKey("ach01"), "Statistic unlink");
+            var definition = new SteamAchievement("bio-test", "Название Steam", "Условие Steam", "", "", true, DateTimeOffset.UtcNow);
+            store.Save(409710, "bio-test", "Руководство", ["GettoHigherGround"], screenshots: ["images/test.png"], definition: definition);
+            using (var stream = File.OpenRead(store.GetPath(409710))) catalog.Load(stream);
+            check(catalog.GetScreenshots(409710, "bio-test").Single() == "images/test.png" &&
+                catalog.GetDefinition(409710, "bio-test") is { Title: "Название Steam", IsUnlocked: null, UnlockedAt: null },
+                "Achievement media and metadata survive save without personal progress");
+            check(catalog.GetAchievementsForMission(409710, "GettoHigherGround").Single() == "bio-test", "BioShock quest achievement link");
+            store.Save(409710, "bio-test", "Обновлённое руководство");
+            check(store.Read(409710).Screenshots["bio-test"].Length == 1, "Guide edits preserve screenshots");
+            bool badMedia = false;
+            try { store.Save(409710, "bio-test", "bad", screenshots: ["images/../escape.png"]); }
+            catch (InvalidDataException) { badMedia = true; }
+            check(badMedia && store.Read(409710).Achievements["bio-test"] == "Обновлённое руководство", "Unsafe screenshot path rejected atomically");
+            string screenshotSource = Path.Combine(directory, "source.png");
+            File.WriteAllBytes(screenshotSource, MapChecks.Png);
+            string importedScreenshot = store.ImportScreenshot(screenshotSource);
+            check(AchievementGuideCatalog.IsScreenshotPath(importedScreenshot) &&
+                File.ReadAllBytes(Path.Combine(directory, importedScreenshot)).SequenceEqual(MapChecks.Png), "Developer screenshot imported as local packaged resource");
             File.WriteAllText(store.GetPath(1546970), "invalid json", Encoding.UTF8);
             bool rejected = false;
             try { store.Save(1546970, "ach01", "must not overwrite"); }
@@ -50,6 +68,12 @@ internal static class DevToolsChecks
             if (Directory.Exists(directory))
             {
                 foreach (string file in Directory.GetFiles(directory)) File.Delete(file);
+                string imageDirectory = Path.Combine(directory, "images");
+                if (Directory.Exists(imageDirectory))
+                {
+                    foreach (string file in Directory.GetFiles(imageDirectory)) File.Delete(file);
+                    Directory.Delete(imageDirectory);
+                }
                 Directory.Delete(directory);
             }
         }

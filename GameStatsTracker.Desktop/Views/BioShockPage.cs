@@ -97,7 +97,7 @@ public sealed class BioShockPage : UserControl, IDisposable
             if (_quests is not null) { _quests.Activate(); return; }
             try
             {
-                _quests = new(_states, QuestEntries(), true);
+                _quests = new(_states, QuestEntries(), true, _steam);
                 _quests.Closed += (_, _) => _quests = null; ShowChild(_quests);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _source.Text = ex.Message; }

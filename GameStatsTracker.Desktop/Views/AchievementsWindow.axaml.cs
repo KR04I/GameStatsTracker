@@ -11,6 +11,10 @@ public partial class AchievementsWindow : Window
     private void OpenAchievement(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: SteamAchievementViewModel achievement })
-            _ = new AchievementDetailsWindow { DataContext = achievement }.ShowDialog(this);
+        {
+            var detail = new AchievementDetailsWindow { DataContext = achievement };
+            if (DataContext is SteamViewModel steam) detail.Follow(steam);
+            _ = detail.ShowDialog(this);
+        }
     }
 }

@@ -8,6 +8,8 @@ public sealed record AchievementGuideDocument(int AppId, Dictionary<string, stri
 {
     public Dictionary<string, string[]> MissionLinks { get; init; } = [];
     public Dictionary<string, AchievementStatisticBinding> StatisticLinks { get; init; } = [];
+    public Dictionary<string, SteamAchievement> Definitions { get; init; } = [];
+    public Dictionary<string, string[]> Screenshots { get; init; } = [];
 }
 
 // Developer-authored content. Keys are stable Steam API names, not localized titles or list positions.
@@ -16,6 +18,25 @@ public sealed class AchievementGuideCatalog
     private readonly Dictionary<int, Dictionary<string, string>> _games = [];
     private readonly Dictionary<int, Dictionary<string, string[]>> _links = [];
     private readonly Dictionary<int, Dictionary<string, AchievementStatisticBinding>> _statistics = [];
+    private readonly Dictionary<int, AchievementGuideDocument> _documents = [];
+
+    public static bool IsScreenshotPath(string path) => path is { Length: < 180 } &&
+        path.StartsWith("images/", StringComparison.Ordinal) && path.Split('/').Length == 2 &&
+        path[7..].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') &&
+        new[] { ".png", ".jpg", ".jpeg", ".webp" }.Contains(Path.GetExtension(path).ToLowerInvariant());
+
+    public static void ValidateMedia(AchievementGuideDocument document)
+    {
+        if (document.Screenshots is null || document.Definitions is null || document.Screenshots.Any(p =>
+            string.IsNullOrWhiteSpace(p.Key) || p.Value is null || p.Value.Length > 20 || p.Value.Any(s => s is null || !IsScreenshotPath(s))))
+            throw new InvalidDataException("Некорректные скриншоты руководства.");
+        if (document.Definitions.Any(p => p.Value is null || p.Key != p.Value.Id || string.IsNullOrWhiteSpace(p.Key) ||
+            p.Value.IsUnlocked is not null || p.Value.UnlockedAt is not null))
+            throw new InvalidDataException("Каталог разработчика не должен содержать личный прогресс Steam.");
+    }
+
+    public SteamAchievement? GetDefinition(int appId, string id) => _documents.GetValueOrDefault(appId)?.Definitions.GetValueOrDefault(id);
+    public IReadOnlyList<string> GetScreenshots(int appId, string id) => _documents.GetValueOrDefault(appId)?.Screenshots.GetValueOrDefault(id) ?? [];
 
     public static void ValidateStatistics(AchievementGuideDocument document)
     {
@@ -37,6 +58,8 @@ public sealed class AchievementGuideCatalog
             document.MissionLinks is null || document.MissionLinks.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is null || p.Value.Any(string.IsNullOrWhiteSpace)))
             throw new InvalidDataException("Некорректный каталог описаний достижений.");
         ValidateStatistics(document);
+        ValidateMedia(document);
+        _documents[document.AppId] = document;
         _statistics[document.AppId] = new(document.StatisticLinks, StringComparer.Ordinal);
         _games[document.AppId] = new(document.Achievements, StringComparer.Ordinal);
         _links[document.AppId] = document.MissionLinks ?? [];

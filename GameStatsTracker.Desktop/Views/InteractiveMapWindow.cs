@@ -40,6 +40,7 @@ public sealed class InteractiveMapWindow : Window
     private readonly ListBox _markers = new();
     private readonly CheckBox _hideCompleted = new() { Content = "Скрывать выполненные" };
     private readonly Dictionary<string, MarkerDetailsWindow> _cards = [];
+    private readonly Dictionary<string, AchievementDetailsWindow> _achievementCards = [];
     private MapProject? _project;
     private MapPreferences _preferences = new();
     private IReadOnlyList<InstalledMap> _installed = [];
@@ -88,6 +89,7 @@ public sealed class InteractiveMapWindow : Window
             if (_steam is not null) _steam.AchievementsChanged -= UpdateAchievementCards;
         };
         Reload(); UpdateState();
+        if (_steam is { IsSignedIn: true, IsBusy: false, Achievements.Count: 0 }) _ = _steam.InitializeAsync();
     }
 
     private void Reload(string? select = null)
@@ -137,15 +139,16 @@ public sealed class InteractiveMapWindow : Window
     }
     private void UpdateState()
     {
+        _map.SetAchievements(_steam is { IsSignedIn: true } ? _steam.Achievements.ToDictionary(a => (_steam.AppId, a.Definition.Id), a => a.Definition.IsUnlocked) : null);
         var snapshot = _states.Get(_gameId); _map.SetState(snapshot);
         _status.Text = snapshot is null ? "Нет актуальных данных игры" : $"{snapshot.Source}\n{snapshot.Message}";
         if (_project is not null)
         {
-            int bound = _project.Document.Markers.Count(m => m.Binding is not null);
-            int completed = _project.Document.Markers.Count(m => MarkerState.Resolve(_project.Document, m, snapshot) == GameObjectStatus.Completed);
-        int known = _project.Document.Markers.Count(m => m.Binding is not null &&
-            MarkerState.Resolve(_project.Document, m, snapshot) != GameObjectStatus.Unknown);
-        _progress.Text = snapshot?.Availability == StatisticsAvailability.Ready
+            int bound = _project.Document.Markers.Count(m => m.Binding is not null || m.Achievement is not null);
+            int completed = _project.Document.Markers.Count(m => _map.Resolve(m) == GameObjectStatus.Completed);
+        int known = _project.Document.Markers.Count(m => (m.Binding is not null || m.Achievement is not null) &&
+            _map.Resolve(m) != GameObjectStatus.Unknown);
+        _progress.Text = known > 0
             ? $"Выполнено {completed} / {bound}" + (known < bound ? $" · нет данных: {bound - known}" : "") : $"— / {bound}";
             foreach (var pair in _cards)
                 if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
@@ -153,11 +156,15 @@ public sealed class InteractiveMapWindow : Window
                     pair.Value.SetState(StateText(marker));
                     pair.Value.SetProgress(_project.Document, marker, snapshot);
                 }
+            foreach (var pair in _achievementCards)
+                if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
+                    pair.Value.DataContext = AchievementRow(marker);
         }
         FillMarkers();
     }
-    private string StateText(MapMarker marker) => marker.Binding is null ? "Справочный маркер (без синхронизации)" :
-        MarkerState.Text(MarkerState.Resolve(_project!.Document, marker, _states.Get(_gameId)));
+    private string StateText(MapMarker marker) => marker.Achievement is { } achievement
+        ? $"{achievement.Title} · Steam: {MarkerState.Text(_map.Resolve(marker))}"
+        : marker.Binding is null ? "Справочный маркер (без синхронизации)" : MarkerState.Text(_map.Resolve(marker));
     private void FillMarkers()
     {
         if (_project is null) return;
@@ -172,6 +179,16 @@ public sealed class InteractiveMapWindow : Window
     private void ShowCard(MapMarker marker)
     {
         if (_project is null) return;
+        if (marker.Achievement is not null)
+        {
+            if (_achievementCards.TryGetValue(marker.Id, out var opened)) { opened.Activate(); return; }
+            var detail = new AchievementDetailsWindow { DataContext = AchievementRow(marker) };
+            detail.SetMapDescription(_project, marker);
+            _achievementCards.Add(marker.Id, detail);
+            detail.Closed += (_, _) => _achievementCards.Remove(marker.Id);
+            detail.Show(this);
+            return;
+        }
         if (_cards.TryGetValue(marker.Id, out var existing)) { existing.Activate(); return; }
         try
         {
@@ -185,18 +202,33 @@ public sealed class InteractiveMapWindow : Window
     }
     private void SetAchievements(MarkerDetailsWindow card, MapMarker marker)
     {
-        if (_steam is null || _project is null || _gameId != GameStatsTracker.Games.Gta3De.Services.Gta3DeObjectCatalog.GameId) return;
+        if (_steam is null || _project is null) return;
         card.MissionContent = missionId => MissionAchievementsPanel.Create(_steam.GetMissionAchievements(missionId),
-            achievement => _ = new AchievementDetailsWindow { DataContext = achievement }.ShowDialog(card));
+            achievement =>
+            {
+                var detail = new AchievementDetailsWindow { DataContext = achievement }; detail.Follow(_steam);
+                _ = detail.ShowDialog(card);
+            });
+    }
+    private SteamAchievementViewModel AchievementRow(MapMarker marker)
+    {
+        var achievement = marker.Achievement!;
+        return _steam?.AppId == achievement.AppId ? _steam.GetAchievement(achievement.Id, achievement.Title, achievement.Description)
+            : new(new(achievement.Id, achievement.Title, achievement.Description, "", "", null, null));
     }
     private void UpdateAchievementCards()
     {
         if (_project is null || _closed) return;
+        UpdateState();
         foreach (var pair in _cards)
             if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
                 pair.Value.SetProgress(_project.Document, marker, _states.Get(_gameId));
     }
-    private void CloseCards() { foreach (var card in _cards.Values.ToArray()) card.Close(); _cards.Clear(); }
+    private void CloseCards()
+    {
+        foreach (var card in _cards.Values.ToArray()) card.Close(); _cards.Clear();
+        foreach (var card in _achievementCards.Values.ToArray()) card.Close(); _achievementCards.Clear();
+    }
     private void ChangedPreferences() { _map.Refresh(); FillMarkers(); SavePreferences(); }
     private void SavePreferences()
     {

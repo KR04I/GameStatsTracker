@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+        xmlns:views="using:GameStatsTracker.Desktop.Views"
         x:Class="GameStatsTracker.Desktop.Views.MissionsWindow"
         x:DataType="vm:MissionsViewModel"
         Title="Миссии — GTA III DE" Width="920" Height="720" MinWidth="760" MinHeight="480" Background="#101216">
@@ -34,6 +35,7 @@
                                                                     <StackPanel Grid.Column="1" Spacing="3">
                                                                         <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
                                                                         <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="11" TextWrapping="Wrap"/>
+                                                                        <views:AchievementScreenshots />
                                                                     </StackPanel>
                                                                 </Grid>
                                                             </DataTemplate>

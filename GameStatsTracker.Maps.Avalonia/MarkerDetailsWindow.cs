@@ -20,7 +20,7 @@ public sealed class MarkerDetailsWindow : Window
         _progress.Children.Clear();
         foreach (var (item, status) in MarkerState.Details(map, marker, snapshot))
         {
-            bool mission = item.Kind == "mission";
+            bool mission = item.Kind is "mission" or "quest";
             string text = status switch
             {
                 GameObjectStatus.Completed => mission ? "✓ Пройдено" : "✓ Собран / выполнен",

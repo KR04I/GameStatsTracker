@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using GameStatsTracker.Core.Steam;
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -27,6 +28,19 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private readonly int _appId;
     private string? _steamId;
     private bool _disposed;
+    private bool _reloadAccount;
+    private static event Action<SteamViewModel, string?>? AccountChanged;
+
+    private async void SharedAccountChanged(SteamViewModel sender, string? id)
+    {
+        if (ReferenceEquals(sender, this) || _disposed || !string.Equals(sender._accountPath, _accountPath, StringComparison.OrdinalIgnoreCase)) return;
+        SetAccount(id); ClearAchievements();
+        if (id is not null)
+        {
+            if (IsBusy) _reloadAccount = true;
+            else await InitializeAsync();
+        }
+    }
     [ObservableProperty] private string account = "Вход в Steam не выполнен";
     [ObservableProperty] private string status = "Войдите через Steam. Для загрузки достижений профиль и игровая информация должны быть открытыми.";
     [ObservableProperty] private string steamIdDisplay = "";
@@ -44,8 +58,30 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     public bool IsSignedOut => !IsSignedIn;
     public ObservableCollection<SteamAchievementViewModel> Achievements { get; } = [];
     public event Action? AchievementsChanged;
+    public int AppId => _appId;
     private GameStatsTracker.Games.Gta3De.Models.DetailedStatisticsSnapshot? _statistics;
     private readonly System.Collections.Generic.Dictionary<string, SteamAchievementViewModel> _missionPlaceholders = [];
+    private readonly System.Collections.Generic.Dictionary<string, SteamAchievement> _definitions = [];
+
+    partial void OnIsSignedInChanged(bool value) => AchievementsChanged?.Invoke();
+
+    public SteamAchievementViewModel GetAchievement(string id, string? title = null, string? description = null)
+    {
+        if (IsSignedIn && Achievements.FirstOrDefault(a => a.Definition.Id == id) is { } live) return live;
+        var definition = _definitions.GetValueOrDefault(id) ?? _guides.GetDefinition(_appId, id) ??
+            new SteamAchievement(id, title ?? id, description ?? "Условие Steam пока не загружено.", "", "", null, null);
+        // Metadata may survive logout; personal progress must never survive it.
+        if (!_missionPlaceholders.TryGetValue(id, out var row) || row.Definition != definition)
+            _missionPlaceholders[id] = row = CreateRow(definition with { IsUnlocked = null, UnlockedAt = null });
+        ApplyStatistic(row);
+        return row;
+    }
+
+    private SteamAchievementViewModel CreateRow(SteamAchievement definition) => new(definition, _guides.GetDescription(_appId, definition.Id))
+    {
+        ScreenshotUris = _guides.GetScreenshots(_appId, definition.Id)
+            .Select(p => "avares://GameStatsTracker.Desktop/Assets/AchievementGuides/" + p).ToArray()
+    };
 
     public void ApplyStatistics(GameStatsTracker.Games.Gta3De.Models.DetailedStatisticsSnapshot snapshot)
     {
@@ -63,18 +99,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
 
     private SteamAchievementViewModel MissionPlaceholder(string id)
     {
-        if (!_missionPlaceholders.TryGetValue(id, out var row))
-        {
-            row = new(new(id, id, "Войдите в Steam и загрузите достижения для проверки статуса.", "", "", null, null), _guides.GetDescription(_appId, id));
-            _missionPlaceholders[id] = row;
-        }
-        ApplyStatistic(row);
-        return row;
+        return GetAchievement(id);
     }
     public System.Collections.Generic.IReadOnlyList<SteamAchievementViewModel> GetMissionAchievements(string missionId) =>
         _guides.GetAchievementsForMission(_appId, missionId)
-            .Select(id => Achievements.FirstOrDefault(a => a.Definition.Id == id) ??
-                MissionPlaceholder(id)).ToArray();
+            .Select(MissionPlaceholder).ToArray();
 
     public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null, int appId = SteamApiClient.Gta3AppId)
     {
@@ -101,6 +130,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { Status = "Не удалось прочитать сохранённый Steam ID. Войдите заново."; }
+        AccountChanged += SharedAccountChanged;
     }
 
     public Task InitializeAsync() => IsSignedIn ? LoadAchievementsAsync(false) : Task.CompletedTask;
@@ -151,6 +181,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             SetAccount(id);
             signedIn = true;
             ClearAchievements();
+            AccountChanged?.Invoke(this, id);
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_accountPath)!);
@@ -175,6 +206,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { Status = "Не удалось удалить сохранённый Steam ID. Проверьте доступ к файлу и повторите выход."; return; }
         SetAccount(null); ClearAchievements();
+        AccountChanged?.Invoke(this, null);
         Status = "Вы вышли из аккаунта в приложении. Сеанс Steam в браузере не изменён.";
     }
 
@@ -198,18 +230,23 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         if (!CanRefresh()) return;
         IsBusy = true;
         Status = "Загрузка достижений Steam…";
+        string? requestedAccount = _steamId;
         try
         {
             await RefreshProfileAsync();
+            if (requestedAccount is null || requestedAccount != _steamId) return;
             var data = forceRefresh
-                ? await _provider.RefreshAchievementsAsync(_steamId!, _appId, _lifetime.Token)
-                : await _provider.GetAchievementsAsync(_steamId!, _appId, _lifetime.Token);
-            if (_disposed) return;
+                ? await _provider.RefreshAchievementsAsync(requestedAccount, _appId, _lifetime.Token)
+                : await _provider.GetAchievementsAsync(requestedAccount, _appId, _lifetime.Token);
+            if (_disposed || requestedAccount != _steamId) return;
             var result = data.Value;
             ClearAchievements();
-            foreach (var achievement in result.Achievements)
+            foreach (var original in result.Achievements)
             {
-                var row = new SteamAchievementViewModel(achievement, _guides.GetDescription(_appId, achievement.Id));
+                var achievement = data.Availability == SteamDataAvailability.Available && !data.IsStale
+                    ? original : original with { IsUnlocked = null, UnlockedAt = null };
+                _definitions[achievement.Id] = achievement with { IsUnlocked = null, UnlockedAt = null };
+                var row = CreateRow(achievement);
                 ApplyStatistic(row);
                 Achievements.Add(row);
             }
@@ -231,7 +268,12 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException) { if (!_disposed) SetLoadError("Steam не ответил вовремя. Повторите обновление позже."); }
         catch (SteamCommunityException ex) { if (!_disposed) SetLoadError(ex.Message); }
         catch (Exception) { if (!_disposed) SetLoadError("Не удалось загрузить достижения Steam Community. Проверьте сеть и повторите позже."); }
-        finally { IsBusy = false; }
+        finally
+        {
+            IsBusy = false;
+            if (_reloadAccount && !_disposed)
+            { _reloadAccount = false; await InitializeAsync(); }
+        }
     }
 
     private void SetLoadError(string message) => Status = message + (Achievements.Count > 0 ? " Показаны ранее загруженные данные; текущий прогресс не подтверждён." : "");
@@ -262,6 +304,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true; _lifetime.Cancel(); if (_ownsHttp) _http.Dispose(); ClearAchievements();
+        AccountChanged -= SharedAccountChanged;
         Avatar?.Dispose(); Avatar = null;
     }
 }
@@ -292,12 +335,13 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
     }
     public SteamAchievement Definition { get; } = definition;
     public string Guide { get; } = guide ?? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
+    public System.Collections.Generic.IReadOnlyList<string> ScreenshotUris { get; init; } = [];
     [ObservableProperty] private Bitmap? icon;
-    public string Color => Definition.IsUnlocked == true ? "#75D99A" : "#8F96A3";
+    public string Color => Definition.IsUnlocked switch { true => "#75D99A", false => "#FF647C", _ => "#8F96A3" };
     public string UnlockStatus => Definition.IsUnlocked switch
     {
         true => Definition.UnlockedAt is { } time ? $"Получено {time.ToLocalTime():dd.MM.yyyy HH:mm:ss}" : "Получено · Steam не указал время",
         false => "Не получено",
-        null => "Статус неизвестен"
+        null => "Достижения не синхронизированы. Чтобы отслеживать достижения, войдите в ваш профиль Steam."
     };
 }

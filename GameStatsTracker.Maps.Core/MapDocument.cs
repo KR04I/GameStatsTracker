@@ -47,7 +47,14 @@ public sealed class MapMarker
     public double U { get; set; }
     public double V { get; set; }
     public List<string> Screenshots { get; set; } = [];
+    public string? Icon { get; set; }
+    public MapAchievement? Achievement { get; set; }
     public ProgressBinding? Binding { get; set; }
+}
+
+public sealed record MapAchievement(int AppId, string Id, string Title)
+{
+    public string Description { get; init; } = "";
 }
 
 public sealed record ProgressBinding(string Kind, string ObjectId, int CatalogVersion = 1)
@@ -81,8 +88,17 @@ public static class MapJson
 
 public static class MarkerState
 {
-    public static GameObjectStatus Resolve(MapDocument map, MapMarker marker, GameStateSnapshot? snapshot)
+    public static GameObjectStatus Resolve(MapDocument map, MapMarker marker, GameStateSnapshot? snapshot,
+        IReadOnlyDictionary<(int AppId, string Id), bool?>? achievements = null)
     {
+        // A linked Steam achievement is authoritative; never infer it from save-game progress.
+        if (marker.Achievement is { } achievement)
+            return achievements?.GetValueOrDefault((achievement.AppId, achievement.Id)) switch
+            {
+                true => GameObjectStatus.Completed,
+                false => GameObjectStatus.Available,
+                _ => GameObjectStatus.Unknown
+            };
         if (marker.Binding is not { } binding || snapshot is null || snapshot.GameId != map.GameId ||
             snapshot.Availability != StatisticsAvailability.Ready || binding.CatalogVersion != snapshot.CatalogVersion)
             return GameObjectStatus.Unknown;

@@ -47,6 +47,12 @@ public static partial class MapValidation
                 marker.Screenshots is null || marker.Screenshots.Count > 20)
                 Fail("Некорректный маркер: ID, категория, координаты, текст или изображения.");
             foreach (var image in marker.Screenshots!) RequireAsset(project, image);
+            if (marker.Icon is not null) RequireAsset(project, marker.Icon);
+            if (marker.Achievement is { } achievement && (achievement.AppId <= 0 ||
+                string.IsNullOrWhiteSpace(achievement.Id) || achievement.Id.Length > 160 ||
+                string.IsNullOrWhiteSpace(achievement.Title) || achievement.Title.Length > 200 ||
+                achievement.Description is null || achievement.Description.Length > 20000))
+                Fail("Некорректная привязка достижения Steam.");
             if (marker.Binding is { } binding &&
                 (binding.Kind is null || !IdPattern().IsMatch(binding.Kind) || string.IsNullOrWhiteSpace(binding.ObjectId) ||
                  binding.ObjectId.Length > 160 || binding.CatalogVersion < 1 || !bindings.Add(new(binding.Kind, binding.ObjectId))))

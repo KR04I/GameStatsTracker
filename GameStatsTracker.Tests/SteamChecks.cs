@@ -37,7 +37,7 @@ internal static class SteamChecks
         var row = new GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel(first);
         check(row.Color == "#75D99A" && row.UnlockStatus.Contains(first.UnlockedAt!.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")), "Achievement UI local timestamp and color");
         var locked = new GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel(result.Achievements[1]);
-        check(locked.Color == "#8F96A3" && locked.UnlockStatus == "Не получено", "Locked achievement UI");
+        check(locked.Color == "#FF647C" && locked.UnlockStatus == "Не получено", "Locked achievement UI");
         int calls = handler.Calls;
         var anonymous = await api.GetAchievementsAsync(key, null);
         check(handler.Calls == calls + 1 && anonymous.Achievements.All(a => a.IsUnlocked is null), "Anonymous catalogue must not request player stats");
