@@ -70,7 +70,7 @@ internal static class BioShockRuntimeChecks
         foreach (var pair in catalog.Where(p => progress.Diaries.CollectedClasses.Contains(p.Value))) Console.WriteLine($"  {pair.Key}: {pair.Value}");
         check(progress.Quests is not null, "BioShock live quest map validated");
         // Report a comparison, not assume that the newest file is the current session.
-        var save = BioShockDiagnostics.ReadLatestSave();
+        var save = BioShockSaveLocator.ReadLatestSave();
         if (save is not null)
         {
             try

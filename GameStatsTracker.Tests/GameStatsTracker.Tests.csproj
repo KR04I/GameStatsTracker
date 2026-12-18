@@ -8,8 +8,11 @@
   <ItemGroup>
     <ProjectReference Include="../GameStatsTracker.Games.Gta3De/GameStatsTracker.Games.Gta3De.csproj" />
     <ProjectReference Include="../GameStatsTracker.Maps.Core/GameStatsTracker.Maps.Core.csproj" />
-    <ProjectReference Include="../GST-DevTools/GST-DevTools.csproj" />
+
     <ProjectReference Include="../GameStatsTracker.Desktop/GameStatsTracker.Desktop.csproj" />
+    <ProjectReference Include="../Modules/Gta3De/GST.Gta3De.csproj" />
+    <ProjectReference Include="../Modules/BioShock/GST.BioShock.csproj" />
+
     <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
   </ItemGroup>
 </Project>

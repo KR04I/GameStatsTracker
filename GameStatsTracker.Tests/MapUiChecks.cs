@@ -6,7 +6,9 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GameStatsTracker.Core.Statistics;
+#if GST_INTEGRATION
 using GameStatsTracker.DevTools;
+#endif
 using GameStatsTracker.Maps.Avalonia;
 using GameStatsTracker.Maps.Core;
 using GameStatsTracker.Desktop.Views;
@@ -88,14 +90,18 @@ internal static class MapUiChecks
         window.MouseMove(new Point(imagePoint.X + 40, imagePoint.Y));
         window.MouseUp(new Point(imagePoint.X + 40, imagePoint.Y), MouseButton.Left);
         check(imageMoves == 1, "Viewer does not move image layers");
+#if GST_INTEGRATION
         var session = new EditorSession(); session.Open(project.Clone());
         session.Change(p => p.Document.ImageLayers[1].U = -0.5);
         session.Undo(); check(session.Project!.Document.ImageLayers[1].U == 1.02, "Image move undo");
         session.Redo(); check(session.Project!.Document.ImageLayers[1].U == -0.5, "Image move redo");
+#endif
         string layerPath = Path.Combine(Path.GetTempPath(), "layers-" + Guid.NewGuid().ToString("N") + ".gstmap");
         try
         {
-            MapPackage.Save(layerPath, session.Project!);
+            var moved = project.Clone();
+            moved.Document.ImageLayers[1].U = -0.5;
+            MapPackage.Save(layerPath, moved);
             var restored = MapPackage.Load(layerPath);
             check(restored.Document.ImageLayers.Count == 2 && restored.Document.ImageLayers[1].U == -0.5 &&
                 restored.GetAsset("assets/second.png").SequenceEqual(MapChecks.Png), "Image layers and assets package roundtrip");
@@ -107,12 +113,17 @@ internal static class MapUiChecks
         finally { if (File.Exists(layerPath)) File.Delete(layerPath); }
         window.Close(); view.Dispose();
 
+#if GST_INTEGRATION
+        ProjectRegistry.Load("Modules/BioShock/Project/game.gstproj");
+        ProjectRegistry.Load("Modules/Gta3De/Project/game.gstproj");
         var editor = new EditorWindow(); editor.Show(); Dispatcher.UIThread.RunJobs();
         check(editor.FindControl<TextBox>("GameId")?.Text == "gta3-de" && editor.FindControl<ComboBox>("CatalogObjects")?.ItemCount > 200,
             "Editor XAML/catalog initialization");
         editor.FindControl<TextBox>("GameId")!.Text = GameStatsTracker.Games.BioShock.BioShockGame.Id;
         Dispatcher.UIThread.RunJobs();
-        check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount == 122, "Editor switches to BioShock diary catalog immediately");
+        var bindings = editor.FindControl<ComboBox>("CatalogObjects")!.Items.Cast<string>().ToArray();
+        check(bindings.Count(s => s.Contains("[audio-diary/")) == 122 && bindings.Any(s => s.Contains("[quest/GoToMedical]")) &&
+            !bindings.Any(s => s.Contains("[achievement/") || s.Contains("[mission/")), "Editor switches to the BioShock diary and quest bindings immediately");
         editor.FindControl<TextBox>("CatalogSearch")!.Text = "diary-002";
         Dispatcher.UIThread.RunJobs();
         check(editor.FindControl<ComboBox>("CatalogObjects")!.ItemCount == 1 &&
@@ -143,6 +154,7 @@ internal static class MapUiChecks
         legacyGuideEditor.Close(); Dispatcher.UIThread.RunJobs();
         editor.OpenProject(MapChecks.Project());
         editor.Close(); Dispatcher.UIThread.RunJobs();
+#endif
         var card = new MarkerDetailsWindow(project, marker, "Тест"); card.Show(); Dispatcher.UIThread.RunJobs(); card.Close();
         check(true, "Marker details screenshot decoding");
         var objectCatalog = GameStatsTracker.Games.Gta3De.Services.Gta3DeObjectCatalog.Create();
@@ -204,11 +216,11 @@ internal static class MapUiChecks
         achievementProject.Document.Markers[0].Achievement = new(1546970, "map-ach", "Название Steam") { Description = "Условие Steam" };
         achievementProject.Document.Markers[0].Description = "Описание автора карты";
         catalog.Publish(achievementProject);
-        using (var steam = new GameStatsTracker.Desktop.ViewModels.SteamViewModel(storageDirectory: Path.Combine(directory, "steam")))
+        using (var steam = new GameStatsTracker.Desktop.ViewModels.SteamViewModel(storageDirectory: Path.Combine(directory, "steam"), appId: 1546970, gameDirectory: "Modules/Gta3De/Project", gameId: "gta3-de"))
         {
             var unlocked = new GameStatsTracker.Desktop.ViewModels.SteamAchievementViewModel(
                 new("MAP-ACH", "Steam live title", "Steam live condition", "", "", true, DateTimeOffset.Parse("2026-12-18T12:00:00Z")), "Общее руководство")
-            { ScreenshotUris = ["avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg"] };
+            { ScreenshotAssets = [File.ReadAllBytes("Modules/Gta3De/Project/cover.jpg")] };
             steam.Achievements.Add(unlocked); steam.IsSignedIn = true;
             var mapWindow = new InteractiveMapWindow(store, "gta3-de", directory, directory, steam);
             mapWindow.Show(); Dispatcher.UIThread.RunJobs();

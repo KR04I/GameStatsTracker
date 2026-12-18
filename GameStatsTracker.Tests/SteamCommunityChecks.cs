@@ -137,12 +137,12 @@ internal static class SteamCommunityChecks
             Directory.CreateDirectory(vmDirectory);
             File.WriteAllText(Path.Combine(vmDirectory, "steam-account.json"), System.Text.Json.JsonSerializer.Serialize(Id));
             var fake = new FixedProvider(profile, parsed);
-            using var vm = new SteamViewModel(fake, vmDirectory, imageHttp);
+            using var vm = new SteamViewModel(fake, vmDirectory, imageHttp, 1546970);
             check(vm.IsSignedIn && vm.RefreshCommand.CanExecute(null), "Saved account ready to auto-load without API key");
             await vm.InitializeAsync();
             check(vm.Account == profile.Nickname && vm.Avatar is not null && vm.Achievements.Count == 4, "Saved account auto-loads profile, avatar, achievements");
             check(vm.Achievements[0].Icon is not null && vm.SteamIdDisplay == Id, "Community achievement icon decoded");
-            using (var cachedVm = new SteamViewModel(restored, vmDirectory, imageHttp))
+            using (var cachedVm = new SteamViewModel(restored, vmDirectory, imageHttp, 1546970))
             {
                 handler.Respond = request => Xml(request.RequestUri!.AbsolutePath.Contains("/stats/")
                     ? (request.RequestUri.Query.Contains("refresh=") ? Achievements.Replace("closed=\"0\"", "closed=\"1\"") : Achievements)

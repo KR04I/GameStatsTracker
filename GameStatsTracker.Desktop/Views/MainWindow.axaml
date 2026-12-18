@@ -56,21 +56,9 @@
                         Background="#292E38"
                         Foreground="#FFFFFF"/>
 
-					<Button
-                        Content="◆   Достижения"
-                        Command="{Binding ShowAchievementsCommand}"
-                        HorizontalContentAlignment="Left"
-                        Padding="14"
-                        Background="Transparent"
-                        Foreground="#AEB4C0"/>
-
-					<Button
-                        Content="⚙   Настройки"
-                        HorizontalContentAlignment="Left"
-                        Padding="14"
-                        Background="Transparent"
-                        Foreground="#AEB4C0"/>
-
+                    <Button Content="Из файла .gstgame" Click="ImportClick" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Content="Обновить каталог" Command="{Binding RefreshCommand}" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
+                    <Button Content="Достижения" Command="{Binding ShowAchievementsCommand}" IsVisible="{Binding HasSteam}"/>
 					<Button
                         Content="▤   Логи"
                         Command="{Binding ShowLogsCommand}"
@@ -81,7 +69,7 @@
 
 				</StackPanel>
 
-                <StackPanel Grid.Row="3" Spacing="8">
+                <StackPanel Grid.Row="3" Spacing="8" IsVisible="{Binding HasSteam}">
                     <TextBlock Text="Steam" Foreground="White" FontWeight="SemiBold"/>
                     <Image Source="{Binding Steam.Avatar}" Width="48" Height="48" HorizontalAlignment="Left" IsVisible="{Binding Steam.IsSignedIn}"/>
                     <TextBlock Text="{Binding Steam.Account}" FontSize="11" Foreground="#AEB4C0" TextWrapping="Wrap"/>
@@ -130,398 +118,49 @@
 
 					</StackPanel>
 
-					<!-- Список игр -->
-					<ItemsControl
-                        ItemsSource="{Binding Games}">
-
-						<ItemsControl.ItemsPanel>
-							<ItemsPanelTemplate>
-								<WrapPanel
-                                    Orientation="Horizontal"
-                                    ItemWidth="280"
-                                    ItemHeight="410"/>
-							</ItemsPanelTemplate>
-						</ItemsControl.ItemsPanel>
-
-						<ItemsControl.ItemTemplate>
-							<DataTemplate
-                                x:DataType="vm:GameItemViewModel">
-
-								<Button
-                                    Command="{Binding OpenCommand}"
-                                    Margin="0,0,20,20"
-                                    Padding="0"
-                                    Background="Transparent"
-                                    BorderThickness="0"
-                                    HorizontalContentAlignment="Stretch"
-                                    VerticalContentAlignment="Stretch">
-
-									<Border
-                                        Width="260"
-                                        Height="390"
-                                        Background="#1A1E26"
-                                        CornerRadius="16"
-                                        ClipToBounds="True">
-
-										<Grid
-                                            RowDefinitions="*,Auto">
-
-											<!-- Обложка -->
-											<Image
-                                                Grid.Row="0"
-                                                Source="{Binding ImageSource}"
-                                                Stretch="UniformToFill"/>
-
-											<!-- Подпись -->
-											<Border
-                                                Grid.Row="1"
-                                                Padding="18"
-                                                Background="#1A1E26">
-
-												<StackPanel
-                                                    Spacing="6">
-
-													<TextBlock
-                                                        Text="{Binding Title}"
-                                                        FontSize="18"
-                                                        FontWeight="Bold"
-                                                        Foreground="#FFFFFF"
-                                                        TextWrapping="Wrap"/>
-
-													<TextBlock
-                                                        Text="{Binding Edition}"
-                                                        FontSize="13"
-                                                        Foreground="#AEB4C0"/>
-
-													<TextBlock
-                                                        Text="{Binding Description}"
-                                                        Margin="0,5,0,0"
-                                                        FontSize="12"
-                                                        Foreground="#8F96A3"
-                                                        TextWrapping="Wrap"/>
-
-												</StackPanel>
-											</Border>
-
-										</Grid>
-									</Border>
-								</Button>
-
-							</DataTemplate>
-						</ItemsControl.ItemTemplate>
-					</ItemsControl>
-
-				</StackPanel>
-
-				<!-- Страница игры -->
-				<StackPanel
-                    IsVisible="{Binding IsGameDetailsPage}"
-                    Spacing="28">
-
-					<!-- Верхняя панель -->
-					<Grid
-                        ColumnDefinitions="Auto,*,Auto"
-                        ColumnSpacing="18">
-
-						<Button
-                            Grid.Column="0"
-                            Content="← Назад"
-                            Command="{Binding ShowGamesCommand}"
-                            Padding="16,9"
-                            Background="#292E38"
-                            Foreground="#FFFFFF"/>
-
-						<StackPanel
-                            Grid.Column="1"
-                            Spacing="4">
-
-							<TextBlock
-                                Text="{Binding SelectedGame.Title}"
-                                FontSize="28"
-                                FontWeight="Bold"
-                                Foreground="#FFFFFF"/>
-
-							<TextBlock
-                                Text="{Binding SelectedGame.Edition}"
-                                FontSize="15"
-                                Foreground="#AEB4C0"/>
-
-						</StackPanel>
-
-						<Button
-                            Grid.Column="2"
-                            Content="Обновить"
-                            Command="{Binding RefreshCommand}"
-                            Padding="16,9"
-                            Background="#4C6FFF"
-                            Foreground="#FFFFFF"/>
-
-					</Grid>
-
-					<!-- Карточка игры -->
-					<Border
-                        Background="#1A1E26"
-                        CornerRadius="16"
-                        Padding="26">
-
-						<Grid
-                            ColumnDefinitions="220,*"
-                            ColumnSpacing="26">
-
-							<Border
-                                Grid.Column="0"
-                                Width="200"
-                                Height="280"
-                                CornerRadius="12"
-                                ClipToBounds="True">
-
-								<Image
-                                    Source="{Binding SelectedGame.ImageSource}"
-                                    Stretch="UniformToFill"/>
-							</Border>
-
-							<StackPanel
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Spacing="12">
-
-								<TextBlock
-                                    Text="{Binding SelectedGame.Title}"
-                                    FontSize="30"
-                                    FontWeight="Bold"
-                                    Foreground="#FFFFFF"
-                                    TextWrapping="Wrap"/>
-
-								<TextBlock
-                                    Text="{Binding SelectedGame.Edition}"
-                                    FontSize="17"
-                                    Foreground="#AEB4C0"/>
-
-								<Border
-                                    Margin="0,12,0,0"
-                                    Padding="12,8"
-                                    HorizontalAlignment="Left"
-                                    Background="#242A34"
-                                    CornerRadius="8">
-
-									<TextBlock
-                                        Text="Сохранение будет подключено"
-                                        FontSize="12"
-                                        Foreground="#75D99A"/>
-								</Border>
-
-							</StackPanel>
-
-						</Grid>
-					</Border>
-
-					<!-- Статистика -->
-					<TextBlock
-                        Text="Игровая статистика"
-                        FontSize="21"
-                        FontWeight="SemiBold"
-                        Foreground="#FFFFFF"/>
-
-					<Grid
-                        ColumnDefinitions="*,*,*"
-                        ColumnSpacing="16">
-
-						<Border
-                            Grid.Column="0"
-                            Background="#1A1E26"
-                            CornerRadius="14"
-                            Padding="20">
-
-							<StackPanel
-                                Spacing="12">
-
-								<TextBlock
-                                    Text="$"
-                                    FontSize="26"
-                                    FontWeight="Bold"
-                                    Foreground="#75D99A"/>
-
-								<TextBlock
-                                    Text="Деньги"
-                                    FontSize="14"
-                                    Foreground="#AEB4C0"/>
-
-								<TextBlock
-                                    Text="{Binding MoneyDisplay}"
-                                    FontSize="28"
-                                    FontWeight="Bold"
-                                    Foreground="#FFFFFF"/>
-
-								<TextBlock
-                                    Text="{Binding MoneySource}"
-                                    FontSize="11"
-                                    Foreground="#626977"
-                                    TextWrapping="Wrap"/>
-
-								<TextBlock
-                                    Text="{Binding MoneyStatus}"
-                                    FontSize="10"
-                                    Foreground="#626977"/>
-
-							</StackPanel>
-						</Border>
-
-						<Border
-                            Grid.Column="1"
-                            Background="#1A1E26"
-                            CornerRadius="14"
-                            Padding="20">
-
-							<StackPanel
-                                Spacing="12">
-
-								<TextBlock
-                                    Text="X"
-                                    FontSize="26"
-                                    FontWeight="Bold"
-                                    Foreground="#FF647C"/>
-
-								<TextBlock
-                                    Text="Убито противников"
-                                    FontSize="14"
-                                    Foreground="#AEB4C0"/>
-
-								<TextBlock
-                                    Text="—"
-                                    FontSize="28"
-                                    FontWeight="Bold"
-                                    Foreground="#FFFFFF"/>
-
-							</StackPanel>
-						</Border>
-
-						<Border
-                            Grid.Column="2"
-                            Background="#1A1E26"
-                            CornerRadius="14"
-                            Padding="20">
-
-							<StackPanel
-                                Spacing="12">
-
-								<TextBlock
-                                    Text="★"
-                                    FontSize="26"
-                                    FontWeight="Bold"
-                                    Foreground="#FFD166"/>
-
-								<TextBlock
-                                    Text="Выполнено миссий"
-                                    FontSize="14"
-                                    Foreground="#AEB4C0"/>
-
-								<TextBlock
-                                    Text="{Binding Missions.Progress}"
-                                    FontSize="28"
-                                    FontWeight="Bold"
-                                    Foreground="#FFFFFF"/>
-
-							</StackPanel>
-						</Border>
-
-					</Grid>
-
-                    <Button Content="Подробная статистика" Command="{Binding ShowDetailedStatisticsCommand}"
-                            HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="White"/>
-					<Border Background="#1A1E26" CornerRadius="14" Padding="24">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="Спрятанные пакеты" FontSize="20" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                            <TextBlock Text="{Binding HiddenPackages.Progress}" FontSize="28" FontWeight="Bold" Foreground="#75D99A"/>
-                            <TextBlock Text="{Binding HiddenPackages.Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-                            <TextBlock Text="Пакеты: чтение памяти поддерживаемой GTA III DE каждые 250 мс, без модов. Когда игра закрыта — последний .sav. Деньги пока читаются только по сохранению." Foreground="#8F96A3" TextWrapping="Wrap"/>
-                            <Button Content="Показать все 100 пакетов" Command="{Binding ShowHiddenPackagesCommand}"
-                                    HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="#FFFFFF"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Background="#1A1E26" CornerRadius="14" Padding="24">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="Миссии" FontSize="21" FontWeight="SemiBold" Foreground="White"/>
-                            <TextBlock Text="{Binding Missions.Progress}" FontSize="20" Foreground="#75D99A"/>
-                            <TextBlock Text="{Binding Missions.Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-                            <TextBlock Text="Статусы берутся из игры. Серый — нет подтверждённых данных. Загрузка старого слота может уменьшить прогресс. Названия локализаций могут отличаться; оригинал указан рядом." Foreground="#8F96A3" TextWrapping="Wrap"/>
-                            <Button Content="Показать все миссии" Command="{Binding ShowMissionsCommand}"
-                                    HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="White"/>
-                        </StackPanel>
-                    </Border>
-					<!-- Интерактивная карта -->
-					<Border
-                        Background="#1A1E26"
-                        CornerRadius="14"
-                        Padding="24">
-
-						<StackPanel
-                            Spacing="14">
-
-							<TextBlock
-                                Text="Интерактивная карта"
-                                FontSize="20"
-                                FontWeight="SemiBold"
-                                Foreground="#FFFFFF"/>
-
-							<TextBlock
-                                Text="Спрятанные пакеты Grand Theft Auto III"
-                                FontSize="14"
-                                Foreground="#AEB4C0"/>
-
-							<TextBlock
-                                Text="Откройте карту с отметками всех 100 спрятанных пакетов. Отмечайте найденные пакеты для отслеживания прогресса."
-                                FontSize="14"
-                                Foreground="#8F96A3"
-                                TextWrapping="Wrap"/>
-
-							<Button
-                                Content="Открыть карту"
-                                Command="{Binding ShowInteractiveMapCommand}"
-                                HorizontalAlignment="Left"
-                                Padding="18,10"
-                                Background="#4C6FFF"
-                                Foreground="#FFFFFF"/>
-
-						</StackPanel>
-					</Border>
-
-					<!-- Steam -->
-					<Border
-                        Background="#1A1E26"
-                        CornerRadius="14"
-                        Padding="24">
-
-						<StackPanel
-                            Spacing="14">
-
-							<TextBlock
-								Text="Достижения"
-                                FontSize="20"
-                                FontWeight="SemiBold"
-                                Foreground="#FFFFFF"/>
-
-							<TextBlock
-								Text="Steam · Grand Theft Auto III — The Definitive Edition"
-                                FontSize="14"
-                                Foreground="#AEB4C0"/>
-
-							<TextBlock
-                                Text="{Binding Steam.Status}"
-                                TextWrapping="Wrap"
-                                FontSize="14"
-                                Foreground="#8F96A3"/>
-
-                            <TextBlock Text="Данные загружаются из Steam Community без API-ключа. Откройте профиль и «Доступ к игровой информации» для всех пользователей. Сохранённые данные доступны без сети и помечаются при неудачном обновлении." Foreground="#8F96A3" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Steam.Progress}" Foreground="#75D99A" FontSize="18"/>
-                            <Button Content="Показать все достижения" Command="{Binding ShowAchievementsCommand}"
-                                    HorizontalAlignment="Left" Padding="18,10" Background="#4C6FFF" Foreground="White"/>
-
-						</StackPanel>
-					</Border>
-
-				</StackPanel>
-
-				<ContentControl Content="{Binding BioShockContent}" IsVisible="{Binding IsBioShockPage}" />
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding Status}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                        <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsBusy}" Height="5"/>
+                        <Button Content="Отменить" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Games}" IsEnabled="{Binding !IsBusy}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GameItemViewModel">
+                                <Border Width="282" Margin="0,0,18,18" CornerRadius="14" ClipToBounds="True" Background="#1A1E26">
+                                    <StackPanel>
+                                        <Image Source="{Binding ImageSource}" Stretch="UniformToFill" Height="286"/>
+                                        <StackPanel Spacing="8" Margin="16">
+                                            <TextBlock Text="{Binding Title}" FontSize="18" Foreground="White" FontWeight="Bold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Edition}" Foreground="#AEB4C0"/>
+                                            <TextBlock Text="{Binding Description}" Foreground="#8DCEF5" TextWrapping="Wrap"/>
+                                            <WrapPanel>
+                                                <Button Content="{Binding ActionLabel}" Command="{Binding OpenCommand}" Background="#4C6FFF" Foreground="White" Margin="0,4,6,0"/>
+                                                <Button Content="Обновить" Command="{Binding InstallCommand}" IsVisible="{Binding HasUpdate}" Margin="0,4,6,0"/>
+                                                <Button Content="Удалить" Click="RemoveClick" IsVisible="{Binding IsInstalled}" Margin="0,4,6,0"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <StackPanel Spacing="12" IsVisible="{Binding IsGameDetailsPage}">
+                    <ItemsControl ItemsSource="{Binding Goals}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProgressBarModel">
+                                <StackPanel Width="280" Margin="0,0,16,8" Spacing="6">
+                                    <TextBlock Text="{Binding Caption}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="5" Foreground="#75D99A" Background="#292E38"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ContentControl Content="{Binding Browser}" HorizontalContentAlignment="Stretch"/>
+                    <ContentControl Content="{Binding GameContent}" HorizontalContentAlignment="Stretch"/>
+                </StackPanel>
                 <!-- Страница логов -->
 				<StackPanel
                     IsVisible="{Binding IsLogsPage}"

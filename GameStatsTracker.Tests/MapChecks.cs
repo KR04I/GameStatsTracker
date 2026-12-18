@@ -3,7 +3,9 @@ using System.Text;
 using System.Text.Json;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Games.Gta3De.Services;
+#if GST_INTEGRATION
 using GameStatsTracker.DevTools;
+#endif
 using GameStatsTracker.Maps.Core;
 
 internal static class MapChecks
@@ -177,6 +179,7 @@ internal static class MapChecks
             check(!preferences.Load("bob", "gta3-de", "test-city").HideCompleted && !preferences.Load("alice", "other", "test-city").HideCompleted &&
                 !preferences.Load("alice", "gta3-de", "other-map").HideCompleted, "Preferences not scoped by user/game/map");
 
+#if GST_INTEGRATION
             var session = new EditorSession(); session.Open(Project());
             check(!session.IsDirty, "Opened editor draft dirty");
             session.Change(p => p.Document.Markers[0].U = 0.8);
@@ -193,6 +196,7 @@ internal static class MapChecks
             session.MarkSaved(writing);
             check(session.IsDirty, "Background save must not mark newer edits as saved");
 
+#endif
             string libraryDir = Path.Combine(directory, "library"); var library = new MapLibrary(libraryDir);
             library.Import(package, "gta3-de");
             string secondFile = FilePath("second.gstmap"); MapPackage.Save(secondFile, Project("second-game")); library.Import(secondFile, "second-game");

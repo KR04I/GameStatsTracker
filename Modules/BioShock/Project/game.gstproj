@@ -1,0 +1,1209 @@
+{
+  "gameId": "bioshock-legacy",
+  "title": "BioShock",
+  "edition": "Legacy Edition",
+  "version": "1.0.0",
+  "steamAppId": 409710,
+  "catalog": {
+    "gameId": "bioshock-legacy",
+    "version": 1,
+    "objects": [
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-001",
+        "title": "Welcome to Rapture — New Year's Eve Alone",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-002",
+        "title": "Welcome to Rapture — Hole in Bathroom Wall",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-003",
+        "title": "Medical Pavilion — Released Today",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-004",
+        "title": "Medical Pavilion — ADAM's Changes",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-005",
+        "title": "Medical Pavilion — Higher Standards",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-006",
+        "title": "Medical Pavilion — Parasite Expectations",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-007",
+        "title": "Medical Pavilion — Limits of Imagination",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-008",
+        "title": "Medical Pavilion — Love for Science",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-009",
+        "title": "Medical Pavilion — Vandalism",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-010",
+        "title": "Medical Pavilion — Freezing Pipes",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-011",
+        "title": "Medical Pavilion — Surgery's Picasso",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-012",
+        "title": "Medical Pavilion — Enrage Trial",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-013",
+        "title": "Medical Pavilion — Useless Experiments",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-014",
+        "title": "Medical Pavilion — Testing Telekinesis",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-015",
+        "title": "Medical Pavilion — Plasmids Are the Paint",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-016",
+        "title": "Medical Pavilion — Symmetry",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-017",
+        "title": "Medical Pavilion — Aphrodite Walking",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-018",
+        "title": "Medical Pavilion — Not What She Wanted",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-019",
+        "title": "Medical Pavilion — Gatherer Vulnerability",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-020",
+        "title": "Neptune's Bounty — Bathysphere Keys",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-021",
+        "title": "Neptune's Bounty — Timmy H. Interrogation",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-022",
+        "title": "Neptune's Bounty — Fontaine Must Go",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-023",
+        "title": "Neptune's Bounty — Finding the Sea Slug",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-024",
+        "title": "Neptune's Bounty — Masha Come Home",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-025",
+        "title": "Neptune's Bounty — Picked Up Timmy H.",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-026",
+        "title": "Neptune's Bounty — Watch Fontaine",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-027",
+        "title": "Neptune's Bounty — Have My Badge",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-028",
+        "title": "Neptune's Bounty — ADAM Discovery",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-029",
+        "title": "Neptune's Bounty — Eden Leaking",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-030",
+        "title": "Neptune's Bounty — Fontaine's Smugglers",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-031",
+        "title": "Neptune's Bounty — Death Penalty in Rapture",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-032",
+        "title": "Neptune's Bounty — Meeting Ryan",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-033",
+        "title": "Neptune's Bounty — Smuggling Ring",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-034",
+        "title": "Neptune's Bounty — Working Late Again",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-035",
+        "title": "Neptune's Bounty — Rapture Changing",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-036",
+        "title": "Neptune's Bounty — Arresting Fontaine",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-037",
+        "title": "Neptune's Bounty — Saw Masha Today",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-038",
+        "title": "Neptune's Bounty — Putting the Screws On",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-039",
+        "title": "Smugglers' Hideout — Meeting Fontaine",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-040",
+        "title": "Smugglers' Hideout — Kraut Scientist",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-041",
+        "title": "Smugglers' Hideout — Offered a Deal",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-042",
+        "title": "Arcadia — Seeing Ghosts",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-043",
+        "title": "Arcadia — Big Night Out",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-044",
+        "title": "Arcadia — Mass Producing ADAM",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-045",
+        "title": "Arcadia — Arcadia Closed",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-046",
+        "title": "Arcadia — The Market Is Patient",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-047",
+        "title": "Arcadia — Offer a Better Product",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-048",
+        "title": "Arcadia — Early Tests Promising",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-049",
+        "title": "Arcadia — Heroes and Criminals",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-050",
+        "title": "Arcadia — Shouldn't Have Come",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-051",
+        "title": "Arcadia — The Saturnine",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-052",
+        "title": "Arcadia — What Won't They Steal?",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-053",
+        "title": "Arcadia — Teaching an Old Hound",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-054",
+        "title": "Arcadia — Lazarus Vector",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-055",
+        "title": "Arcadia — Lazarus Vector Formula",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-056",
+        "title": "Arcadia — Arcadia and Oxygen",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-057",
+        "title": "Arcadia — Maternal Instinct",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-058",
+        "title": "Farmer's Market — Bee Enzyme",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-059",
+        "title": "Farmer's Market — First Encounter",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-060",
+        "title": "Farmer's Market — Hatred",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-061",
+        "title": "Farmer's Market — Desperate Times",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-062",
+        "title": "Farmer's Market — Water in Wine",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-063",
+        "title": "Farmer's Market — ADAM Explained",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-064",
+        "title": "Farmer's Market — Functional Children",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-065",
+        "title": "Farmer's Market — Pulling Together",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-066",
+        "title": "Arcadia — The Great Chain",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-067",
+        "title": "Fort Frolic — Stood Up Again",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-068",
+        "title": "Fort Frolic — Musical Insult",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-069",
+        "title": "Fort Frolic — The Iceman Cometh",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-070",
+        "title": "Fort Frolic — Ryan's Stableboy",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-071",
+        "title": "Fort Frolic — Pregnancy",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-072",
+        "title": "Fort Frolic — It's All Grift",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-073",
+        "title": "Fort Frolic — The Doubters",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-074",
+        "title": "Fort Frolic — Come to the Record Store",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-075",
+        "title": "Fort Frolic — The Wild Bunny",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-076",
+        "title": "Fort Frolic — Artists' Feud",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-077",
+        "title": "Fort Frolic — Fancy Cigarettes",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-078",
+        "title": "Fort Frolic — Requiem for Andrew Ryan",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-079",
+        "title": "Fort Frolic — Fontaine's Army",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-080",
+        "title": "Fort Frolic — Guns Blazing",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-081",
+        "title": "Fort Frolic — Bump Culpepper?",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-082",
+        "title": "Hephaestus — Ryan Takes F Futuristics",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-083",
+        "title": "Hephaestus — Scoping the Gate",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-084",
+        "title": "Hephaestus — Stopping Ryan",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-085",
+        "title": "Hephaestus — Going to Heat Loss",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-086",
+        "title": "Hephaestus — A Man or a Parasite",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-087",
+        "title": "Hephaestus — Fontaine's Legacy",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-088",
+        "title": "Hephaestus — Getting a Break",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-089",
+        "title": "Hephaestus — Assassin",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-090",
+        "title": "Hephaestus — Kyburz Door Code",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-091",
+        "title": "Hephaestus — Genetic Arms Race",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-092",
+        "title": "Hephaestus — Impossible Anywhere Else",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-093",
+        "title": "Hephaestus — Running Short on R-34s",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-094",
+        "title": "Hephaestus — Device Almost Finished",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-095",
+        "title": "Hephaestus — The Dream",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-096",
+        "title": "Hephaestus — Great Chain Moves Slowly",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-097",
+        "title": "Hephaestus — Assembling the Bomb",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-098",
+        "title": "Hephaestus — Market Maintenance Code",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-099",
+        "title": "Rapture Central Control — The Vita-Chamber",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-100",
+        "title": "Rapture Central Control — Mind Control Test",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-101",
+        "title": "Rapture Central Control — Baby Status",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-102",
+        "title": "Olympus Heights — Mozart of Genetics",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-103",
+        "title": "Olympus Heights — Artist Woman",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-104",
+        "title": "Olympus Heights — Fontaine's Human Jukebox",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-105",
+        "title": "Olympus Heights — Mind Control Antidote",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-106",
+        "title": "Olympus Heights — Fontaine's Breakup",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-107",
+        "title": "Olympus Heights — Sad Saps",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-108",
+        "title": "Apollo Square — What's Happening Here?",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-109",
+        "title": "Apollo Square — Atlas Lives",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-110",
+        "title": "Apollo Square — Protection Bond",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-111",
+        "title": "Apollo Square — Meeting Atlas",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-112",
+        "title": "Apollo Square — The Longest Con",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-113",
+        "title": "Apollo Square — Today's Raid",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-114",
+        "title": "Point Prometheus — Changing Employers",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-115",
+        "title": "Point Prometheus — Extra Munitions",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-116",
+        "title": "Point Prometheus — Marketing Gold",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-117",
+        "title": "Point Prometheus — Why Just Girls?",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-118",
+        "title": "Point Prometheus — Missing Boots",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-119",
+        "title": "Point Prometheus — Protecting Little Ones",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-120",
+        "title": "Point Prometheus — Mistakes",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-121",
+        "title": "Point Prometheus — Protector Smell",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "audio-diary",
+        "objectId": "diary-122",
+        "title": "Point Prometheus — Cheap Son of a Bitch",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "quest",
+        "objectId": "GoToMedical",
+        "title": "GoToMedical",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_7",
+        "title": "Completed Welcome",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_20",
+        "title": "Defeated Dr. Steinman",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_22",
+        "title": "Defeated Peach Wilkins",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_55",
+        "title": "Defeated Atlas",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_24",
+        "title": "Restored the Forest",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_26",
+        "title": "Completed Cohen's Masterpiece",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_28",
+        "title": "Defeated Andrew Ryan",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_103",
+        "title": "Weapon Specialist",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_97",
+        "title": "Upgraded a Weapon",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_111",
+        "title": "Fully Researched Bouncer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_114",
+        "title": "Prolific Photographer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_118",
+        "title": "One Successful Hack",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_104",
+        "title": "Fully Researched Thug Splicer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_106",
+        "title": "Fully Researched Spider Splicer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_107",
+        "title": "Fully Researched Houdini Splicer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_105",
+        "title": "Fully Researched Gun Splicer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_108",
+        "title": "Fully Researched Nitro Splicer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_110",
+        "title": "Fully Researched Rosie",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_113",
+        "title": "Fully Researched Little Sister",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_116",
+        "title": "Quality Research Photo",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_119",
+        "title": "Hacked a Security Bot",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_121",
+        "title": "Hacked a Turret",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_120",
+        "title": "Hacked a Security Camera",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_122",
+        "title": "Hacked a Vending machine",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_123",
+        "title": "Hacked a Safe",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_129",
+        "title": "Ammo Inventor",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_133",
+        "title": "Seriously Good At This",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_125",
+        "title": "Basic Inventor",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_30",
+        "title": "Broke Fontaine's Mind Control",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_96",
+        "title": "Bought One Slot",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_117",
+        "title": "Researched a Splicer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_134",
+        "title": "Dealt with every Little Sister",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_72",
+        "title": "Maxed One Track",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_94",
+        "title": "Maxed All Tracks",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_98",
+        "title": "One Fully Upgraded Weapon",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_99",
+        "title": "Two Fully Upgraded Weapons",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_100",
+        "title": "Three Fully Upgraded Weapons",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_101",
+        "title": "Four Fully upgraded Weapons",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_102",
+        "title": "Five Fully Upgraded Weapons",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_135",
+        "title": "Became a Big Daddy",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_136",
+        "title": "Lucky Winner",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_137",
+        "title": "Irony",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_138",
+        "title": "Found Cohen's Room",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_139",
+        "title": "Toaster in the Tub",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_132",
+        "title": "Historian",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_124",
+        "title": "Skilled Hacker",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_130",
+        "title": "Little Sister Savior",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_128",
+        "title": "Avid Inventor",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_131",
+        "title": "Tonic Collector",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_115",
+        "title": "Research PhD",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_141",
+        "title": "Brass Balls",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_142",
+        "title": "I Chose the Impossible",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_143",
+        "title": "\"The ‘I’ in Team\" - Rescuer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_144",
+        "title": "\"The ‘I’ in Team\" – Expert",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_145",
+        "title": "\"The ‘I’ in Team\" – Collector",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_146",
+        "title": "\"The ‘I’ in Team\" – Pacifist",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_147",
+        "title": "\"A Shocking Turn of Events\" - Rescuer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_148",
+        "title": "\"A Shocking Turn of Events\" – Expert",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_149",
+        "title": "\"A Shocking Turn of Events\" – Collector",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_150",
+        "title": "\"A Shocking Turn of Events\" – Electrician",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_151",
+        "title": "\"Worlds of Hurt\" - Rescuer",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_152",
+        "title": "\"Worlds of Hurt\" – Expert",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_153",
+        "title": "\"Worlds of Hurt\" – Collector",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_154",
+        "title": "\"Worlds of Hurt\" – Tough Guy",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_200",
+        "title": "A Man Chooses",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_1156",
+        "title": "Black Box Recovery",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_1116",
+        "title": "Valedictorian",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ACHIEVEMENT_1155",
+        "title": "Brought a Wrench to a Gun Fight",
+        "trackingMode": "automatic"
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "sdkVersion": 1,
+  "runtime": {
+    "assembly": "GST.BioShock.dll",
+    "entryPoint": "GameStatsTracker.Desktop.Views.BioShockModule"
+  },
+  "capabilities": [
+    "maps",
+    "steam",
+    "save",
+    "live",
+    "missions"
+  ],
+  "sections": [
+    {
+      "kind": "audio-diary",
+      "title": "Аудиодневники"
+    },
+    {
+      "kind": "achievement",
+      "title": "Достижения Steam"
+    }
+  ],
+  "relationships": [
+    {
+      "source": "quest:GoToMedical",
+      "type": "Связано с достижением",
+      "target": "achievement:ACHIEVEMENT_7"
+    }
+  ],
+  "completion": [
+    {
+      "title": "Прогресс",
+      "groups": [
+        {
+          "title": "Аудиодневники",
+          "kind": "audio-diary"
+        }
+      ]
+    },
+    {
+      "title": "Steam",
+      "groups": [
+        {
+          "title": "Достижения из каталога",
+          "kind": "achievement"
+        }
+      ]
+    }
+  ]
+}

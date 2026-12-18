@@ -1,176 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Input;
+using Avalonia.Controls;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameStatsTracker.Core.Statistics;
-using GameStatsTracker.Desktop.Views;
-using GameStatsTracker.Games.Gta3De.Monitoring;
-using GameStatsTracker.Games.Gta3De.Services;
-using System;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Windows.Input;
+using GameStatsTracker.Packages;
+using GameStatsTracker.SDK;
 
 namespace GameStatsTracker.Desktop.ViewModels;
 
-public partial class MainWindowViewModel : ObservableObject, IDisposable
+public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    private readonly GameObjectStateStore _states = new();
-    private readonly Gta3DeStatisticsMonitor _monitor;
-    private HiddenPackagesWindow? _packagesWindow;
-    private MissionsWindow? _missionsWindow;
-    private DetailedStatisticsWindow? _detailedStatisticsWindow;
-    public DetailedStatisticsViewModel DetailedStatistics { get; } = new();
-    private AchievementsWindow? _achievementsWindow;
-    private InteractiveMapWindow? _mapWindow;
-    [ObservableProperty] private BioShockPage? bioShockContent;
-    [ObservableProperty] private bool isBioShockPage;
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(3) };
+    private readonly GameStore _store;
+    private DistributionCatalog _catalog = new(1, []);
+    private ModuleSession? _session;
+    private CancellationTokenSource? _operation;
     private bool _disposed;
-    public HiddenPackagesViewModel HiddenPackages { get; } = new();
-    public MissionsViewModel Missions { get; } = new();
-    public SteamViewModel Steam { get; } = new();
-
+    private readonly CancellationTokenSource _lifetime = new();
     [ObservableProperty] private bool isGamesPage = true;
     [ObservableProperty] private bool isGameDetailsPage;
     [ObservableProperty] private bool isLogsPage;
-    [ObservableProperty] private GameItemViewModel? selectedGame;
-    [ObservableProperty] private string moneyDisplay = "—";
-    [ObservableProperty] private string moneySource = "";
-    [ObservableProperty] private string moneyStatus = "";
+    [ObservableProperty] private Control? gameContent;
+    [ObservableProperty] private Views.ObjectBrowser? browser;
+    [ObservableProperty] private SteamViewModel? steam;
+    [ObservableProperty] private bool hasSteam;
+    [ObservableProperty] private string completion = "";
+    [ObservableProperty] private string status = "";
     [ObservableProperty] private string logsText = "";
-    public ObservableCollection<GameItemViewModel> Games { get; }
+    [ObservableProperty] private bool isBusy;
+    [ObservableProperty] private int percent;
+    public ObservableCollection<GameItemViewModel> Games { get; } = [];
+    public ObservableCollection<ProgressBarModel> Goals { get; } = [];
 
-    public MainWindowViewModel()
+    public MainWindowViewModel() : this(GameStore.Default(Http)) { }
+    public MainWindowViewModel(GameStore store)
     {
-        Steam.AchievementsChanged += UpdateMissionAchievements;
-        UpdateMissionAchievements();
-        _monitor = new(_states);
-        _monitor.DetailedStatisticsChanged += snapshot => OnUi(() => { DetailedStatistics.Apply(snapshot); Steam.ApplyStatistics(snapshot); });
-        _monitor.MissionsChanged += snapshot => OnUi(() => Missions.Apply(snapshot));
-        _monitor.MissionsUnavailable += message => OnUi(() => Missions.SetUnavailable(message));
-        _monitor.Log += message => OnUi(() => AppendLog(message));
-        _monitor.PackagesChanged += (snapshot, live) => OnUi(() => HiddenPackages.Apply(snapshot, live));
-        _monitor.PackagesUnavailable += error => OnUi(() => HiddenPackages.SetError(error));
-        _monitor.MoneyChanged += snapshot => OnUi(() =>
-        {
-            MoneyDisplay = snapshot.Success ? snapshot.Money!.Value.ToString("N0") : "—";
-            MoneySource = snapshot.Success ? $"По сохранению · {snapshot.Source}" : snapshot.Source;
-            MoneyStatus = snapshot.Success ? $"По сохранению · обновлено {DateTime.Now:HH:mm:ss} (не live)" : snapshot.Error ?? "Деньги не определены";
-        });
-        _monitor.MoneyError += error => OnUi(() => { MoneyDisplay = "—"; MoneySource = ""; MoneyStatus = error; });
-        Games = [new GameItemViewModel("Grand Theft Auto III", "Definitive Edition",
-            "Статистика игры и локальные интерактивные карты.",
-            "avares://GameStatsTracker.Desktop/Assets/gta3de-cover.jpg", OpenGame),
-            new GameItemViewModel("BioShock", "Legacy Edition", "Локация сохранения, достижения и карты Восторга.", "avares://GameStatsTracker.Desktop/Assets/Bioshock-le.jpg", OpenGame)];
+        _store = store;
+        try { _catalog = _store.Cached(); }
+        catch (Exception e) { AppendLog(e.Message); }
+        Reload();
     }
-
-    private void UpdateMissionAchievements()
+    public async Task InitializeAsync()
     {
-        foreach (var mission in Missions.Rows)
+        // Cached cards and installed trackers remain usable during a slow or unavailable feed request.
+        if (!_store.HasFeed) return;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        try
         {
-            mission.Achievements.Clear();
-            foreach (var achievement in Steam.GetMissionAchievements(mission.Definition.Id)) mission.Achievements.Add(achievement);
+            var updated = await _store.RefreshAsync(timeout.Token);
+            if (_disposed || IsBusy) return;
+            _catalog = updated;
+            Reload();
+            foreach (var release in updated.Games)
+            {
+                if (_disposed || IsBusy || timeout.IsCancellationRequested) return;
+                try
+                {
+                    var path = await _store.CoverAsync(release, timeout.Token);
+                    if (!_disposed && path is not null && release.CoverHash is { } hash) Games.FirstOrDefault(g => g.Id == release.GameId)?.SetCover(path, hash);
+                }
+                catch (Exception e) { AppendLog(e.Message); }
+            }
+        }
+        catch (Exception e)
+        {
+            if (!_disposed && !IsBusy) { AppendLog(e.Message); Status = "Локальная библиотека · " + e.Message; }
         }
     }
 
-    private void OnUi(Action action) => Dispatcher.UIThread.Post(() => { if (!_disposed) action(); });
-
-    [RelayCommand]
-    private void ShowGames() { IsBioShockPage = false; SelectedGame = null; IsGameDetailsPage = IsLogsPage = false; IsGamesPage = true; }
-    [RelayCommand]
-    private void ShowLogs() { IsBioShockPage = false; IsGamesPage = IsGameDetailsPage = false; IsLogsPage = true; }
-    [RelayCommand]
-    private void OpenGame(GameItemViewModel game)
+    private void Reload()
     {
-        if (game.Title == "BioShock")
+        foreach (var card in Games) card.ImageSource?.Dispose();
+        Games.Clear();
+        var installed = _store.Installed(AppendLog).ToDictionary(g => g.Project.GameId);
+        foreach (var release in _catalog.Games)
         {
-            BioShockContent ??= new BioShockPage(_states, ShowGames);
-            SelectedGame = game; IsGamesPage = IsLogsPage = IsGameDetailsPage = false; IsBioShockPage = true;
+            installed.Remove(release.GameId, out var game);
+            Games.Add(new(this, release, game, Path.Combine(_store.Root, "Catalog", release.CoverName)));
+        }
+        foreach (var game in installed.Values) Games.Add(new(this, null, game, null));
+        Status = Games.Count == 0 ? "Нет игр в каталоге. Подключите каталог или выберите локальный .gstgame." : $"Установлено: {Games.Count(c => c.IsInstalled)} из {Games.Count}";
+    }
+
+    private async Task Run(string message, Func<CancellationToken,Task> action)
+    {
+        if (_disposed || IsBusy) return;
+        ShowGames();
+        using var operation = new CancellationTokenSource();
+        _operation = operation;
+        IsBusy = true; Percent = 0; Status = message;
+        try
+        {
+            await action(operation.Token);
+            if (!_disposed) Reload();
+        }
+        catch (OperationCanceledException) { Status = operation.IsCancellationRequested ? "Операция отменена." : "Время ожидания истекло."; }
+        catch (Exception e) { Status = e.GetBaseException().Message; AppendLog(e.ToString()); }
+        finally { _operation = null; IsBusy = false; }
+    }
+
+    [RelayCommand] private void Cancel() => _operation?.Cancel();
+    [RelayCommand] private Task Refresh() => Run("Обновление каталога…", async token =>
+    {
+        var catalog = await _store.RefreshAsync(token);
+        foreach (var release in catalog.Games)
+        {
+            try { await _store.CoverAsync(release, token); }
+            catch (Exception e) when (!token.IsCancellationRequested) { AppendLog(e.Message); }
+        }
+        _catalog = catalog;
+    });
+
+    public Task ImportAsync(string path) => Run("Проверка пакета…", token => Task.Run(() => _store.Install(path, token), token));
+    internal Task Install(GameRelease release) => Run("Загрузка: " + release.Title, token =>
+    {
+        var progress = new Progress<int>(p => { if (_operation?.Token == token) Percent = p; });
+        return Task.Run(() => _store.InstallAsync(release, progress, token), token);
+    });
+    internal Task Remove(string id) => Run("Удаление трекера…", token => Task.Run(() => _store.Remove(id), token));
+
+    internal void Open(string id)
+    {
+        if (_disposed || IsBusy) return;
+        ShowGames();
+        string? version = null;
+        try
+        {
+            var game = _store.Read(id);
+            version = game.Project.Version;
+            game.Manifest.Validate(game.Directory);
+            var context = new GameContext(game.Project, game.Directory, _store.UserDirectory(id), new(), ShowGames, AppendLog);
+            _session = new(game, context);
+            context.States.Changed += Changed;
+            Steam = _session.Module.Steam;
+            Steam.AchievementsChanged += SteamChanged;
+            HasSteam = game.Project.SteamAppId is not null;
+            GameContent = _session.Module.Page;
+            if (game.Project.Runtime is not null || game.Project.Relationships.Length > 0)
+                Browser = new Views.ObjectBrowser(game.Project, Steam);
+            IsGamesPage = false; IsGameDetailsPage = true;
+            SteamChanged();
+            AppendLog("Открыта игра: " + game.Project.Title);
+        }
+        catch (Exception e)
+        {
+            ShowGames();
+            AppendLog(e.ToString());
+            string error = e.GetBaseException().Message;
+            try
+            {
+                if (version is not null && _store.FinishActivation(id, version, false))
+                {
+                    Reload();
+                    error = "Восстановлена предыдущая версия. Ошибка обновления: " + error;
+                }
+            }
+            catch (Exception rollback) { AppendLog(rollback.ToString()); error += " · " + rollback.Message; }
+            Status = error;
             return;
         }
-        IsBioShockPage = false;
-        SelectedGame = game; IsGamesPage = IsLogsPage = false; IsGameDetailsPage = true;
-        AppendLog($"Открыта игра: {game.Title} ({game.Edition})."); _monitor.Refresh();
-        if (Steam.RefreshCommand.CanExecute(null)) Steam.RefreshCommand.Execute(null);
+        try { _store.FinishActivation(id, version, true); }
+        catch (Exception e) { AppendLog(e.Message); }
     }
-    [RelayCommand] private void Refresh() => _monitor.Refresh();
-    [RelayCommand]
-    private void ShowDetailedStatistics()
+
+    private readonly Dictionary<string, bool?> _unlocks = new(StringComparer.OrdinalIgnoreCase);
+    private void SteamChanged()
     {
-        if (_detailedStatisticsWindow is not null) { _detailedStatisticsWindow.Activate(); return; }
-        _monitor.Start();
-        _detailedStatisticsWindow = new DetailedStatisticsWindow { DataContext = DetailedStatistics };
-        _detailedStatisticsWindow.Closed += (_, _) => _detailedStatisticsWindow = null;
-        _detailedStatisticsWindow.Show();
+        _unlocks.Clear();
+        if (Steam is { IsSignedIn: true } && Steam.AppId == _session?.Context.Project.SteamAppId)
+            foreach (var row in Steam.Achievements) _unlocks[row.Definition.Id] = row.Definition.IsUnlocked;
+        if (_session is { } session) Changed(session.Context.States.Get(session.Context.Project.GameId));
     }
-    [RelayCommand]
-    private void ShowAchievements()
+
+    private void Changed(GameStateSnapshot? snapshot)
     {
-        _monitor.Start();
-        if (_achievementsWindow is not null) { _achievementsWindow.Activate(); return; }
-        _achievementsWindow = new AchievementsWindow { DataContext = Steam };
-        _achievementsWindow.Closed += (_, _) => _achievementsWindow = null;
-        _achievementsWindow.Show();
-        if (Steam.RefreshCommand.CanExecute(null)) Steam.RefreshCommand.Execute(null);
+        if (!Dispatcher.UIThread.CheckAccess()) { Dispatcher.UIThread.Post(() => Changed(snapshot)); return; }
+        if (_session is null) return;
+        var p = _session.Context.Project;
+        if (!ReferenceEquals(snapshot, _session.Context.States.Get(p.GameId))) return;
+        Browser?.Update(snapshot, _unlocks);
+        var goals = p.Completion.SelectMany(profile => p.Evaluate(profile, snapshot, _unlocks)
+            .Select(group => new ProgressBarModel(profile.Title, group))).ToArray();
+        for (int i = 0; i < goals.Length; i++)
+        {
+            if (i == Goals.Count) Goals.Add(goals[i]);
+            else if (Goals[i] != goals[i]) Goals[i] = goals[i];
+        }
+        Completion = string.Join("\n", goals.Select(g => g.Caption));
     }
-    [RelayCommand]
-    private void ShowMissions()
+
+    [RelayCommand] private void ShowGames()
     {
-        if (_missionsWindow is not null) { _missionsWindow.Activate(); return; }
-        _monitor.Start();
-        _missionsWindow = new MissionsWindow { DataContext = Missions };
-        _missionsWindow.Closed += (_, _) => _missionsWindow = null;
-        _missionsWindow.Show();
+        if (Steam is not null) Steam.AchievementsChanged -= SteamChanged;
+        _unlocks.Clear();
+        Goals.Clear(); Completion = "";
+        Browser = null; GameContent = null; Steam = null; HasSteam = false;
+        if (_session is not null)
+        {
+            _session.Context.States.Changed -= Changed;
+            try { _session.Dispose(); }
+            catch (Exception ex) { AppendLog(ex.ToString()); }
+            finally { _session = null; }
+        }
+        IsGameDetailsPage = IsLogsPage = false; IsGamesPage = true;
     }
+    [RelayCommand] private void ShowLogs() { ShowGames(); IsGamesPage = false; IsLogsPage = true; }
+    [RelayCommand] private void ShowAchievements() => _session?.Module.ShowAchievements();
     [RelayCommand] private void ClearLogs() => LogsText = "";
-    [RelayCommand]
-    private void ShowInteractiveMap()
-    {
-        if (_mapWindow is not null) { _mapWindow.Activate(); return; }
-        _monitor.Start();
-        _mapWindow = new InteractiveMapWindow(_states, Gta3DeObjectCatalog.GameId, steam: Steam);
-        _mapWindow.Closed += (_, _) => _mapWindow = null;
-        _mapWindow.Show(); AppendLog("Открыта локальная интерактивная карта.");
-    }
-    [RelayCommand]
-    private void ShowHiddenPackages()
-    {
-        if (_packagesWindow is not null) { _packagesWindow.Activate(); return; }
-        _monitor.Start();
-        _packagesWindow = new HiddenPackagesWindow { DataContext = HiddenPackages };
-        _packagesWindow.Closed += (_, _) => _packagesWindow = null; _packagesWindow.Show();
-    }
+    private void AppendLog(string message) => LogsText += $"{DateTime.Now:HH:mm:ss} {message}{Environment.NewLine}";
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
-        _missionsWindow?.Close(); _achievementsWindow?.Close();
-        _detailedStatisticsWindow?.Close();
-        BioShockContent?.Dispose();
-        foreach (var game in Games) game.ImageSource?.Dispose();
+        _disposed = true; _lifetime.Cancel(); _lifetime.Dispose(); Cancel(); ShowGames();
+        foreach (var card in Games) card.ImageSource?.Dispose();
     }
-    private void AppendLog(string message) => LogsText += $"{DateTime.Now:HH:mm:ss.fff}  {message}{Environment.NewLine}";
 }
 
-public sealed class GameItemViewModel
+public sealed record ProgressBarModel(string Profile, GroupProgress Goal)
 {
-    private readonly Action<GameItemViewModel> _openAction;
-    public GameItemViewModel(string title, string edition, string description, string? imagePath, Action<GameItemViewModel> openAction)
+    public double Percent => Goal.Completed * 100.0 / Goal.Required;
+    public string Caption => $"{Profile} · {Goal.Title}: {Goal.Completed}/{Goal.Required}" +
+        (Goal.Completed == Goal.Required ? " · 100%" : Goal.Unknown > 0 ? $" · нет данных: {Goal.Unknown}" : $" · {Math.Floor(Percent)}%");
+}
+
+public sealed class GameItemViewModel : ObservableObject
+{
+    public GameItemViewModel(MainWindowViewModel owner, GameRelease? release, InstalledGame? installed, string? cache)
     {
-        Title = title; Edition = edition; Description = description; ImagePath = imagePath;
-        if (imagePath is not null)
-        {
-            using Stream stream = AssetLoader.Open(new Uri(imagePath));
-            ImageSource = new Bitmap(stream);
-        }
-        _openAction = openAction; OpenCommand = new RelayCommand(Open);
+        var p = installed?.Project;
+        Id = release?.GameId ?? p!.GameId;
+        Title = release?.Title ?? p!.Title;
+        Edition = release?.Edition ?? p!.Edition;
+        IsInstalled = installed is not null;
+        HasUpdate = p is not null && release is not null && Version.Parse(p.Version) < Version.Parse(release.Version);
+        Description = p is null ? $"Не установлен · {release!.Size / 1048576.0:F1} МБ" :
+            $"Установлено · {p.Version}" + (HasUpdate ? " → " + release!.Version : "");
+        var cover = installed is null ? cache : Path.Combine(installed.Directory, "cover.jpg");
+        var hash = installed is null ? release?.CoverHash : installed.Manifest.Files.GetValueOrDefault("cover.jpg");
+        if (hash is not null && File.Exists(cover)) SetCover(cover, hash);
+        InstallCommand = new AsyncRelayCommand(() => owner.Install(release!), () => release is not null);
+        OpenCommand = IsInstalled ? new RelayCommand(() => owner.Open(Id)) : InstallCommand;
+        RemoveCommand = new AsyncRelayCommand(() => owner.Remove(Id));
     }
+    public string Id { get; }
     public string Title { get; }
     public string Edition { get; }
     public string Description { get; }
-    public string? ImagePath { get; }
-    public Bitmap? ImageSource { get; }
+    public bool IsInstalled { get; }
+    public bool HasUpdate { get; }
+    public string ActionLabel => IsInstalled ? "Открыть" : "Установить";
+    public Bitmap? ImageSource { get; private set; }
+    public void SetCover(string path, string expectedHash)
+    {
+        if (ImageSource is not null) return;
+        try
+        {
+            using var image = File.OpenRead(path);
+            if (image.Length > 2_097_152 || Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(image)) != expectedHash) return;
+            image.Position = 0;
+            ImageSource = new Bitmap(image);
+            OnPropertyChanged(nameof(ImageSource));
+        }
+        catch (Exception) { /* Invalid thumbnail: leave the card usable. */ }
+    }
     public ICommand OpenCommand { get; }
-    private void Open() => _openAction(this);
+    public ICommand InstallCommand { get; }
+    public ICommand RemoveCommand { get; }
 }

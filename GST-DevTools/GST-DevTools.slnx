@@ -1,8 +1,0 @@
-<Solution>
-  <Project Path="GST-DevTools.csproj" />
-  <Project Path="../GameStatsTracker.Core/GameStatsTracker.Core.csproj" />
-  <Project Path="../GameStatsTracker.Maps.Core/GameStatsTracker.Maps.Core.csproj" />
-  <Project Path="../GameStatsTracker.Maps.Avalonia/GameStatsTracker.Maps.Avalonia.csproj" />
-  <Project Path="../GameStatsTracker.Games.Gta3De/GameStatsTracker.Games.Gta3De.csproj" />
-  <Project Path="../GameStatsTracker.Games.BioShock/GameStatsTracker.Games.BioShock.csproj" />
-</Solution>

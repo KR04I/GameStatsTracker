@@ -12,6 +12,7 @@ public sealed record GameStateSnapshot(
     IReadOnlyDictionary<GameObjectKey, GameObjectStatus> Objects)
 {
     public int CatalogVersion { get; init; } = 1;
+    public IReadOnlyDictionary<string,decimal?> Statistics { get; init; } = new Dictionary<string,decimal?>();
     public static GameStateSnapshot Create(string gameId, string sessionId, string source,
         StatisticsAvailability availability, string message,
         IEnumerable<KeyValuePair<GameObjectKey, GameObjectStatus>> objects) =>
@@ -36,6 +37,7 @@ public sealed class GameObjectStateStore
         // Take ownership of an immutable copy, including snapshots constructed by other adapters.
         var owned = snapshot with
         {
+            Statistics = new ReadOnlyDictionary<string,decimal?>(new Dictionary<string,decimal?>(snapshot.Statistics, StringComparer.Ordinal)),
             Objects = new ReadOnlyDictionary<GameObjectKey, GameObjectStatus>(snapshot.Objects.ToDictionary(p => p.Key, p => p.Value))
         };
         lock (_gate) _snapshots[snapshot.GameId] = owned;
@@ -45,6 +47,10 @@ public sealed class GameObjectStateStore
 
 public sealed record GameObjectDefinition(string Kind, string ObjectId, string Title)
 {
+    public string? Category { get; init; }
+    public string? Description { get; init; }
+    public string TrackingMode { get; init; } = "automatic";
+    public Dictionary<string, string>? Fields { get; init; }
     public IReadOnlyList<GameObjectDefinition>? Members { get; init; }
 }
 public sealed record GameObjectCatalog(string GameId, int Version, IReadOnlyList<GameObjectDefinition> Objects);

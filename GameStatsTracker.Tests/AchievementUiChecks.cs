@@ -13,7 +13,7 @@ internal static class AchievementUiChecks
     public static void Run(Action<bool, string> check)
     {
         var guides = new AchievementGuideCatalog();
-        using (var stream = AssetLoader.Open(new Uri("avares://GameStatsTracker.Desktop/Assets/AchievementGuides/1546970.json"))) guides.Load(stream);
+        using (var stream = File.OpenRead("Modules/Gta3De/Project/achievements.json")) guides.Load(stream);
         check(guides.GetDescription(1546970, "ach01").Contains("Мисти"), "Bundled Luigi achievement guide");
         check(guides.GetAchievementsForMission(1546970, "luigi-1").Contains("ach01"), "Bundled Luigi mission achievement link");
         check(guides.GetDescription(1546970, "ach03").Contains("пока не добавлено"), "Empty achievement guide fallback");
@@ -21,7 +21,7 @@ internal static class AchievementUiChecks
         check(guides.GetDescription(1546970, "future-id").Contains("пока не добавлено"), "Unknown achievement supports details fallback");
 
         string directory = Path.Combine(AppContext.BaseDirectory, "achievement-ui-" + Guid.NewGuid().ToString("N"));
-        using var vm = new SteamViewModel(storageDirectory: directory);
+        using var vm = new SteamViewModel(storageDirectory: directory, appId: 1546970);
         var achievement = new SteamAchievementViewModel(new("ach01", "First Day on the Job", "Complete Luigi's Girls", "", "", false, null), guides.GetDescription(1546970, "ach01"));
         achievement.ApplyStatistic(new("jumps", 20), 7, "live");
         check(achievement.StatisticPercent == 35 && achievement.StatisticProgress.StartsWith("7/20"), "7 of 20 is 35 percent");
@@ -66,7 +66,7 @@ internal static class AchievementUiChecks
         check(missions.GetVisualDescendants().OfType<Expander>().Any(), "Missions groups rendered in separate window");
         missions.Close();
 
-        using var mainVm = new MainWindowViewModel();
+        using var mainVm = new GtaPageModel(new(GameStatsTracker.SDK.GameProject.Read("Modules/Gta3De/Project/game.gstproj"), "Modules/Gta3De/Project", directory, new(), () => {}, _ => {}));
         var counterModel = new DetailedStatisticsViewModel();
         counterModel.Apply(new("Память игры · live", true,
             [new("gangs", "Убито членов банд", 100), new("weapons", "Убийства по оружию", null, "Источник не найден.")]));
@@ -112,13 +112,8 @@ internal static class AchievementUiChecks
         mapCard.SetProgress(project.Document, marker, null); Dispatcher.UIThread.RunJobs();
         check(mapCard.GetVisualDescendants().OfType<Button>().Count(b => b.DataContext == gotThis) == 1, "Map refresh preserves nested achievement without duplication");
         mapCard.Close();
-        var main = new MainWindow { DataContext = mainVm };
+        var main = new Avalonia.Controls.Window { Content = new GtaPage { DataContext = mainVm } };
         main.Show(); Dispatcher.UIThread.RunJobs();
-        var mainLogin = main.GetVisualDescendants().OfType<Button>().Single(b => b.Content?.ToString() == "Войти через Steam");
-        mainVm.Steam.IsSignedIn = true; Dispatcher.UIThread.RunJobs();
-        check(!mainLogin.IsVisible, "Sidebar hides login for signed-in account");
-        mainVm.Steam.IsSignedIn = false; Dispatcher.UIThread.RunJobs();
-        check(mainLogin.IsVisible, "Sidebar restores login for signed-out account");
         mainVm.ShowAchievementsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
         mainVm.ShowAchievementsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
         main.Close(); Dispatcher.UIThread.RunJobs();

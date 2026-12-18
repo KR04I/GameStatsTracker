@@ -1,16 +1,10 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
-
-  <ItemGroup>
-    <None Include="BundledMaps\**\*.gstmap" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Folder Include="Models\" />
-    <AvaloniaResource Include="Assets\**" />
-  </ItemGroup>
 
   <ItemGroup>
     <AvaloniaXaml Remove="App.axaml" />
@@ -26,27 +20,11 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.1" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
-    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
-      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
-      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
-    </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\GameStatsTracker.Core\GameStatsTracker.Core.csproj" />
-    <ProjectReference Include="..\GameStatsTracker.Games.BioShock\GameStatsTracker.Games.BioShock.csproj" />
-    <ProjectReference Include="..\GameStatsTracker.Games.Gta3De\GameStatsTracker.Games.Gta3De.csproj" />
-    <ProjectReference Include="..\GameStatsTracker.Maps.Core\GameStatsTracker.Maps.Core.csproj" />
-    <ProjectReference Include="..\GameStatsTracker.Maps.Avalonia\GameStatsTracker.Maps.Avalonia.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaResource Update="Assets\gta3de-cover.jpg">
-      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
-    </AvaloniaResource>
-  </ItemGroup>
-  <ItemGroup>
-    <AvaloniaResource Include="Assets\gta3de-cover.jpg" />
+    <ProjectReference Include="../GameStatsTracker.SDK.Avalonia/GameStatsTracker.SDK.Avalonia.csproj" />
+    <ProjectReference Include="../GameStatsTracker.Packages/GameStatsTracker.Packages.csproj" />
   </ItemGroup>
 </Project>

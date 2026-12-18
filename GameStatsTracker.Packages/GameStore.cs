@@ -1,0 +1,272 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using GameStatsTracker.SDK;
+
+namespace GameStatsTracker.Packages;
+
+public sealed record InstalledGame(string Directory, PackageManifest Manifest)
+{
+    public GameProject Project => Manifest.Project;
+}
+
+/// <summary>Trust is provisioned separately from the feed. Only signed manifests can select executable content.</summary>
+public sealed class GameStore(string root, string publicPem, string? feed, HttpClient http)
+{
+    public string Root { get; } = Path.GetFullPath(root);
+    private string Cache => Path.Combine(Root, "Catalog");
+    private string Games => Path.Combine(Root, "Games");
+    public bool HasFeed => !string.IsNullOrWhiteSpace(feed);
+
+    public static GameStore Default(HttpClient http)
+    {
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
+        var key = Path.Combine(AppContext.BaseDirectory, "publisher.pem");
+        string? feed = Environment.GetEnvironmentVariable("GST_FEED");
+        var config = Path.Combine(AppContext.BaseDirectory, "feed.txt");
+        if (feed is null && File.Exists(config)) feed = File.ReadAllText(config).Trim();
+#if DEBUG
+        key = Environment.GetEnvironmentVariable("GST_PUBLIC_KEY") ?? key;
+        string dev = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../artifacts"));
+        if (!File.Exists(key)) key = Path.Combine(dev, "publisher.pem");
+        if (feed is null && Directory.Exists(Path.Combine(dev, "feed"))) feed = Path.Combine(dev, "feed");
+#endif
+        return new(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http);
+    }
+
+    public string UserDirectory(string gameId)
+    {
+        GameProject.CheckIdentity(gameId, "1.0.0");
+        return Path.Combine(Root, "UserData", gameId);
+    }
+
+    private T Verify<T>(byte[] bytes)
+    {
+        if (string.IsNullOrWhiteSpace(publicPem)) throw new InvalidOperationException("Не настроен открытый ключ издателя publisher.pem.");
+        return SignedDocument.Verify<T>(bytes, publicPem);
+    }
+
+    private static void Commit(string path, byte[] data)
+    {
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try { File.WriteAllBytes(temp, data); File.Move(temp, path, true); }
+        finally { File.Delete(temp); }
+    }
+
+    private async Task Download(string file, Stream target, long limit, CancellationToken token, IProgress<int>? progress = null)
+    {
+        if (!HasFeed) throw new InvalidOperationException("Укажите адрес каталога в feed.txt.");
+        using var response = Path.IsPathFullyQualified(feed!) ? null : await http.GetAsync(
+            feed!.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? new Uri(feed.TrimEnd('/') + "/" + file)
+            : throw new InvalidDataException("Для каталога нужен HTTPS или локальная папка."), HttpCompletionOption.ResponseHeadersRead, token);
+        await using Stream stream = response is null ? File.OpenRead(Path.Combine(feed!, file)) :
+            await response.EnsureSuccessStatusCode().Content.ReadAsStreamAsync(token);
+        var buffer = new byte[81920];
+        long received = 0;
+        int previous = -1;
+        int n;
+        while ((n = await stream.ReadAsync(buffer, token)) > 0)
+        {
+            received += n;
+            if (received > limit) throw new InvalidDataException("Превышен размер загрузки.");
+            await target.WriteAsync(buffer.AsMemory(0, n), token);
+            int percent = (int)(100 * received / limit);
+            if (percent != previous) progress?.Report(previous = percent);
+        }
+    }
+
+    private DistributionCatalog ParseCatalog(byte[] data)
+    {
+        var catalog = Verify<DistributionCatalog>(data);
+        catalog.Validate();
+        return catalog;
+    }
+
+    public DistributionCatalog Cached()
+    {
+        var path = Path.Combine(Cache, "catalog.json");
+        return File.Exists(path) ? ParseCatalog(File.ReadAllBytes(path)) : new(1, []);
+    }
+
+    public async Task<DistributionCatalog> RefreshAsync(CancellationToken token)
+    {
+        using var data = new MemoryStream();
+        await Download("catalog.json", data, DistributionCatalog.MaxBytes, token);
+        byte[] bytes = data.ToArray();
+        var catalog = ParseCatalog(bytes);
+        Directory.CreateDirectory(Cache);
+        Commit(Path.Combine(Cache, "catalog.json"), bytes);
+        return catalog;
+    }
+
+    public async Task<string?> CoverAsync(GameRelease game, CancellationToken token)
+    {
+        if (game.CoverHash is null) return null;
+        GameProject.CheckIdentity(game.GameId, game.Version);
+        Directory.CreateDirectory(Cache);
+        var path = Path.Combine(Cache, game.CoverName);
+        if (File.Exists(path) && PackageManifest.Hash(path) == game.CoverHash) return path;
+        using var data = new MemoryStream();
+        await Download(game.CoverName, data, 2_097_152, token);
+        byte[] bytes = data.ToArray();
+        if (Convert.ToHexString(SHA256.HashData(bytes)) != game.CoverHash) throw new InvalidDataException("Ошибка обложки.");
+        Commit(path, bytes);
+        return path;
+    }
+
+    public IReadOnlyList<InstalledGame> Installed(Action<string> error)
+    {
+        var result = new List<InstalledGame>();
+        if (!Directory.Exists(Games)) return result;
+        foreach (var folder in Directory.EnumerateDirectories(Games))
+        {
+            if (!File.Exists(Path.Combine(folder, "current"))) continue;
+            try { result.Add(Read(Path.GetFileName(folder))); }
+            catch (Exception e) { error(e.Message); }
+        }
+        return result;
+    }
+
+    public InstalledGame Read(string id, bool checkFiles = false)
+    {
+        GameProject.CheckIdentity(id, "1.0.0");
+        var folder = Path.Combine(Games, id);
+        var version = File.ReadAllText(Path.Combine(folder, "current"));
+        GameProject.CheckIdentity(id, version);
+        var path = Path.Combine(folder, version);
+        var manifest = Verify<PackageManifest>(File.ReadAllBytes(Path.Combine(path, PackageManifest.Name)));
+        if (manifest.Project.GameId != id || manifest.Project.Version != version) throw new InvalidDataException("Подмена модуля.");
+        manifest.Project.Validate();
+        if (checkFiles) manifest.Validate(path);
+        return new(path, manifest);
+    }
+
+    public async Task InstallAsync(GameRelease game, IProgress<int>? progress, CancellationToken token)
+    {
+        new DistributionCatalog(1, [game]).Validate();
+        Directory.CreateDirectory(Root);
+        string path = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".part");
+        try
+        {
+            await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                await Download(game.PackageName, output, game.Size, token, progress);
+            if (new FileInfo(path).Length != game.Size || PackageManifest.Hash(path) != game.Sha256)
+                throw new InvalidDataException("Не совпадает контрольная сумма пакета.");
+            Install(path, token, game);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private FileStream Lock()
+    {
+        Directory.CreateDirectory(Root);
+        return new(Path.Combine(Root, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    public void Install(string path, CancellationToken token = default, GameRelease? expected = null)
+    {
+        using var exclusive = Lock();
+        if (new FileInfo(path).Length > PackageManifest.MaxBytes) throw new InvalidDataException("Слишком большой пакет.");
+        using var zip = ZipFile.OpenRead(path);
+        if (zip.Entries.Count is < 1 or > 4097 || zip.Entries.Select(e => e.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != zip.Entries.Count ||
+            zip.GetEntry(PackageManifest.Name) is not { Length: > 0 and <= PackageManifest.HeaderLimit } header)
+            throw new InvalidDataException("Неверная структура .gstgame.");
+        byte[] bytes = new byte[header.Length];
+        using (var input = header.Open()) input.ReadExactly(bytes);
+        var manifest = Verify<PackageManifest>(bytes);
+        var p = manifest.Project;
+        p.Validate();
+        if (expected is not null && (expected.GameId != p.GameId || expected.Version != p.Version) || manifest.Files.Count != zip.Entries.Count - 1)
+            throw new InvalidDataException("Состав пакета не совпадает с каталогом.");
+        var home = Path.Combine(Games, p.GameId);
+        var current = Path.Combine(home, "current");
+        var target = Path.Combine(home, p.Version);
+        var old = File.Exists(current) ? File.ReadAllText(current) : null;
+        if (old is not null) GameProject.CheckIdentity(p.GameId, old);
+        if (old is not null && Version.Parse(old) >= Version.Parse(p.Version)) throw new InvalidOperationException("Эта или более новая версия уже установлена.");
+        if (Directory.Exists(home) && (File.GetAttributes(home) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Ненадёжный путь установки.");
+        var staging = Path.Combine(home, ".staging-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(staging, PackageManifest.Name), bytes);
+            long total = bytes.Length;
+            byte[] buffer = new byte[81920];
+            foreach (var entry in zip.Entries.Where(e => e != header))
+            {
+                if (!PackageManifest.Allowed(entry.FullName) || !manifest.Files.ContainsKey(entry.FullName) || entry.Length > PackageManifest.MaxBytes - total)
+                    throw new InvalidDataException("Запрещённый файл: " + entry.FullName);
+                total += entry.Length;
+                string file = Path.Combine(staging, entry.FullName);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                using var output = new FileStream(file, FileMode.CreateNew);
+                using var input = entry.Open();
+                long left = entry.Length;
+                while (left > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    int n = input.Read(buffer, 0, (int)Math.Min(left, buffer.Length));
+                    if (n == 0) throw new EndOfStreamException();
+                    output.Write(buffer, 0, n);
+                    left -= n;
+                }
+                if (input.ReadByte() != -1) throw new InvalidDataException("Размер записи неверен.");
+            }
+            manifest.Validate(staging, token);
+            token.ThrowIfCancellationRequested();
+            if (Directory.Exists(target)) Directory.Delete(target, true);
+            Directory.Move(staging, target);
+            // Keep a single last known working version until the updated page has actually started.
+            var previous = Path.Combine(home, "previous");
+            string? backup = old is not null && File.Exists(previous) ? File.ReadAllText(previous) : null;
+            if (backup is not null) GameProject.CheckIdentity(p.GameId, backup);
+            if (old is not null && (backup is null || Version.Parse(backup) >= Version.Parse(old)))
+            {
+                backup = old;
+                Commit(previous, System.Text.Encoding.UTF8.GetBytes(old));
+            }
+            Commit(current, System.Text.Encoding.UTF8.GetBytes(p.Version));
+            if (old is not null && backup != old)
+                TryCleanup(Path.Combine(home, old));
+        }
+        finally { TryCleanup(staging); }
+    }
+
+    public bool FinishActivation(string id, string version, bool success)
+    {
+        GameProject.CheckIdentity(id, version);
+        using var exclusive = Lock();
+        string home = Path.Combine(Games, id);
+        string current = Path.Combine(home, "current");
+        string previous = Path.Combine(home, "previous");
+        if (!File.Exists(previous) || !File.Exists(current) || File.ReadAllText(current) != version) return false;
+        string fallback = File.ReadAllText(previous);
+        GameProject.CheckIdentity(id, fallback);
+        if (Version.Parse(fallback) >= Version.Parse(version)) return false;
+        if (!success)
+        {
+            var folder = Path.Combine(home, fallback);
+            var manifest = Verify<PackageManifest>(File.ReadAllBytes(Path.Combine(folder, PackageManifest.Name)));
+            if (manifest.Project.GameId != id || manifest.Project.Version != fallback) throw new InvalidDataException("Некорректная резервная версия.");
+            manifest.Validate(folder);
+            Commit(current, System.Text.Encoding.UTF8.GetBytes(fallback));
+        }
+        File.Delete(previous);
+        TryCleanup(Path.Combine(home, success ? fallback : version));
+        return true;
+    }
+
+    private static void TryCleanup(string path)
+    {
+        try { if (Directory.Exists(path)) Directory.Delete(path, true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* Windows file lock: retry on uninstall. */ }
+    }
+
+    public void Remove(string id)
+    {
+        GameProject.CheckIdentity(id, "1.0.0");
+        using var exclusive = Lock();
+        var path = Path.Combine(Games, id);
+        if (Directory.Exists(path)) Directory.Delete(path, true);
+    }
+}

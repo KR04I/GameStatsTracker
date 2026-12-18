@@ -5,7 +5,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Desktop.Views;
+#if GST_INTEGRATION
 using GameStatsTracker.DevTools;
+#endif
 using GameStatsTracker.Games.BioShock;
 using GameStatsTracker.Maps.Core;
 
@@ -37,11 +39,13 @@ internal static class BioShockChecks
         sample.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, 0, 0, 0, 0 });
         byte[] length = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(length, (int)compressed.Length);
         sample.Write(length); sample.Write(compressed.ToArray());
+#if GST_INTEGRATION
         var analysis = BioShockSaveAnalyzer.Analyze(sample.ToArray());
         check(analysis.CandidateBlocks == 1 && analysis.References.Contains("Med_Sb_BathroomWall") && analysis.References.Contains("Head to Medical!"), "BioShock diagnostic decompression and Unicode references");
         var badChecksum = sample.ToArray(); badChecksum[^1] ^= 1;
         check(BioShockSaveAnalyzer.Analyze(badChecksum).CandidateBlocks == 0, "BioShock rejects corrupted zlib checksum");
         check(analysis.ToString().Contains("НЕ список"), "BioShock diagnostic does not claim collected state");
+#endif
         try { BioShockDiaryReader.Read(sample.ToArray()); check(false, "BioShock rejects compressed text without package tables"); }
         catch (InvalidDataException) { check(true, "BioShock rejects compressed text without package tables"); }
         var mapped = BioShockDiaryReader.ReadCatalogClasses("[Med_Cf_WishUWereHere]\nEntry=(test)\nCreatorFriendlyName=author\nFriendlyName=\"New Year's Eve Alone\"\n[Radio]\nFriendlyName=\"Hole in Bathroom Wall\"\n");
@@ -140,32 +144,13 @@ internal static class BioShockChecks
         check(MarkerState.Resolve(map, marker, earlier) == GameObjectStatus.Available, "BioShock diary marker supports save rollback");
 
         var states = new GameObjectStateStore();
-        using var bioShockPage = new BioShockPage(states);
+        // The page polls the local game asynchronously. It must never replace the synthetic
+        // quest snapshots used below, even if its last poll completes after the window closes.
+        using var bioShockPage = new BioShockPage(new GameObjectStateStore());
         var window = new Window { Content = bioShockPage }; window.Show(); Dispatcher.UIThread.RunJobs();
         check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Открыть интерактивные карты"), "BioShock map navigation");
         window.Close(); Dispatcher.UIThread.RunJobs();
-        using (var mainModel = new GameStatsTracker.Desktop.ViewModels.MainWindowViewModel())
-        {
-            var mainWindow = new MainWindow { DataContext = mainModel };
-            mainWindow.Show(); Dispatcher.UIThread.RunJobs();
-            var bioShockCard = mainModel.Games.Single(g => g.Title == "BioShock");
-            check(bioShockCard.ImageSource is not null && bioShockCard.ImagePath!.EndsWith("Bioshock-le.jpg"),
-                "BioShock card uses requested embedded cover");
-            bioShockCard.OpenCommand.Execute(null); Dispatcher.UIThread.RunJobs();
-            var page = mainModel.BioShockContent;
-            check(mainModel.IsBioShockPage && !mainModel.IsGamesPage && !mainModel.IsGameDetailsPage &&
-                page is not null && TopLevel.GetTopLevel(page) == mainWindow && !mainWindow.OwnedWindows.Any(),
-                "BioShock opens embedded in main window without a child window");
-            mainModel.ShowGamesCommand.Execute(null); Dispatcher.UIThread.RunJobs();
-            check(mainModel.IsGamesPage && !mainModel.IsBioShockPage, "BioShock back navigation returns to game cards");
-            mainModel.Games.Single(g => g.Title == "Grand Theft Auto III").OpenCommand.Execute(null);
-            Dispatcher.UIThread.RunJobs();
-            check(mainModel.IsGameDetailsPage && !mainModel.IsBioShockPage, "GTA details remain independent of BioShock");
-            bioShockCard.OpenCommand.Execute(null); Dispatcher.UIThread.RunJobs();
-            check(ReferenceEquals(page, mainModel.BioShockContent) && !mainWindow.OwnedWindows.Any(),
-                "BioShock navigation reuses its page without duplicate windows");
-            mainWindow.Close(); Dispatcher.UIThread.RunJobs();
-        }
+
         var progress = new BioShockProgressWindow(states, BioShockProgressCatalog.Diaries, false);
         progress.Show(); Dispatcher.UIThread.RunJobs();
         check(progress.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "New Year's Eve Alone"), "BioShock diary list window");
@@ -244,10 +229,12 @@ internal static class BioShockChecks
         check(VisibleTitles().SequenceEqual(new[] { "Listen to the man on the radio" }),
             "BioShock actual game visibility overrides old exclusions and hides completed hidden goals");
         medicalWindow.Close();
+#if GST_INTEGRATION
         var diagnostics = new BioShockDiagnosticsWindow(); diagnostics.Show(); Dispatcher.UIThread.RunJobs();
         check(diagnostics.GetVisualDescendants().OfType<Button>().Count() == 3, "BioShock read-only diagnostics controls");
         diagnostics.Close();
 
+#endif
         void Reject(byte[] data)
         {
             bool rejected = false;
@@ -305,10 +292,12 @@ internal static class BioShockChecks
             check(before.SequenceEqual(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))), "BioShock save unchanged");
         }
         var expected = paths.OrderByDescending(File.GetLastWriteTimeUtc).ThenBy(Path.GetFileName, StringComparer.Ordinal).First();
-        var latest = BioShockDiagnostics.ReadLatestSave();
+        var latest = BioShockSaveLocator.ReadLatestSave();
+#if GST_INTEGRATION
         var analysis = BioShockSaveAnalyzer.ReadFile(expected);
         check(analysis.Metadata == BioShockSaveReader.ReadFile(expected), "BioShock local diagnostic metadata");
         Console.WriteLine($"BioShock compressed diagnostics: {analysis.CandidateBlocks} blocks, {analysis.DecodedBytes} bytes; references only: {string.Join(", ", analysis.References)}");
+#endif
         check(latest is not null && latest.Path == expected, "BioShock selects latest save by last write time");
         check(latest?.Metadata == BioShockSaveReader.ReadFile(expected), "BioShock latest metadata matches direct reader");
         Console.WriteLine($"PASS BioShock local: {paths.Length} saves; latest {Path.GetFileName(latest!.Path)}; {latest.Metadata.LevelId} — {latest.Metadata.LevelTitle}; {latest.Metadata.Caption}");

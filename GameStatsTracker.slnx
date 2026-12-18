@@ -6,4 +6,10 @@
   <Project Path="GameStatsTracker.Games.Gta3De/GameStatsTracker.Games.Gta3De.csproj" />
   <Project Path="GameStatsTracker.Maps.Core/GameStatsTracker.Maps.Core.csproj" />
   <Project Path="GameStatsTracker.Maps.Avalonia/GameStatsTracker.Maps.Avalonia.csproj" />
+  <Project Path="GameStatsTracker.Packages/GameStatsTracker.Packages.csproj" />
+  <Project Path="GameStatsTracker.SDK/GameStatsTracker.SDK.csproj" />
+  <Project Path="GameStatsTracker.SDK.Avalonia/GameStatsTracker.SDK.Avalonia.csproj" />
+  <Project Path="Modules/Gta3De/GST.Gta3De.csproj" />
+  <Project Path="Modules/BioShock/GST.BioShock.csproj" />
+  <Project Path="tools/GST.Publisher/GST.Publisher.csproj" />
 </Solution>

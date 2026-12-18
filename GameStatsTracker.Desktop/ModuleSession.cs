@@ -1,0 +1,62 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Runtime.Loader;
+using GameStatsTracker.Packages;
+using GameStatsTracker.SDK;
+
+namespace GameStatsTracker.Desktop;
+
+// Only private, signed assemblies are loaded here. Framework, host and SDK types keep their identity.
+internal sealed class ModuleSession : IDisposable
+{
+    private sealed class ModuleLoadContext(InstalledGame game) : AssemblyLoadContext(isCollectible: true)
+    {
+        public Assembly Read(string name)
+        {
+            string relative = "runtime/" + name;
+            if (!game.Manifest.Files.TryGetValue(relative, out string? hash)) throw new InvalidDataException(relative);
+            var bytes = File.ReadAllBytes(Path.Combine(game.Directory, relative));
+            if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) != hash)
+                throw new InvalidDataException("Неверная контрольная сумма: " + name);
+            return LoadFromStream(new MemoryStream(bytes, writable: false));
+        }
+
+        protected override Assembly? Load(AssemblyName name)
+        {
+            var file = name.Name + ".dll";
+            if (!game.Manifest.Files.ContainsKey("runtime/" + file)) return null;
+            return Read(file);
+        }
+    }
+
+    private ModuleLoadContext? _loader;
+    public IGamePage Module { get; private set; } = null!;
+    public GameContext Context { get; }
+
+    public ModuleSession(InstalledGame game, GameContext context)
+    {
+        Context = context;
+        try
+        {
+            if (game.Project.Runtime is { } entry)
+            {
+                _loader = new(game);
+                var type = _loader.Read(entry.Assembly).GetType(entry.EntryPoint, true)!;
+                Module = Activator.CreateInstance(type) as IGamePage ?? throw new InvalidDataException("Модуль не реализует IGamePage.");
+            }
+            else Module = new Views.CatalogPage(game.Project.GameId);
+            if (Module.GameId != game.Project.GameId) throw new InvalidDataException("ID модуля и проекта различаются.");
+            Module.Start(context);
+            if (Module.Page is null || Module.Steam is null || Module.Steam.AppId != (game.Project.SteamAppId ?? 0))
+                throw new InvalidDataException("Страница игры или Steam App ID не соответствуют проекту.");
+        }
+        catch { Dispose(); throw; }
+    }
+
+    public void Dispose()
+    {
+        try { Module?.Dispose(); }
+        finally { _loader?.Unload(); _loader = null; }
+    }
+}

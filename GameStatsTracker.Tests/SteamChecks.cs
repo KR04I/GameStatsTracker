@@ -27,7 +27,7 @@ internal static class SteamChecks
             return new(HttpStatusCode.OK) { Content = new StringContent(request.RequestUri.AbsolutePath.Contains("GetSchemaForGame") ? schema : player) };
         });
         using var http = new HttpClient(handler);
-        var api = new SteamApiClient(http);
+        var api = new SteamApiClient(http, 1546970);
         var result = await api.GetAchievementsAsync(key, id);
         check(result.Achievements.Count == 3 && result.Warning is null, "Steam catalogue merge");
         var first = result.Achievements[0];
@@ -48,11 +48,11 @@ internal static class SteamChecks
 
         using var privateHttp = new HttpClient(new FakeHandler(request => new(HttpStatusCode.OK)
         { Content = new StringContent(request.RequestUri!.AbsolutePath.Contains("GetSchemaForGame") ? schema : "{\"playerstats\":{\"success\":false,\"error\":\"Profile is not public\"}}") }));
-        var hidden = await new SteamApiClient(privateHttp).GetAchievementsAsync(key, id);
+        var hidden = await new SteamApiClient(privateHttp, 1546970).GetAchievementsAsync(key, id);
         check(hidden.Warning is not null && hidden.Achievements.All(a => a.IsUnlocked is null), "Private profile must not look locked");
         using var deniedHttp = new HttpClient(new FakeHandler(_ => new(HttpStatusCode.Forbidden)));
         bool denied = false;
-        try { await new SteamApiClient(deniedHttp).GetAchievementsAsync(key, id); }
+        try { await new SteamApiClient(deniedHttp, 1546970).GetAchievementsAsync(key, id); }
         catch (InvalidOperationException ex) { denied = !ex.Message.Contains(key); }
         check(denied, "API key errors must not leak secrets");
 
@@ -104,13 +104,13 @@ internal static class SteamChecks
             check(request.RequestUri!.ToString() == $"https://steamcommunity.com/profiles/{id}/?xml=1", "Public Steam profile endpoint without API key");
             return new(HttpStatusCode.OK) { Content = new StringContent($"<profile><steamID64>{id}</steamID64><steamID><![CDATA[Игрок <GTA> & Steam]]></steamID></profile>") };
         }));
-        check(await new SteamApiClient(profileHttp).GetProfileNameAsync(id) == "Игрок <GTA> & Steam", "Steam nickname XML/Unicode decoding");
+        check(await new SteamApiClient(profileHttp, 1546970).GetProfileNameAsync(id) == "Игрок <GTA> & Steam", "Steam nickname XML/Unicode decoding");
         using var wrongProfileHttp = new HttpClient(new FakeHandler(_ => new(HttpStatusCode.OK)
         { Content = new StringContent("<profile><steamID64>76561198000000001</steamID64><steamID>Wrong user</steamID></profile>") }));
-        check(await new SteamApiClient(wrongProfileHttp).GetProfileNameAsync(id) is null, "Mismatched profile nickname rejected");
+        check(await new SteamApiClient(wrongProfileHttp, 1546970).GetProfileNameAsync(id) is null, "Mismatched profile nickname rejected");
         using var emptyProfileHttp = new HttpClient(new FakeHandler(_ => new(HttpStatusCode.OK)
         { Content = new StringContent($"<profile><steamID64>{id}</steamID64><steamID> </steamID></profile>") }));
-        check(await new SteamApiClient(emptyProfileHttp).GetProfileNameAsync(id) is null, "Missing nickname uses fallback");
+        check(await new SteamApiClient(emptyProfileHttp, 1546970).GetProfileNameAsync(id) is null, "Missing nickname uses fallback");
     }
 
     private sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

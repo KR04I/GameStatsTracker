@@ -172,7 +172,12 @@ MissionChecks.Run(root, Check);
 MapChecks.Run(Check);
 MapUiChecks.Run(Check);
 AchievementUiChecks.Run(Check);
+#if GST_INTEGRATION
 DevToolsChecks.Run(Check);
+#endif
+#if GST_PACKAGES
+PackageChecks.Run(Check);
+#endif
 BioShockChecks.Run(Check);
 BioShockRuntimeChecks.Run(Check);
 if (args.Contains("--bioshock-local")) BioShockChecks.RunLocal(Check);
@@ -185,4 +190,4 @@ if (args.Contains("--steam-catalog-live")) await SteamCatalogChecks.RunLiveAsync
 if (args.Contains("--steam-live")) await SteamCommunityChecks.RunLiveAsync(Check);
 if (args.Contains("--live")) await RuntimeChecks.RunLiveAsync(Check);
 if (args.Contains("--bioshock-live")) await BioShockRuntimeChecks.RunLiveAsync(Check);
-Console.WriteLine($"PASS: {checks} checks (8 real samples, wallets, CLI reader, save/runtime pickups, maps, editor and headless UI).");
+Console.WriteLine($"PASS: {checks} checks (8 real samples, wallets, CLI reader, save/runtime pickups, maps and headless UI).");

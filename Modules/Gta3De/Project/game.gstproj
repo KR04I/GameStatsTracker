@@ -1,0 +1,2154 @@
+{
+  "gameId": "gta3-de",
+  "title": "Grand Theft Auto III",
+  "edition": "Definitive Edition",
+  "version": "1.0.0",
+  "steamAppId": 1546970,
+  "catalog": {
+    "gameId": "gta3-de",
+    "version": 1,
+    "objects": [
+      {
+        "kind": "hidden-package",
+        "objectId": "1",
+        "title": "Спрятанный пакет №1",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "2",
+        "title": "Спрятанный пакет №2",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "3",
+        "title": "Спрятанный пакет №3",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "4",
+        "title": "Спрятанный пакет №4",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "5",
+        "title": "Спрятанный пакет №5",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "6",
+        "title": "Спрятанный пакет №6",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "7",
+        "title": "Спрятанный пакет №7",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "8",
+        "title": "Спрятанный пакет №8",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "9",
+        "title": "Спрятанный пакет №9",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "10",
+        "title": "Спрятанный пакет №10",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "11",
+        "title": "Спрятанный пакет №11",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "12",
+        "title": "Спрятанный пакет №12",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "13",
+        "title": "Спрятанный пакет №13",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "14",
+        "title": "Спрятанный пакет №14",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "15",
+        "title": "Спрятанный пакет №15",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "16",
+        "title": "Спрятанный пакет №16",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "17",
+        "title": "Спрятанный пакет №17",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "18",
+        "title": "Спрятанный пакет №18",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "19",
+        "title": "Спрятанный пакет №19",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "20",
+        "title": "Спрятанный пакет №20",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "21",
+        "title": "Спрятанный пакет №21",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "22",
+        "title": "Спрятанный пакет №22",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "23",
+        "title": "Спрятанный пакет №23",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "24",
+        "title": "Спрятанный пакет №24",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "25",
+        "title": "Спрятанный пакет №25",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "26",
+        "title": "Спрятанный пакет №26",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "27",
+        "title": "Спрятанный пакет №27",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "28",
+        "title": "Спрятанный пакет №28",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "29",
+        "title": "Спрятанный пакет №29",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "30",
+        "title": "Спрятанный пакет №30",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "31",
+        "title": "Спрятанный пакет №31",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "32",
+        "title": "Спрятанный пакет №32",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "33",
+        "title": "Спрятанный пакет №33",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "34",
+        "title": "Спрятанный пакет №34",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "35",
+        "title": "Спрятанный пакет №35",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "36",
+        "title": "Спрятанный пакет №36",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "37",
+        "title": "Спрятанный пакет №37",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "38",
+        "title": "Спрятанный пакет №38",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "39",
+        "title": "Спрятанный пакет №39",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "40",
+        "title": "Спрятанный пакет №40",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "41",
+        "title": "Спрятанный пакет №41",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "42",
+        "title": "Спрятанный пакет №42",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "43",
+        "title": "Спрятанный пакет №43",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "44",
+        "title": "Спрятанный пакет №44",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "45",
+        "title": "Спрятанный пакет №45",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "46",
+        "title": "Спрятанный пакет №46",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "47",
+        "title": "Спрятанный пакет №47",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "48",
+        "title": "Спрятанный пакет №48",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "49",
+        "title": "Спрятанный пакет №49",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "50",
+        "title": "Спрятанный пакет №50",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "51",
+        "title": "Спрятанный пакет №51",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "52",
+        "title": "Спрятанный пакет №52",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "53",
+        "title": "Спрятанный пакет №53",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "54",
+        "title": "Спрятанный пакет №54",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "55",
+        "title": "Спрятанный пакет №55",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "56",
+        "title": "Спрятанный пакет №56",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "57",
+        "title": "Спрятанный пакет №57",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "58",
+        "title": "Спрятанный пакет №58",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "59",
+        "title": "Спрятанный пакет №59",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "60",
+        "title": "Спрятанный пакет №60",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "61",
+        "title": "Спрятанный пакет №61",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "62",
+        "title": "Спрятанный пакет №62",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "63",
+        "title": "Спрятанный пакет №63",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "64",
+        "title": "Спрятанный пакет №64",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "65",
+        "title": "Спрятанный пакет №65",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "66",
+        "title": "Спрятанный пакет №66",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "67",
+        "title": "Спрятанный пакет №67",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "68",
+        "title": "Спрятанный пакет №68",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "69",
+        "title": "Спрятанный пакет №69",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "70",
+        "title": "Спрятанный пакет №70",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "71",
+        "title": "Спрятанный пакет №71",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "72",
+        "title": "Спрятанный пакет №72",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "73",
+        "title": "Спрятанный пакет №73",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "74",
+        "title": "Спрятанный пакет №74",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "75",
+        "title": "Спрятанный пакет №75",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "76",
+        "title": "Спрятанный пакет №76",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "77",
+        "title": "Спрятанный пакет №77",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "78",
+        "title": "Спрятанный пакет №78",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "79",
+        "title": "Спрятанный пакет №79",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "80",
+        "title": "Спрятанный пакет №80",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "81",
+        "title": "Спрятанный пакет №81",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "82",
+        "title": "Спрятанный пакет №82",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "83",
+        "title": "Спрятанный пакет №83",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "84",
+        "title": "Спрятанный пакет №84",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "85",
+        "title": "Спрятанный пакет №85",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "86",
+        "title": "Спрятанный пакет №86",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "87",
+        "title": "Спрятанный пакет №87",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "88",
+        "title": "Спрятанный пакет №88",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "89",
+        "title": "Спрятанный пакет №89",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "90",
+        "title": "Спрятанный пакет №90",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "91",
+        "title": "Спрятанный пакет №91",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "92",
+        "title": "Спрятанный пакет №92",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "93",
+        "title": "Спрятанный пакет №93",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "94",
+        "title": "Спрятанный пакет №94",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "95",
+        "title": "Спрятанный пакет №95",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "96",
+        "title": "Спрятанный пакет №96",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "97",
+        "title": "Спрятанный пакет №97",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "98",
+        "title": "Спрятанный пакет №98",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "99",
+        "title": "Спрятанный пакет №99",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "hidden-package",
+        "objectId": "100",
+        "title": "Спрятанный пакет №100",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "intro",
+        "title": "Эйт-Болл (8) — Дай мне свободу",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "luigi-1",
+        "title": "Луиджи Готерелли (L) — Девочки Луиджи",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "luigi-2",
+        "title": "Луиджи Готерелли (L) — Не гони моих девочек",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "luigi-3",
+        "title": "Луиджи Готерелли (L) — Отвези Мисти ко мне",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "luigi-4",
+        "title": "Луиджи Готерелли (L) — Сутенёр с помповым ружьём",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "luigi-5",
+        "title": "Луиджи Готерелли (L) — Бал легавых",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "joey-1",
+        "title": "Джоуи Леоне (J) — Последний обед Майка Липса",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "joey-2",
+        "title": "Джоуи Леоне (J) — Прощай, толстяк Ли Чонг",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "joey-3",
+        "title": "Джоуи Леоне (J) — Ограбление фургона",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "joey-4",
+        "title": "Джоуи Леоне (J) — Шофёр Сиприани",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "joey-5",
+        "title": "Джоуи Леоне (J) — Катафалк со скунсом",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "joey-6",
+        "title": "Джоуи Леоне (J) — Бегство",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "toni-1",
+        "title": "Тони Сиприани (T) — Большая стирка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "toni-2",
+        "title": "Тони Сиприани (T) — Мзда",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "toni-3",
+        "title": "Тони Сиприани (T) — Семейный совет Сальваторе",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "toni-4",
+        "title": "Тони Сиприани (T) — Переполох в Чайна-Тауне",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "toni-5",
+        "title": "Тони Сиприани (T) — Взрыв на заводе",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "salvatore-1",
+        "title": "Сальваторе Леоне (S) — Прогулка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "salvatore-2",
+        "title": "Сальваторе Леоне (S) — Стрижка травы",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "salvatore-3",
+        "title": "Сальваторе Леоне (S) — Бомба на базе: часть 1",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "salvatore-4",
+        "title": "Эйт-Болл (8) — Бомба на базе: часть 2",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "salvatore-5",
+        "title": "Сальваторе Леоне (S) — Последняя просьба",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "elburro-1",
+        "title": "Эль-Бурро — Гонка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "elburro-2",
+        "title": "Эль-Бурро — Смерть от мороженного",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "elburro-3",
+        "title": "Эль-Бурро — Испытание огнём",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "elburro-4",
+        "title": "Эль-Бурро — Порнокрад",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "marty-1",
+        "title": "Марти Чонкс · 9:00–19:00 — Мошенник",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "marty-2",
+        "title": "Марти Чонкс · 9:00–19:00 — Кража",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "marty-3",
+        "title": "Марти Чонкс · 9:00–19:00 — Жена",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "marty-4",
+        "title": "Марти Чонкс · 9:00–19:00 — Любовник",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-1",
+        "title": "Асука Касэн (A) — Сайонара, Сальваторе",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-2",
+        "title": "Асука Касэн (A) — Под наблюдением",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-3",
+        "title": "Асука Касэн (A) — Смерть папарацци",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-4",
+        "title": "Асука Касэн (A) — Получка для Рэя",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-5",
+        "title": "Асука Касэн (A) — Двуличный Таннер",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "ray-1",
+        "title": "Рэй Мачовски (R) — Заткнуть стукача",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "ray-2",
+        "title": "Рэй Мачовски (R) — Нехватка оружия",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "ray-3",
+        "title": "Рэй Мачовски (R) — Уничтожение улик",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "ray-4",
+        "title": "Рэй Мачовски (R) — На рыбалку",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "ray-5",
+        "title": "Рэй Мачовски (R) — Удар по штукатурке",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "ray-6",
+        "title": "Рэй Мачовски (R) — Меченый",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "kenji-1",
+        "title": "Кэндзи Касэн (K) — Освобождение Канбу",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "kenji-2",
+        "title": "Кэндзи Касэн (K) — Великий автоугон",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "kenji-3",
+        "title": "Кэндзи Касэн (K) — Сделка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "kenji-4",
+        "title": "Кэндзи Касэн (K) — Сима",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "kenji-5",
+        "title": "Кэндзи Касэн (K) — Разборка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-1",
+        "title": "Дональд Лав (D) — Освободитель",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-2",
+        "title": "Дональд Лав (D) — Убийство вакагасиры",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-3",
+        "title": "Дональд Лав (D) — Капля в море",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-4",
+        "title": "Дональд Лав (D) — Большой угон самолёта",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-5",
+        "title": "Дональд Лав (D) — Эскорт",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-6",
+        "title": "Дональд Лав (D) — Приманка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "love-7",
+        "title": "Дональд Лав (D) — Исчезновение Лава",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "courtney-1",
+        "title": "Король Куртни — Гонка за блеском",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "courtney-2",
+        "title": "Король Куртни — Езда с Узи",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "courtney-3",
+        "title": "Король Куртни — Сбор бандитских машин",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "courtney-4",
+        "title": "Король Куртни — Царствие небесное",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-suburban-1",
+        "title": "Асука Касэн (A) · Шорсайд-Вейл — Наживка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-suburban-2",
+        "title": "Асука Касэн (A) · Шорсайд-Вейл — Эспрессо на вынос",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-suburban-3",
+        "title": "Асука Касэн (A) · Шорсайд-Вейл — С.А.М.",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "asuka-suburban-4",
+        "title": "Асука Касэн (A) · Шорсайд-Вейл — Выкуп",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "dice-1",
+        "title": "Ди-Айс — Деньги Узи",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "dice-2",
+        "title": "Ди-Айс — Игрушечный терминатор",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "dice-3",
+        "title": "Ди-Айс — Заминировано",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "dice-4",
+        "title": "Ди-Айс — Золотая лихорадка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "dice-5",
+        "title": "Ди-Айс — Драка",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "exchange",
+        "title": "Каталина — Обмен",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "offroad-1",
+        "title": "Внедорожные испытания — Площадка Патриота",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "offroad-2",
+        "title": "Внедорожные испытания — Прогулка в парке",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "offroad-3",
+        "title": "Внедорожные испытания — Крутой подъём",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "mayhem",
+        "title": "Внедорожные испытания — Многоэтажный переполох",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rc-1",
+        "title": "RC Toyz — Уничтожение Диабло",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rc-2",
+        "title": "RC Toyz — Резня мафии",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rc-3",
+        "title": "RC Toyz — Переполох в казино",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rc-4",
+        "title": "RC Toyz — Буйство Румпо",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-1",
+        "title": "Уникальные прыжки — Уникальный прыжок №1",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-2",
+        "title": "Уникальные прыжки — Уникальный прыжок №2",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-3",
+        "title": "Уникальные прыжки — Уникальный прыжок №3",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-4",
+        "title": "Уникальные прыжки — Уникальный прыжок №4",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-5",
+        "title": "Уникальные прыжки — Уникальный прыжок №5",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-6",
+        "title": "Уникальные прыжки — Уникальный прыжок №6",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-7",
+        "title": "Уникальные прыжки — Уникальный прыжок №7",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-8",
+        "title": "Уникальные прыжки — Уникальный прыжок №8",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-9",
+        "title": "Уникальные прыжки — Уникальный прыжок №9",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-10",
+        "title": "Уникальные прыжки — Уникальный прыжок №10",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-11",
+        "title": "Уникальные прыжки — Уникальный прыжок №11",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-12",
+        "title": "Уникальные прыжки — Уникальный прыжок №12",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-13",
+        "title": "Уникальные прыжки — Уникальный прыжок №13",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-14",
+        "title": "Уникальные прыжки — Уникальный прыжок №14",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-15",
+        "title": "Уникальные прыжки — Уникальный прыжок №15",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-16",
+        "title": "Уникальные прыжки — Уникальный прыжок №16",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-17",
+        "title": "Уникальные прыжки — Уникальный прыжок №17",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-18",
+        "title": "Уникальные прыжки — Уникальный прыжок №18",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-19",
+        "title": "Уникальные прыжки — Уникальный прыжок №19",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "jump-20",
+        "title": "Уникальные прыжки — Уникальный прыжок №20",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "taxi",
+        "title": "Такси — Перевезти 100 пассажиров",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "paramedic",
+        "title": "Дополнительные задания — Скорая помощь · завершить уровень 12",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "firefighter",
+        "title": "Дополнительные задания — Пожарный · выполнить требования на трёх островах",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "vigilante",
+        "title": "Дополнительные задания — Полицейский · выполнить требования на трёх островах",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "import-export",
+        "title": "Дополнительные задания — Импорт / экспорт автомобилей",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampages",
+        "title": "Дополнительные задания — Миссии ярости · 20 испытаний",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "intro",
+        "title": "Все миссии: Эйт-Болл (8)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "intro",
+            "title": "Дай мне свободу",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "salvatore-4",
+            "title": "Бомба на базе: часть 2",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "luigi-1",
+        "title": "Все миссии: Луиджи Готерелли (L)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "luigi-1",
+            "title": "Девочки Луиджи",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "luigi-2",
+            "title": "Не гони моих девочек",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "luigi-3",
+            "title": "Отвези Мисти ко мне",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "luigi-4",
+            "title": "Сутенёр с помповым ружьём",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "luigi-5",
+            "title": "Бал легавых",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "joey-1",
+        "title": "Все миссии: Джоуи Леоне (J)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "joey-1",
+            "title": "Последний обед Майка Липса",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "joey-2",
+            "title": "Прощай, толстяк Ли Чонг",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "joey-3",
+            "title": "Ограбление фургона",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "joey-4",
+            "title": "Шофёр Сиприани",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "joey-5",
+            "title": "Катафалк со скунсом",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "joey-6",
+            "title": "Бегство",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "toni-1",
+        "title": "Все миссии: Тони Сиприани (T)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "toni-1",
+            "title": "Большая стирка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "toni-2",
+            "title": "Мзда",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "toni-3",
+            "title": "Семейный совет Сальваторе",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "toni-4",
+            "title": "Переполох в Чайна-Тауне",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "toni-5",
+            "title": "Взрыв на заводе",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "salvatore-1",
+        "title": "Все миссии: Сальваторе Леоне (S)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "salvatore-1",
+            "title": "Прогулка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "salvatore-2",
+            "title": "Стрижка травы",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "salvatore-3",
+            "title": "Бомба на базе: часть 1",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "salvatore-5",
+            "title": "Последняя просьба",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "elburro-1",
+        "title": "Все миссии: Эль-Бурро",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "elburro-1",
+            "title": "Гонка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "elburro-2",
+            "title": "Смерть от мороженного",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "elburro-3",
+            "title": "Испытание огнём",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "elburro-4",
+            "title": "Порнокрад",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "marty-1",
+        "title": "Все миссии: Марти Чонкс · 9:00–19:00",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "marty-1",
+            "title": "Мошенник",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "marty-2",
+            "title": "Кража",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "marty-3",
+            "title": "Жена",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "marty-4",
+            "title": "Любовник",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "asuka-1",
+        "title": "Все миссии: Асука Касэн (A)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "asuka-1",
+            "title": "Сайонара, Сальваторе",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-2",
+            "title": "Под наблюдением",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-3",
+            "title": "Смерть папарацци",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-4",
+            "title": "Получка для Рэя",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-5",
+            "title": "Двуличный Таннер",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "ray-1",
+        "title": "Все миссии: Рэй Мачовски (R)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "ray-1",
+            "title": "Заткнуть стукача",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "ray-2",
+            "title": "Нехватка оружия",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "ray-3",
+            "title": "Уничтожение улик",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "ray-4",
+            "title": "На рыбалку",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "ray-5",
+            "title": "Удар по штукатурке",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "ray-6",
+            "title": "Меченый",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "kenji-1",
+        "title": "Все миссии: Кэндзи Касэн (K)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "kenji-1",
+            "title": "Освобождение Канбу",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "kenji-2",
+            "title": "Великий автоугон",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "kenji-3",
+            "title": "Сделка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "kenji-4",
+            "title": "Сима",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "kenji-5",
+            "title": "Разборка",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "love-1",
+        "title": "Все миссии: Дональд Лав (D)",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "love-1",
+            "title": "Освободитель",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "love-2",
+            "title": "Убийство вакагасиры",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "love-3",
+            "title": "Капля в море",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "love-4",
+            "title": "Большой угон самолёта",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "love-5",
+            "title": "Эскорт",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "love-6",
+            "title": "Приманка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "love-7",
+            "title": "Исчезновение Лава",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "courtney-1",
+        "title": "Все миссии: Король Куртни",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "courtney-1",
+            "title": "Гонка за блеском",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "courtney-2",
+            "title": "Езда с Узи",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "courtney-3",
+            "title": "Сбор бандитских машин",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "courtney-4",
+            "title": "Царствие небесное",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "asuka-suburban-1",
+        "title": "Все миссии: Асука Касэн (A) · Шорсайд-Вейл",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "asuka-suburban-1",
+            "title": "Наживка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-suburban-2",
+            "title": "Эспрессо на вынос",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-suburban-3",
+            "title": "С.А.М.",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "asuka-suburban-4",
+            "title": "Выкуп",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "dice-1",
+        "title": "Все миссии: Ди-Айс",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "dice-1",
+            "title": "Деньги Узи",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "dice-2",
+            "title": "Игрушечный терминатор",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "dice-3",
+            "title": "Заминировано",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "dice-4",
+            "title": "Золотая лихорадка",
+            "trackingMode": "automatic"
+          },
+          {
+            "kind": "mission",
+            "objectId": "dice-5",
+            "title": "Драка",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "mission-group",
+        "objectId": "exchange",
+        "title": "Все миссии: Каталина",
+        "trackingMode": "automatic",
+        "members": [
+          {
+            "kind": "mission",
+            "objectId": "exchange",
+            "title": "Обмен",
+            "trackingMode": "automatic"
+          }
+        ]
+      },
+      {
+        "kind": "statistic",
+        "objectId": "rank",
+        "title": "Очки криминального ранга",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "melee",
+        "title": "Убито членов банд кулаками или битой",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "gangs",
+        "title": "Убито членов банд",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "taxi",
+        "title": "Перевезено пассажиров на такси",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "criminals-total",
+        "title": "Полиция: преступников за всё прохождение",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "fires-total",
+        "title": "Пожарный: пожаров за всё прохождение",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "medic-best",
+        "title": "Медик: максимальный зарегистрированный уровень",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "bribes",
+        "title": "Использовано взяток для полиции",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "jumps",
+        "title": "Выполнено уникальных прыжков",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "money",
+        "title": "Сейчас долларов",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "police-portland",
+        "title": "Полиция: Портленд",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "police-staunton",
+        "title": "Полиция: Стонтон-Айленд",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "police-shoreside",
+        "title": "Полиция: Шорсайд-Вейл",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "fire-portland",
+        "title": "Пожарный: Портленд",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "fire-staunton",
+        "title": "Пожарный: Стонтон-Айленд",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "fire-shoreside",
+        "title": "Пожарный: Шорсайд-Вейл",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "police-session",
+        "title": "Полиция: преступников за текущую попытку",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "fire-session",
+        "title": "Пожарный: пожаров за текущую попытку",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "medic-current",
+        "title": "Медик: текущий уровень",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "statistic",
+        "objectId": "completion",
+        "title": "Пройдено игры",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach01",
+        "title": "ach01",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach02",
+        "title": "ach02",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach03",
+        "title": "ach03",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach04",
+        "title": "ach04",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach05",
+        "title": "ach05",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach06",
+        "title": "ach06",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach07",
+        "title": "ach07",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach08",
+        "title": "ach08",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach09",
+        "title": "ach09",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach10",
+        "title": "ach10",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach11",
+        "title": "ach11",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach12",
+        "title": "ach12",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach13",
+        "title": "ach13",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach14",
+        "title": "ach14",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach15",
+        "title": "ach15",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach16",
+        "title": "ach16",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach17",
+        "title": "ach17",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach18",
+        "title": "ach18",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach19",
+        "title": "ach19",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach20",
+        "title": "ach20",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach21",
+        "title": "ach21",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach22",
+        "title": "ach22",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach23",
+        "title": "ach23",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach24",
+        "title": "ach24",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach25",
+        "title": "ach25",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach26",
+        "title": "ach26",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach27",
+        "title": "ach27",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach28",
+        "title": "ach28",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "achievement",
+        "objectId": "ach29",
+        "title": "ach29",
+        "trackingMode": "automatic"
+      }
+    ]
+  },
+  "schemaVersion": 1,
+  "sdkVersion": 1,
+  "runtime": {
+    "assembly": "GST.Gta3De.dll",
+    "entryPoint": "GameStatsTracker.Desktop.ViewModels.GtaModule"
+  },
+  "capabilities": [
+    "maps",
+    "steam",
+    "save",
+    "live",
+    "missions",
+    "statistics"
+  ],
+  "sections": [
+    {
+      "kind": "hidden-package",
+      "title": "Спрятанные пакеты"
+    },
+    {
+      "kind": "mission",
+      "title": "Миссии"
+    },
+    {
+      "kind": "achievement",
+      "title": "Достижения Steam"
+    }
+  ],
+  "relationships": [
+    {
+      "source": "mission:luigi-1",
+      "type": "Связано с достижением",
+      "target": "achievement:ach01"
+    },
+    {
+      "source": "mission:joey-1",
+      "type": "Связано с достижением",
+      "target": "achievement:ach02"
+    },
+    {
+      "source": "mission:luigi-5",
+      "type": "Связано с достижением",
+      "target": "achievement:ach08"
+    },
+    {
+      "source": "mission:joey-2",
+      "type": "Связано с достижением",
+      "target": "achievement:ach07"
+    },
+    {
+      "source": "mission:toni-4",
+      "type": "Связано с достижением",
+      "target": "achievement:ach05"
+    },
+    {
+      "source": "statistic:medic-best",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach22"
+    },
+    {
+      "source": "statistic:taxi",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach13"
+    },
+    {
+      "source": "statistic:completion",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach28"
+    },
+    {
+      "source": "statistic:money",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach24"
+    },
+    {
+      "source": "statistic:melee",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach12"
+    },
+    {
+      "source": "statistic:rank",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach25"
+    },
+    {
+      "source": "statistic:gangs",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach06"
+    },
+    {
+      "source": "statistic:jumps",
+      "type": "Счётчик достижения",
+      "target": "achievement:ach11"
+    }
+  ],
+  "completion": [
+    {
+      "title": "Прогресс",
+      "groups": [
+        {
+          "title": "Пакеты",
+          "kind": "hidden-package"
+        },
+        {
+          "title": "Миссии",
+          "kind": "mission"
+        }
+      ]
+    },
+    {
+      "title": "Steam",
+      "groups": [
+        {
+          "title": "Достижения из каталога",
+          "kind": "achievement"
+        }
+      ]
+    }
+  ]
+}

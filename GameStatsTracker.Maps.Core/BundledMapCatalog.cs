@@ -1,6 +1,6 @@
 namespace GameStatsTracker.Maps.Core;
 
-/// <summary>Developer-authored packages shipped with the application, never user-installed maps.</summary>
+/// <summary>Maps belonging to one tracker project or one installed package version.</summary>
 public sealed class BundledMapCatalog(string applicationDirectory)
 {
     public const string FolderName = "BundledMaps";

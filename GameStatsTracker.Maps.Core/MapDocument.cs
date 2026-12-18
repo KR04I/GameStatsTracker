@@ -8,8 +8,8 @@ public sealed class MapDocument
 {
     public int SchemaVersion { get; set; } = 1;
     public int ContentVersion { get; set; } = 1;
-    public string GameId { get; set; } = "gta3-de";
-    public string MapId { get; set; } = "liberty-city";
+    public string GameId { get; set; } = "";
+    public string MapId { get; set; } = "map";
     public string Title { get; set; } = "Новая карта";
     public string BaseImage { get; set; } = "";
     public List<MapImageLayer> ImageLayers { get; set; } = [];
