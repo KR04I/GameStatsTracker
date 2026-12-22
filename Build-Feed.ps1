@@ -1,5 +1,4 @@
-param([string]$Key, [string]$Output = 'artifacts/feed',
-      [ValidateSet('Gta3De','BioShock')][string[]]$Games = @('Gta3De','BioShock'))
+param([string]$Key, [string]$Output, [string[]]$Games = @(), [switch]$Development)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -7,22 +6,26 @@ try {
         & dotnet @Parameters
         if ($LASTEXITCODE) { throw "dotnet failed: $Parameters" }
     }
-    Build @('build','tools/GST.Publisher/GST.Publisher.csproj','-c','Release','-p:NuGetAudit=false')
+    $channel = 'release'
+    if ($Development) {
+        if ($Key -or $Output) { throw 'Development uses only the local key and artifacts/feed.' }
+        $channel = 'development'
+        $Output = 'artifacts/feed'
+    } else {
+        if (!$Output) { $Output = 'artifacts/release-feed' }
+        if ((Test-Path -LiteralPath $Output) -and (Get-ChildItem -LiteralPath $Output -Force)) {
+            throw 'Select a new, empty -Output directory to avoid publishing stale packages.'
+        }
+    }
+    Build @('build','tools/GST.Publisher/GST.Publisher.csproj','-c','Release')
     $publisher = 'tools/GST.Publisher/bin/Release/net10.0/GST.Publisher.dll'
+    $modules = @(Build (@($publisher,'modules',$channel) + $Games))
     if (!$Key) {
         Build @($publisher,'dev-key','artifacts')
         $Key = 'artifacts/local-only.pem'
     }
-    foreach ($game in $Games) {
-        $folder = "Modules/$game"
-        Build @('build',"$folder/GST.$game.csproj",'-c','Release','-p:NuGetAudit=false')
-        $stage = "artifacts/staging/$game"
-        if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
-        New-Item -ItemType Directory -Force "$stage/runtime" | Out-Null
-        Copy-Item "$folder/Project/*" $stage -Recurse -Force
-        foreach ($dll in "GST.$game.dll","GameStatsTracker.Games.$game.dll") {
-            Copy-Item "$folder/bin/Release/net10.0/$dll" "$stage/runtime/"
-        }
-        Build @($publisher,'pack',"$stage/game.gstproj",$Output,$Key)
+    foreach ($game in $modules) {
+        Build @('build',"Modules/$game/GST.$game.csproj",'-c','Release')
     }
+    Build (@($publisher,'build-feed',$channel,$Output,$Key) + $Games)
 } finally { Pop-Location }

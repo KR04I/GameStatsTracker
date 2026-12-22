@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GameStatsTracker.Desktop.Views.InformationWindow"
+        Width="760" Height="690" MinWidth="610" MinHeight="450"
+        WindowStartupLocation="CenterOwner" Title="О программе — GameStatsTracker"
+        Background="#101216" RequestedThemeVariant="Dark">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="26,22" RowSpacing="14">
+        <StackPanel Spacing="5">
+            <TextBlock x:Name="Heading" Text="GameStatsTracker" FontSize="24" FontWeight="Bold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="BuildInfo" Foreground="#FFCF84" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="Credits" Foreground="#B8C0D1" FontSize="12" TextWrapping="Wrap"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Spacing="10">
+            <WrapPanel x:Name="Links" Orientation="Horizontal">
+                <Button Content="Проект" Click="ProjectClick" Margin="0,0,8,4"/>
+                <Button Content="Выпуски" Click="ReleasesClick" Margin="0,0,8,4"/>
+                <Button Content="Как проверить сборку" Click="VerifyClick" Margin="0,0,8,4"/>
+                <Button Content="Сообщить об ошибке" Click="IssuesClick" Margin="0,0,0,4"/>
+            </WrapPanel>
+            <ComboBox x:Name="Documents" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                      AutomationProperties.Name="Выберите документ"/>
+        </StackPanel>
+        <Border Grid.Row="2" CornerRadius="10" Background="#1B202A" BorderBrush="#303847" BorderThickness="1">
+            <ScrollViewer x:Name="Reader" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Paragraphs" Spacing="12" Margin="20,16,24,22"/>
+            </ScrollViewer>
+        </Border>
+        <StackPanel Grid.Row="3" Spacing="10">
+            <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="#FFCF84" IsVisible="False"/>
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                <TextBlock x:Name="LocalNote" FontSize="12" VerticalAlignment="Center" Foreground="#B8C0D1"
+                           Text="Принятие условий тестирования и соглашения отмечается только на этом компьютере." TextWrapping="Wrap"/>
+                <Button x:Name="Dismiss" Grid.Column="1" Content="Закрыть" Click="DismissClick" Padding="16,9"/>
+                <Button x:Name="Accept" Grid.Column="2" Content="Принимаю и продолжаю" Click="AcceptClick"
+                        Foreground="White" FontWeight="SemiBold" Background="#3859C9" Padding="16,9"/>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>

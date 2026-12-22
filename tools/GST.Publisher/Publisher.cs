@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using GameStatsTracker.Packages;
 using GameStatsTracker.SDK;
 
 namespace GameStatsTracker.Publishing;
@@ -93,6 +94,39 @@ public static class Publisher
         }
         finally { stage.Delete(true); }
     }
+    private static ReleaseEntry[] SelectModules(string channel, string[] requested)
+    {
+        if (channel is not ("release" or "development")) throw new ArgumentException("Unknown feed channel.");
+        var entries = ReleaseEntry.Load().Where(e => channel == "development" || !e.InDevelopment).ToArray();
+        if (requested.Length == 0) return entries;
+        var names = requested.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var selected = entries.Where(e => names.Contains(e.Module)).ToArray();
+        if (selected.Length != names.Count)
+            throw new ArgumentException("Игра неизвестна или ещё в разработке. Для локальной проверки используйте -Development.");
+        return selected;
+    }
+
+    private static void BuildFeed(string channel, string output, string[] requested, RSA key)
+    {
+        var entries = SelectModules(channel, requested);
+        // Incremental publication is for local previews only: an old release folder could leak withdrawn packages.
+        if (channel == "release" && Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+            throw new IOException("Для выпуска выберите новую пустую папку: " + output);
+        Directory.CreateDirectory(output);
+        if (entries.Length == 0)
+            File.WriteAllBytes(Path.Combine(output, "catalog.json"), Sign(new DistributionCatalog(1, []), key));
+        foreach (var entry in entries)
+        {
+            var file = Path.Combine("Modules", entry.Module, "Project", "game.gstproj");
+            var project = GameProject.Read(file);
+            if (project.GameId != entry.GameId)
+                throw new InvalidDataException("ID игры не совпадает с Modules/releases.json: " + entry.Module);
+            var release = project.Runtime is null ? Pack(file, output, key, project) :
+                PackBuiltModule(Path.GetDirectoryName(Path.GetFullPath(file))!, output, key, project, null);
+            Console.WriteLine(release.PackageName);
+        }
+    }
+
     public static int Main(string[] args)
     {
         try
@@ -106,18 +140,36 @@ public static class Publisher
                 else rsa.ImportFromPem(File.ReadAllText(keyPath));
                 File.WriteAllText(Path.Combine(dir, "publisher.pem"), rsa.ExportSubjectPublicKeyInfoPem());
             }
+            else if (args is ["modules", var mode, .. var names])
+            {
+                foreach (var entry in SelectModules(mode, names)) Console.WriteLine(entry.Module);
+            }
+            else if (args is ["build-feed", var channel, var destination, var privateKey, .. var selected])
+            {
+                rsa.ImportFromPem(File.ReadAllText(privateKey));
+                if (rsa.KeySize < 2048) throw new InvalidDataException("RSA key too small");
+                BuildFeed(channel, destination, selected, rsa);
+            }
+            else if (args is ["public-key", var sourceKey])
+            {
+                rsa.ImportFromPem(File.ReadAllText(sourceKey));
+                Console.WriteLine(rsa.ExportSubjectPublicKeyInfoPem());
+            }
             else if (args is ["pack", var path, var output, var key])
             {
                 rsa.ImportFromPem(File.ReadAllText(key));
                 if (rsa.KeySize < 2048) throw new InvalidDataException("RSA key too small");
-                Console.WriteLine(Pack(path, output, rsa).PackageName);
+                var project = GameProject.Read(path);
+                if (ReleaseEntry.Load().Any(e => e.GameId == project.GameId && e.InDevelopment))
+                    throw new InvalidOperationException("Игра в разработке. Для локальной проверки используйте Build-Feed.ps1 -Development.");
+                Console.WriteLine(Pack(path, output, rsa, project).PackageName);
             }
             else if (args is ["publish-local", var source, var artifacts])
             {
                 var result = TrackerDelivery.RunLocal(source, artifacts, publish: true, installRelease: true);
                 Console.WriteLine("Опубликовано и установлено: " + result.PackageName);
             }
-            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | publish-local <file.gstproj> <artifacts>");
+            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | publish-local <file.gstproj> <artifacts> | modules <channel> [modules] | build-feed <channel> <folder> <key.pem> [modules] | public-key <key.pem>");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }

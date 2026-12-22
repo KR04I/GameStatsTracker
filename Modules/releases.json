@@ -1,0 +1,16 @@
+[
+  {
+    "module": "Gta3De",
+    "gameId": "gta3-de",
+    "title": "Grand Theft Auto III",
+    "edition": "Definitive Edition",
+    "status": "released"
+  },
+  {
+    "module": "BioShock",
+    "gameId": "bioshock-legacy",
+    "title": "BioShock",
+    "edition": "Legacy Edition",
+    "status": "inDevelopment"
+  }
+]

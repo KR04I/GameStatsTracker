@@ -2,13 +2,14 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+    xmlns:app="using:GameStatsTracker.Desktop"
     x:Class="GameStatsTracker.Desktop.Views.MainWindow"
     x:DataType="vm:MainWindowViewModel"
     Width="1280"
     Height="800"
     MinWidth="1000"
     MinHeight="650"
-    Title="GameStatsTracker"
+    Title="{x:Static app:AppInfo.WindowTitle}"
     Background="#101216">
 
 	<Grid ColumnDefinitions="250,*">
@@ -44,9 +45,8 @@
                     Height="1"
                     Background="#2A303B"/>
 
-				<StackPanel
-                    Grid.Row="2"
-                    Spacing="8">
+                <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="8">
 
 					<Button
                         Content="▣   Игры"
@@ -67,9 +67,7 @@
                         Background="Transparent"
                         Foreground="#AEB4C0"/>
 
-				</StackPanel>
-
-                <StackPanel Grid.Row="3" Spacing="8" IsVisible="{Binding HasSteam}">
+                <StackPanel Spacing="8" Margin="0,12,0,8" IsVisible="{Binding HasSteam}">
                     <TextBlock Text="Steam" Foreground="White" FontWeight="SemiBold"/>
                     <Image Source="{Binding Steam.Avatar}" Width="48" Height="48" HorizontalAlignment="Left" IsVisible="{Binding Steam.IsSignedIn}"/>
                     <TextBlock Text="{Binding Steam.Account}" FontSize="11" Foreground="#AEB4C0" TextWrapping="Wrap"/>
@@ -80,6 +78,19 @@
                     <Button Content="Войти через Steam" Command="{Binding Steam.SignInCommand}" IsVisible="{Binding Steam.IsSignedOut}" Padding="12,8"/>
                     <Button Content="Отменить вход" Command="{Binding Steam.SignInCancelCommand}" IsVisible="{Binding Steam.SignInCommand.IsRunning}"/>
                     <Button Content="Выйти" Command="{Binding Steam.SignOutCommand}" IsVisible="{Binding Steam.IsSignedIn}"/>
+                </StackPanel>
+                </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="3" Spacing="10" Margin="0,12,0,0">
+                    <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="0,6"/>
+                    <Border IsVisible="{x:Static app:AppInfo.IsBeta}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="CLOSED BETA" Foreground="#FFCF84" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock Text="{x:Static app:AppInfo.Version}" Foreground="#E4E8F2" FontSize="13"/>
+                            <TextBlock Text="Тестовая версия" Foreground="#AEB4C0" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
 			</Grid>
@@ -129,12 +140,17 @@
                             <DataTemplate x:DataType="vm:GameItemViewModel">
                                 <Border Width="282" Margin="0,0,18,18" CornerRadius="14" ClipToBounds="True" Background="#1A1E26">
                                     <StackPanel>
-                                        <Image Source="{Binding ImageSource}" Stretch="UniformToFill" Height="286"/>
+                                        <Image Source="{Binding ImageSource}" Stretch="UniformToFill" Height="286" IsVisible="{Binding !IsInDevelopment}"/>
+                                        <Border Height="286" Background="#222835" IsVisible="{Binding IsInDevelopment}">
+                                            <Border Background="#393329" CornerRadius="8" Padding="14,8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock Text="В разработке" Foreground="#FFCF84" FontWeight="SemiBold"/>
+                                            </Border>
+                                        </Border>
                                         <StackPanel Spacing="8" Margin="16">
                                             <TextBlock Text="{Binding Title}" FontSize="18" Foreground="White" FontWeight="Bold" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding Edition}" Foreground="#AEB4C0"/>
                                             <TextBlock Text="{Binding Description}" Foreground="#8DCEF5" TextWrapping="Wrap"/>
-                                            <WrapPanel>
+                                            <WrapPanel IsVisible="{Binding !IsInDevelopment}">
                                                 <Button Content="{Binding ActionLabel}" Command="{Binding OpenCommand}" Background="#4C6FFF" Foreground="White" Margin="0,4,6,0"/>
                                                 <Button Content="Обновить" Command="{Binding InstallCommand}" IsVisible="{Binding HasUpdate}" Margin="0,4,6,0"/>
                                                 <Button Content="Удалить" Click="RemoveClick" IsVisible="{Binding IsInstalled}" Margin="0,4,6,0"/>

@@ -4,7 +4,29 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>GameStatsTracker</Product>
+    <Authors>KR04I</Authors>
+    <Company>KR04I</Company>
+    <Copyright>© 2026 KR04I and GameStatsTracker contributors</Copyright>
+    <GSTChannel Condition="'$(GSTChannel)' == ''">ClosedBeta</GSTChannel>
+    <GSTVersion Condition="'$(GSTVersion)' == ''">0.1.0</GSTVersion>
+    <VersionPrefix>$(GSTVersion)</VersionPrefix>
+    <GSTBetaNumber Condition="'$(GSTBetaNumber)' == ''">1</GSTBetaNumber>
+    <VersionSuffix Condition="'$(GSTChannel)' == 'ClosedBeta'">beta.$(GSTBetaNumber)</VersionSuffix>
+    <DefineConstants Condition="'$(GSTChannel)' == 'ClosedBeta'">$(DefineConstants);GST_CLOSED_BETA</DefineConstants>
   </PropertyGroup>
+
+  <Target Name="ValidateGSTChannel" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(GSTChannel)' != 'ClosedBeta' And '$(GSTChannel)' != 'Stable'" Text="GSTChannel must be ClosedBeta or Stable." />
+  </Target>
+
+  <ItemGroup>
+    <ProjectDocument Include="../USER-AGREEMENT.md;../BRANDING.md;../PRIVACY.md;../THIRD-PARTY-NOTICES.md" />
+    <ProjectDocument Include="../BETA-TERMS.md" Condition="'$(GSTChannel)' == 'ClosedBeta'" />
+    <ProjectDocument Include="../LICENSE" Condition="'$(GSTChannel)' == 'Stable'" />
+    <EmbeddedResource Include="@(ProjectDocument)" LogicalName="GST.%(Filename)%(Extension)" />
+    <None Include="@(ProjectDocument)" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <AvaloniaXaml Remove="App.axaml" />

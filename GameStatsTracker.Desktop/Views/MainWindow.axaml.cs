@@ -15,6 +15,8 @@ public partial class MainWindow : Window
         Opened += async (_, _) => { if (DataContext is MainWindowViewModel vm) await vm.InitializeAsync(); };
         Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
     }
+    private async void AboutClick(object? sender, RoutedEventArgs e) => await new InformationWindow().ShowDialog(this);
+
     private async void RemoveClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: GameItemViewModel game }) return;

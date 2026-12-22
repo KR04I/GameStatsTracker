@@ -48,6 +48,7 @@ internal static class PackageChecks
                 await store.InstallAsync(online.Games[1],null,default);
             }).GetAwaiter().GetResult();
             check(store.Cached().Games.Length == 2 && store.Installed(_ => {}).Single().Project.GameId == "bioshock-legacy", "Selective installation from signed feed");
+            CheckDistribution(root, store, feed, key, http, releases, check);
             var offline = new GameStore(store.Root, key.ExportSubjectPublicKeyInfoPem(), null, http);
             store.Install(Path.Combine(feed,releases[0].PackageName));
             using var model = new MainWindowViewModel(offline);
@@ -147,6 +148,43 @@ internal static class PackageChecks
                 "Steam, not the save, determines achievement completion");
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root,true); }
+    }
+
+    private static void CheckDistribution(string root, GameStore developer, string feed, RSA key, HttpClient http,
+        List<GameRelease> releases, Action<bool, string> check)
+    {
+        string pem = key.ExportSubjectPublicKeyInfoPem();
+        var user = GameStore.ForDistribution(developer.Root, pem, feed, http);
+        var fresh = GameStore.ForDistribution(Path.Combine(root, "fresh"), pem, null, http);
+        using var model = new MainWindowViewModel(user);
+        foreach (var release in releases)
+        {
+            var card = model.Games.Single(g => g.Id == release.GameId);
+            var local = Path.Combine(feed, release.PackageName);
+            if (!user.InDevelopment.ContainsKey(release.GameId))
+            {
+                fresh.Install(local);
+                check(!card.IsInDevelopment && card.OpenCommand.CanExecute(null) && fresh.Read(card.Id).Project.GameId == card.Id,
+                    "Released tracker remains installable offline");
+                continue;
+            }
+
+            check(card.IsInDevelopment && !card.IsInstalled && card.ImageSource is null && !card.HasUpdate &&
+                !card.OpenCommand.CanExecute(null) && !card.InstallCommand.CanExecute(null) && !card.RemoveCommand.CanExecute(null),
+                "Cached catalog and installed previews cannot activate an announcement");
+            check(user.Cached().Games.All(g => g.GameId != card.Id) && user.Installed(_ => {}).All(g => g.Project.GameId != card.Id),
+                "Preview metadata excluded from release lists");
+            bool Denied(Action action)
+            {
+                try { action(); return false; }
+                catch (InvalidOperationException e) when (e.Message.Contains("в разработке")) { return true; }
+            }
+            check(Denied(() => fresh.Install(local)) && !Directory.Exists(Path.Combine(fresh.Root, "Games", card.Id)),
+                "Valid signed preview rejected before extraction");
+            check(Denied(() => user.Read(card.Id)) && Denied(() => fresh.InstallAsync(release, null, default).GetAwaiter().GetResult()) &&
+                Denied(() => fresh.CoverAsync(release, default).GetAwaiter().GetResult()),
+                "Distribution rejects preview activation, download and cover requests before accessing a feed");
+        }
     }
 
     private static void CheckDelivery(string root, string feed, RSA key, GameStore store, string personal, Action<bool,string> check)

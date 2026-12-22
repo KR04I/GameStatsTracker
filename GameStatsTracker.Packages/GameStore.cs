@@ -16,21 +16,38 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     private string Cache => Path.Combine(Root, "Catalog");
     private string Games => Path.Combine(Root, "Games");
     public bool HasFeed => !string.IsNullOrWhiteSpace(feed);
+    public IReadOnlyDictionary<string, ReleaseEntry> InDevelopment { get; private init; } = new Dictionary<string, ReleaseEntry>();
+
+    // Authoring tools use the unrestricted constructor to test unpublished packages locally.
+    public static GameStore ForDistribution(string root, string publicPem, string? feed, HttpClient http) =>
+        new(root, publicPem, feed, http)
+        {
+            InDevelopment = ReleaseEntry.Load().Where(entry => entry.InDevelopment).ToDictionary(entry => entry.GameId)
+        };
+
+    private void RequireAvailable(string id)
+    {
+        if (InDevelopment.TryGetValue(id, out var entry))
+            throw new InvalidOperationException($"{entry.Title}: трекер в разработке и пока недоступен.");
+    }
 
     public static GameStore Default(HttpClient http)
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         var key = Path.Combine(AppContext.BaseDirectory, "publisher.pem");
-        string? feed = Environment.GetEnvironmentVariable("GST_FEED");
+        var bundled = Path.Combine(AppContext.BaseDirectory, "feed");
+        string? feed = Directory.Exists(bundled) ? bundled : Environment.GetEnvironmentVariable("GST_FEED");
         var config = Path.Combine(AppContext.BaseDirectory, "feed.txt");
         if (feed is null && File.Exists(config)) feed = File.ReadAllText(config).Trim();
 #if DEBUG
         key = Environment.GetEnvironmentVariable("GST_PUBLIC_KEY") ?? key;
         string dev = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../artifacts"));
         if (!File.Exists(key)) key = Path.Combine(dev, "publisher.pem");
-        if (feed is null && Directory.Exists(Path.Combine(dev, "feed"))) feed = Path.Combine(dev, "feed");
+        if (Environment.GetEnvironmentVariable("GST_DEVELOPMENT") == "1")
+            return new(root, File.Exists(key) ? File.ReadAllText(key) : "", feed ?? Path.Combine(dev, "feed"), http);
+        if (feed is null && Directory.Exists(Path.Combine(dev, "release-feed"))) feed = Path.Combine(dev, "release-feed");
 #endif
-        return new(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http);
+        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http);
     }
 
     public string UserDirectory(string gameId)
@@ -78,7 +95,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     {
         var catalog = Verify<DistributionCatalog>(data);
         catalog.Validate();
-        return catalog;
+        return catalog with { Games = catalog.Games.Where(game => !InDevelopment.ContainsKey(game.GameId)).ToArray() };
     }
 
     public DistributionCatalog Cached()
@@ -100,6 +117,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
 
     public async Task<string?> CoverAsync(GameRelease game, CancellationToken token)
     {
+        RequireAvailable(game.GameId);
         if (game.CoverHash is null) return null;
         GameProject.CheckIdentity(game.GameId, game.Version);
         Directory.CreateDirectory(Cache);
@@ -119,6 +137,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         if (!Directory.Exists(Games)) return result;
         foreach (var folder in Directory.EnumerateDirectories(Games))
         {
+            if (InDevelopment.ContainsKey(Path.GetFileName(folder))) continue;
             if (!File.Exists(Path.Combine(folder, "current"))) continue;
             try { result.Add(Read(Path.GetFileName(folder))); }
             catch (Exception e) { error(e.Message); }
@@ -129,6 +148,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     public InstalledGame Read(string id, bool checkFiles = false)
     {
         GameProject.CheckIdentity(id, "1.0.0");
+        RequireAvailable(id);
         var folder = Path.Combine(Games, id);
         var version = File.ReadAllText(Path.Combine(folder, "current"));
         GameProject.CheckIdentity(id, version);
@@ -142,6 +162,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
 
     public async Task InstallAsync(GameRelease game, IProgress<int>? progress, CancellationToken token)
     {
+        RequireAvailable(game.GameId);
         new DistributionCatalog(1, [game]).Validate();
         Directory.CreateDirectory(Root);
         string path = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".part");
@@ -175,6 +196,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         var manifest = Verify<PackageManifest>(bytes);
         var p = manifest.Project;
         p.Validate();
+        RequireAvailable(p.GameId);
         if (expected is not null && (expected.GameId != p.GameId || expected.Version != p.Version) || manifest.Files.Count != zip.Entries.Count - 1)
             throw new InvalidDataException("Состав пакета не совпадает с каталогом.");
         var home = Path.Combine(Games, p.GameId);
@@ -235,6 +257,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     public bool FinishActivation(string id, string version, bool success)
     {
         GameProject.CheckIdentity(id, version);
+        RequireAvailable(id);
         using var exclusive = Lock();
         string home = Path.Combine(Games, id);
         string current = Path.Combine(home, "current");

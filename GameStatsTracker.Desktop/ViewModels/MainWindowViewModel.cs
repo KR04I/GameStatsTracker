@@ -90,7 +90,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Games.Add(new(this, release, game, Path.Combine(_store.Root, "Catalog", release.CoverName)));
         }
         foreach (var game in installed.Values) Games.Add(new(this, null, game, null));
-        Status = Games.Count == 0 ? "Нет игр в каталоге. Подключите каталог или выберите локальный .gstgame." : $"Установлено: {Games.Count(c => c.IsInstalled)} из {Games.Count}";
+        int available = Games.Count;
+        foreach (var entry in _store.InDevelopment.Values) Games.Add(new(entry));
+        Status = available == 0 ? "Подключите каталог или выберите локальный .gstgame." : $"Установлено: {Games.Count(c => c.IsInstalled)} из {available}";
     }
 
     private async Task Run(string message, Func<CancellationToken,Task> action)
@@ -236,6 +238,16 @@ public sealed record ProgressBarModel(string Profile, GroupProgress Goal)
 
 public sealed class GameItemViewModel : ObservableObject
 {
+    public GameItemViewModel(ReleaseEntry announcement)
+    {
+        Id = announcement.GameId;
+        Title = announcement.Title;
+        Edition = announcement.Edition;
+        IsInDevelopment = true;
+        Description = "Трекер пока недоступен для установки.";
+        InstallCommand = OpenCommand = RemoveCommand = new RelayCommand(() => { }, () => false);
+    }
+
     public GameItemViewModel(MainWindowViewModel owner, GameRelease? release, InstalledGame? installed, string? cache)
     {
         var p = installed?.Project;
@@ -258,6 +270,7 @@ public sealed class GameItemViewModel : ObservableObject
     public string Edition { get; }
     public string Description { get; }
     public bool IsInstalled { get; }
+    public bool IsInDevelopment { get; }
     public bool HasUpdate { get; }
     public string ActionLabel => IsInstalled ? "Открыть" : "Установить";
     public Bitmap? ImageSource { get; private set; }

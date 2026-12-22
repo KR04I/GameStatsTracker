@@ -1,5 +1,11 @@
 # GameStatsTracker
 
+Официальные сборки бесплатны. Опубликованный оригинальный код распространяется
+под [MIT](LICENSE). Права на сторонние библиотеки, шрифты и игровые материалы
+определяют их правообладатели. См. [соглашение](USER-AGREEMENT.md),
+[конфиденциальность](PRIVACY.md), [название и происхождение сборок](BRANDING.md)
+и [сторонние компоненты](THIRD-PARTY-NOTICES.md).
+
 Приложение на .NET 10 и Avalonia 12 для отслеживания прохождения игр. Библиотека
 показывает игры из подписанного каталога. Нажмите **Установить** на нужной карточке,
 затем **Открыть**. Для установки с диска выберите **Из файла .gstgame**. Кнопка
@@ -14,17 +20,48 @@
 dotnet run --project GameStatsTracker.Desktop
 ```
 
-Первая команда собирает два независимых пакета в `artifacts/feed` и создаёт пару
-локальных ключей в `artifacts`. Debug-сборка автоматически находит каталог и
-открытый ключ. Чтобы собрать одну игру, укажите `-Games Gta3De` или `-Games BioShock`.
-Сборка пакетов не устанавливает их. Для проверки без сети достаточно абсолютного
-пути к папке каталога. При недоступности сервера остаются ранее загруженный каталог
-и установленные игры.
+Первая команда собирает опубликованные игры в `artifacts/release-feed` и создаёт
+пару локальных ключей в `artifacts`. Debug-сборка автоматически находит каталог
+и открытый ключ. Для выборочной сборки укажите `-Games Gta3De`. Сборка пакетов
+не устанавливает их. Для нового выпуска нужна пустая выходная папка: старый
+пакет или обложка не должны случайно попасть в раздачу. При повторной сборке
+задайте новый `-Output` и укажите путь через `GST_FEED` либо предварительно
+переместите старую папку.
 
 | Трекер | Постоянный ID | Проект контента |
 |---|---|---|
 | GTA III — Definitive Edition | `gta3-de` | [game.gstproj](Modules/Gta3De/Project/game.gstproj) |
-| BioShock — Legacy Edition | `bioshock-legacy` | [game.gstproj](Modules/BioShock/Project/game.gstproj) |
+| BioShock - Legacy Edition | `bioshock-legacy` | [game.gstproj](Modules/BioShock/Project/game.gstproj) |
+
+### Статус трекера
+
+В [Modules/releases.json](Modules/releases.json) укажите `status` для каждого модуля:
+
+- `released` — `Build-Feed.ps1` собирает модуль и включает подписанный пакет в каталог.
+- `inDevelopment` — Desktop показывает название, издание и отметку **В разработке**.
+  Скрипт пропускает сборку модуля и чтение его проекта. В каталоге и папке раздачи
+  нет пакета, обложки, карт и DLL этой игры. Приложение блокирует в том числе
+  установку из файла, загрузку из старого каталога и открытие ранее установленной
+  версии. Данные на диске сохраняются.
+
+Список встроен в приложение и в утилиту публикации. При изменении статуса
+пересоберите **и Desktop, и каталог**. При публикации по HTTPS уберите старые
+недоступные пакеты и обложки с сервера. Обычный `dotnet build` всего решения
+по-прежнему проверяет исходники всех модулей.
+
+Для локальной разработки и работы с GST-DevTools доступен отдельный каталог
+`artifacts/feed` с локальным ключом. Пример для одной ещё не выпущенной игры:
+
+```powershell
+./Build-Feed.ps1 -Development -Games BioShock
+$env:GST_DEVELOPMENT = '1'
+try { dotnet run --project GameStatsTracker.Desktop -c Debug }
+finally { Remove-Item Env:GST_DEVELOPMENT }
+```
+
+В этом режиме каталог обновляется по одной игре. Если задан `GST_FEED`, он
+имеет приоритет над путём по умолчанию для Debug. Release игнорирует
+`GST_DEVELOPMENT`. Каталог разработки не предназначен для распространения.
 
 В окне игры отображаются цели по категориям и поиск **Объекты и связи**.
 Ссылки позволяют переходить от задания или счётчика к достижению и обратно.
@@ -106,8 +143,9 @@ dotnet run --project GameStatsTracker.Desktop
 по ID игры, версии каталога и ключам объектов. Руководство из карты имеет
 приоритет над одноимённой записью `achievements.json`.
 
-Для выпуска увеличьте `version` в формате `x.y.z`, затем соберите `.gstgame`
-через редактор, `Build-Feed.ps1` или CLI для подготовленной папки проекта:
+Для выпуска увеличьте `version` в формате `x.y.z` и укажите `released` в
+`Modules/releases.json`. Используйте `Build-Feed.ps1` для каталога поставки.
+Для отдельного подготовленного проекта доступен CLI:
 
 ```powershell
 dotnet run --project tools/GST.Publisher -- pack C:\content\island\game.gstproj artifacts/feed artifacts/local-only.pem
@@ -115,10 +153,54 @@ dotnet run --project tools/GST.Publisher -- pack C:\content\island\game.gstproj 
 
 ## Публикация Desktop и каталога
 
+### Каналы и документы
+
+`-Channel ClosedBeta` (по умолчанию) — закрытый тест. В заголовке и нижней
+части боковой панели отображаются общая отметка **CLOSED BETA** и версия,
+например `v0.1.0-beta.1`. В дистрибутив входят [условия теста](BETA-TERMS.md).
+`-Channel Stable` — открытый выпуск с `LICENSE` (MIT), без условий закрытого
+теста и маркировки беты. Канал не зависит от конфигурации Debug/Release и не
+меняет список трекеров. `-Version` задаёт базовую версию Desktop в формате
+`x.y.z`, `-BetaNumber` — номер тестовой сборки. Версии `.gstgame` независимы.
+
+При первом запуске до загрузки каталога показывается соглашение. В Windows
+приложение сохраняет только хеш показанных условий в `%LOCALAPPDATA%\GameStatsTracker`
+(`agreement-beta.sha256` или `agreement.sha256`). Изменение текста или удаление
+этого файла приводит к повторному показу. Документы встроены в Desktop, доступны
+офлайн из меню **О программе** и лежат рядом с EXE. Скрипт публикации также
+копирует доступные файлы лицензий и уведомлений из пакетов NuGet в `licenses/`.
+Упаковывайте папку поставки целиком. Код открытого проекта и его форки под MIT
+не ограничиваются правилами передачи непубличных материалов тестирования.
+
+### Автономная сборка Windows x64
+
+Нужны .NET SDK с поддержкой `net10.0`, доступ к пакетам для `win-x64` при
+первой сборке и отдельный закрытый RSA-ключ издателя (PEM, от 2048 бит).
+Храните ключ вне папки поставки. Пример из корня репозитория:
+
+```powershell
+./Publish-Tracker.ps1 -Standalone -Key D:\keys\publisher-private.pem -Channel ClosedBeta -Version 0.1.0 -BetaNumber 1 -Output artifacts/GST-win-x64
+Compress-Archive -Path artifacts/GST-win-x64 -DestinationPath artifacts/GST-win-x64.zip
+Get-FileHash artifacts/GST-win-x64.zip -Algorithm SHA256
+```
+
+Пример публичного выпуска: `./Publish-Tracker.ps1 -Standalone -Channel Stable -Version 1.0.0 -Key D:\keys\publisher-private.pem -Output artifacts/GST-1.0.0`.
+
+Для каждой публикации выберите новую папку. Скрипт собирает Desktop с .NET
+Runtime, исключает `.pdb`, создаёт `publisher.pem` из открытой части ключа и
+собирает каталог `feed/` непосредственно в поставку. Отправляйте только ZIP.
+Пользователь распаковывает папку целиком, запускает `GameStatsTracker.Desktop.exe`
+и нажимает **Установить** на нужной карточке. Установка трекера не требует сети.
+Каталог `feed/` рядом с EXE имеет приоритет над `GST_FEED` и `feed.txt`.
+Для обновления такой поставки нужен новый архив. Данные пользователя остаются
+в `%LOCALAPPDATA%\GameStatsTracker`. Для сетевых функций Steam нужен интернет.
+
+### Desktop с отдельным каталогом
+
 Для локальной проверки Release-сборки после `Build-Feed.ps1`:
 
 ```powershell
-./Publish-Tracker.ps1 -Feed (Resolve-Path artifacts/feed).Path -PublicKey artifacts/publisher.pem -Output artifacts/tracker-local
+./Publish-Tracker.ps1 -Feed (Resolve-Path artifacts/release-feed).Path -PublicKey artifacts/publisher.pem -Output artifacts/tracker-local
 ```
 
 Для распространения подготовьте отдельную пару RSA-ключей издателя (от 2048 бит,
