@@ -9,6 +9,7 @@ using GameStatsTracker.Publishing;
 using GameStatsTracker.Desktop.ViewModels;
 using GameStatsTracker.Desktop.Views;
 using GameStatsTracker.SDK;
+using GameStatsTracker.Maps.Core;
 
 internal static class PackageChecks
 {
@@ -80,6 +81,7 @@ internal static class PackageChecks
             Directory.CreateDirectory(store.UserDirectory(testId));
             string personal = Path.Combine(store.UserDirectory(testId), "test.txt");
             File.WriteAllText(personal, "ok");
+            CheckDelivery(root, feed, key, store, personal, check);
             store.Remove(testId);
             check(File.Exists(personal) && store.Installed(_ => {}).Count == 1, "Removal keeps user data and other modules");
             var archive = Path.Combine(feed,releases[0].PackageName);
@@ -145,5 +147,52 @@ internal static class PackageChecks
                 "Steam, not the save, determines achievement completion");
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root,true); }
+    }
+
+    private static void CheckDelivery(string root, string feed, RSA key, GameStore store, string personal, Action<bool,string> check)
+    {
+        var module = Path.Combine(root, "sources", "Gta3De");
+        var bin = Directory.CreateDirectory(Path.Combine(module, "bin", "Release", "net10.0")).FullName;
+        foreach (var name in new[] { "GST.Gta3De.dll", "GameStatsTracker.Games.Gta3De.dll" })
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(bin, name));
+        var folder = Directory.CreateDirectory(Path.Combine(module, "Project")).FullName;
+        var file = Path.Combine(folder, "game.gstproj");
+        File.Copy("Modules/Gta3De/Project/game.gstproj", file);
+        var before = GameProject.Read(file);
+        var map = MapChecks.Project(before.GameId);
+        map.Document.AchievementGuides.Add(new() { AppId = 1546970, Id = "ach03", Title = "Тест", Guide = "Описание из редактора",
+            Screenshots = ["assets/photo.png"], Statistic = new("taxi", 100), MissionIds = ["luigi-1"] });
+        var bundled = Path.Combine(folder, "BundledMaps");
+        var saved = new BundledMapCatalog(bundled).Publish(map);
+        check(Path.GetDirectoryName(saved.Path) == bundled && !Directory.Exists(Path.Combine(bundled, "BundledMaps")), "No nested BundledMaps on export");
+        var index = Path.Combine(feed, "catalog.json");
+        var hash = PackageManifest.Hash(index);
+        var original = File.ReadAllBytes(file);
+        var first = TrackerDelivery.Deliver(file, feed, key, false, store);
+        var second = TrackerDelivery.Deliver(file, feed, key, false, store);
+        var installed = store.Read(before.GameId, checkFiles: true);
+        check(Version.Parse(second.Version) > Version.Parse(first.Version) && installed.Project.Version == second.Version &&
+            File.ReadAllBytes(file).SequenceEqual(original) && PackageManifest.Hash(index) == hash && !File.Exists(Path.Combine(feed, first.PackageName)),
+            "Repeated local application installs signed previews without publishing or changing source version");
+        using (var steam = new SteamViewModel(storageDirectory: store.Root, appId: 1546970, gameDirectory: installed.Directory, gameId: before.GameId))
+        {
+            steam.ApplyStatistics("test", new Dictionary<string,decimal?> { ["taxi"] = 30 });
+            var row = steam.GetAchievement("ACH03");
+            check(row.Guide == "Описание из редактора" && row.ScreenshotAssets.Single().SequenceEqual(MapChecks.Png) &&
+                row.HasStatisticProgress && row.StatisticProgress.StartsWith("30/100") && steam.GetMissionAchievements("luigi-1").Count == 1,
+                "Desktop reads the preview's description, screenshot, mission and statistic by Steam ID");
+        }
+        var nested = Directory.CreateDirectory(Path.Combine(bundled, "BundledMaps"));
+        bool failed = false;
+        try { TrackerDelivery.Deliver(file, feed, key, true, store); } catch (InvalidDataException) { failed = true; }
+        check(failed && PackageManifest.Hash(index) == hash && File.ReadAllBytes(file).SequenceEqual(original), "Bad publication preserves catalog and project");
+        nested.Delete();
+        var released = TrackerDelivery.Deliver(file, feed, key, true, store);
+        var catalog = SignedDocument.Verify<DistributionCatalog>(File.ReadAllBytes(index), key.ExportSubjectPublicKeyInfoPem());
+        check(Version.Parse(released.Version) > Version.Parse(second.Version) && GameProject.Read(file).Version == released.Version &&
+            catalog.Games.Length == 2 && catalog.Games.Contains(released) && store.Read(before.GameId).Project.Version == second.Version,
+            "Publication exceeds local preview, keeps second game and only updates signed catalog and project");
+        store.Install(Path.Combine(feed, released.PackageName), expected: released);
+        check(store.Read(before.GameId, true).Project.Version == released.Version && File.ReadAllText(personal) == "ok", "Update after previews keeps personal progress");
     }
 }

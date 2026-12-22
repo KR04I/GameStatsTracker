@@ -153,12 +153,21 @@ PEM, открытая часть в формате SPKI) и каталог на 
 редактора и соберите его решение:
 
 ```powershell
-./Export-Sdk.ps1 -Destination ../GST-DevTools/.packages -Version 1.0.1
+./Export-Sdk.ps1 -Destination ../GST-DevTools/.packages -Version 1.0.2
 dotnet build ../GST-DevTools/GST-DevTools.slnx -c Release
 dotnet run --project ../GST-DevTools/GST-DevTools.csproj -c Release --no-build
 ```
 
-Из корня GameStatsTracker:
+В редакторе карты **«Применить в GameStatsTracker»** сохраняет карту в проект и
+устанавливает локальную проверочную версию через штатный установщик. Версии в
+`game.gstproj` и `artifacts/feed` остаются прежними. **«Опубликовать обновление»**
+увеличивает версию проекта и обновляет подписанный каталог. Для обоих действий
+с проектами `Modules/<игра>/Project` нужны готовые DLL модуля в `bin/Release/net10.0`
+или `Project/runtime`. Локальные ключи и каталог подготавливает `Build-Feed.ps1`.
+Для совместной публикации и установки в локальной среде есть команда
+`dotnet tools/GST.Publisher/bin/Release/net10.0/GST.Publisher.dll publish-local Modules/Gta3De/Project/game.gstproj artifacts`.
+
+Проверки из корня GameStatsTracker:
 
 ```powershell
 dotnet build GameStatsTracker.slnx -c Release

@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../GameStatsTracker.SDK/GameStatsTracker.SDK.csproj" />
+    <ProjectReference Include="../../GameStatsTracker.Packages/GameStatsTracker.Packages.csproj" />
   </ItemGroup>
 </Project>

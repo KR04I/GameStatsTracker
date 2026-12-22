@@ -12,10 +12,12 @@ public static class Gta3DeDetailedStatisticsReader
     [
         new("melee", "Убито членов банд кулаками или битой", 0x504CEE8, 0x1B0),
         new("taxi", "Перевезено пассажиров на такси", 0x5039454, 0xC0),
-        new("criminals-total", "Полиция: преступников за всё прохождение", 0x503A564, 0xF0),
-        new("fires-total", "Пожарный: пожаров за всё прохождение", 0x503A560, 0xF4),
+        // Stats +0xF0 is lives saved. The next two service totals also have per-island counters.
+        new("criminals-total", "Полиция: преступников за всё прохождение", 0x503A560, 0xF4),
+        new("fires-total", "Пожарный: пожаров за всё прохождение", 0x503A588, 0xFC),
         new("medic-best", "Медик: максимальный зарегистрированный уровень", 0x503A51C, 0xF8),
-        new("bribes", "Использовано взяток для полиции", 0x503A588, 0xFC),
+        // The pickup handler at 0x1024219 compares this DE counter with 20 for Escape Artist.
+        new("bribes", "Использовано взяток для полиции", 0x503A5C4, 0x1A4),
         new("jumps", "Выполнено уникальных прыжков", 0x50388B8, 0xB0)
     ];
     // Named MAIN/IMPORT globals in revision-16 metadata; runtime base differs by eight bytes.

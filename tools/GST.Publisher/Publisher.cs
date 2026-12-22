@@ -13,10 +13,16 @@ public static class Publisher
         return JsonSerializer.SerializeToUtf8Bytes(new SignedDocument(data, key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss)), GameProject.Json);
     }
     public static GameRelease Pack(string projectFile, string output, RSA key)
+        => Pack(projectFile, output, key, GameProject.Read(projectFile));
+
+    internal static GameRelease Pack(string projectFile, string output, RSA key, GameProject project, Action? beforeIndex = null)
     {
         if (key.KeySize < 2048) throw new InvalidDataException("Слишком короткий ключ издателя.");
-        var project = GameProject.Read(projectFile);
         var root = Path.GetDirectoryName(Path.GetFullPath(projectFile))!;
+        if (Directory.Exists(Path.Combine(root, "BundledMaps", "BundledMaps")))
+            throw new InvalidDataException("Вложенная папка BundledMaps/BundledMaps. Оставьте актуальные карты в одной папке BundledMaps.");
+        if (project.Runtime is not null && !Directory.Exists(Path.Combine(root, "runtime")))
+            return PackBuiltModule(root, output, key, project, beforeIndex);
         var files = Directory.EnumerateFiles(root, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false })
             .Select(f => Path.GetRelativePath(root, f).Replace('\\','/')).Where(PackageManifest.Allowed).Order()
             .ToDictionary(path => path, path => PackageManifest.Hash(Path.Combine(root, path)));
@@ -46,10 +52,46 @@ public static class Publisher
             File.Move(temp, archive, true);
             if (release.CoverHash is not null) File.Copy(Path.Combine(root, "cover.jpg"), Path.Combine(output, release.CoverName), true);
             File.WriteAllBytes(temp, signedIndex);
+            beforeIndex?.Invoke();
             File.Move(temp, index, true);
             return release;
         }
         finally { File.Delete(temp); }
+    }
+
+    // For a source project, use only the two private DLLs produced by the regular Release build.
+    // A project containing its own runtime/ is packaged directly instead. Never execute build scripts from a project.
+    private static GameRelease PackBuiltModule(string root, string output, RSA key, GameProject project, Action? beforeIndex)
+    {
+        var module = Directory.GetParent(root) ?? throw new InvalidDataException("Не найдена папка модуля.");
+        var bin = Path.Combine(module.FullName, "bin", "Release", "net10.0");
+        string entry = "GST." + module.Name + ".dll";
+        if (project.Runtime!.Assembly != entry || !File.Exists(Path.Combine(bin, entry)))
+            throw new InvalidDataException("Нет готового runtime/. Сначала соберите модуль в Release: " + project.Runtime.Assembly);
+        var stage = Directory.CreateTempSubdirectory("gst-module-");
+        try
+        {
+            void Copy(string source, string name)
+            {
+                if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Недопустимая ссылка: " + name);
+                string destination = Path.Combine(stage.FullName, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(source, destination);
+            }
+            foreach (var name in new[] { "achievements.json", "cover.jpg" })
+                if (File.Exists(Path.Combine(root, name))) Copy(Path.Combine(root, name), name);
+            foreach (var folder in new[] { "BundledMaps", "images" })
+            {
+                string path = Path.Combine(root, folder);
+                if (!Directory.Exists(path)) continue;
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Недопустимая ссылка: " + folder);
+                foreach (string file in Directory.EnumerateFiles(path)) Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+            }
+            foreach (var dll in new[] { entry, "GameStatsTracker.Games." + module.Name + ".dll" })
+                Copy(Path.Combine(bin, dll), Path.Combine("runtime", dll));
+            return Pack(Path.Combine(stage.FullName, "game.gstproj"), output, key, project, beforeIndex);
+        }
+        finally { stage.Delete(true); }
     }
     public static int Main(string[] args)
     {
@@ -70,7 +112,12 @@ public static class Publisher
                 if (rsa.KeySize < 2048) throw new InvalidDataException("RSA key too small");
                 Console.WriteLine(Pack(path, output, rsa).PackageName);
             }
-            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder>");
+            else if (args is ["publish-local", var source, var artifacts])
+            {
+                var result = TrackerDelivery.RunLocal(source, artifacts, publish: true, installRelease: true);
+                Console.WriteLine("Опубликовано и установлено: " + result.PackageName);
+            }
+            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | publish-local <file.gstproj> <artifacts>");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
