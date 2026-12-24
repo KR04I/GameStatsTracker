@@ -25,12 +25,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private DistributionCatalog _catalog = new(1, []);
     private ModuleSession? _session;
     private CancellationTokenSource? _operation;
+    private bool _opening;
     private bool _disposed;
     private readonly CancellationTokenSource _lifetime = new();
     [ObservableProperty] private bool isGamesPage = true;
     [ObservableProperty] private bool isGameDetailsPage;
     [ObservableProperty] private bool isLogsPage;
     [ObservableProperty] private Control? gameContent;
+    [ObservableProperty] private GameFoldersViewModel? gameFolders;
     [ObservableProperty] private Views.ObjectBrowser? browser;
     [ObservableProperty] private SteamViewModel? steam;
     [ObservableProperty] private bool hasSteam;
@@ -42,7 +44,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public ObservableCollection<GameItemViewModel> Games { get; } = [];
     public ObservableCollection<ProgressBarModel> Goals { get; } = [];
 
-    public MainWindowViewModel() : this(GameStore.Default(Http)) { }
+    public string CatalogSource => !_store.HasFeed ? "Каталог не подключён · установите трекер из файла .gstgame" :
+        _store.IsLocalFeed ? "Источник трекеров: локальная папка" : "Источник трекеров: онлайн-каталог";
+
+    public MainWindowViewModel() : this(GameStore.Default(Http, AppInfo.Channel)) { }
     public MainWindowViewModel(GameStore store)
     {
         _store = store;
@@ -92,7 +97,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         foreach (var game in installed.Values) Games.Add(new(this, null, game, null));
         int available = Games.Count;
         foreach (var entry in _store.InDevelopment.Values) Games.Add(new(entry));
-        Status = available == 0 ? "Подключите каталог или выберите локальный .gstgame." : $"Установлено: {Games.Count(c => c.IsInstalled)} из {available}";
+        Status = available == 0 ? (_store.HasFeed ? "В каталоге пока нет доступных трекеров." : "") : $"Установлено: {Games.Count(c => c.IsInstalled)} из {available}";
     }
 
     private async Task Run(string message, Func<CancellationToken,Task> action)
@@ -125,25 +130,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     });
 
     public Task ImportAsync(string path) => Run("Проверка пакета…", token => Task.Run(() => _store.Install(path, token), token));
-    internal Task Install(GameRelease release) => Run("Загрузка: " + release.Title, token =>
+    internal Task Install(GameRelease release) => Run((_store.IsLocalFeed ? "Установка из папки: " : "Загрузка: ") + release.Title, token =>
     {
         var progress = new Progress<int>(p => { if (_operation?.Token == token) Percent = p; });
         return Task.Run(() => _store.InstallAsync(release, progress, token), token);
     });
     internal Task Remove(string id) => Run("Удаление трекера…", token => Task.Run(() => _store.Remove(id), token));
 
-    internal void Open(string id)
+    internal async Task OpenAsync(string id)
     {
         if (_disposed || IsBusy) return;
         ShowGames();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _operation = operation;
+        _opening = true;
+        IsBusy = true;
+        Percent = 0;
+        string previousStatus = Status;
+        Status = "Поиск игры и сохранений…";
         string? version = null;
+        ModuleSession? pending = null;
         try
         {
             var game = _store.Read(id);
             version = game.Project.Version;
             game.Manifest.Validate(game.Directory);
             var context = new GameContext(game.Project, game.Directory, _store.UserDirectory(id), new(), ShowGames, AppendLog);
-            _session = new(game, context);
+            pending = new(game);
+            if (pending.Module is IGameFolderProvider provider)
+            {
+                var locator = new GameFolderLocator(provider.FolderProfile, game.Project.SteamAppId, context.UserDataDirectory);
+                GameFolders found;
+                try { found = await Task.Run(() => locator.Find(operation.Token), operation.Token); }
+                catch (Exception ex) when (GameFolderLocator.PathError(ex))
+                {
+                    AppendLog("Автопоиск: " + ex.Message);
+                    found = new(null, null);
+                }
+                operation.Token.ThrowIfCancellationRequested();
+                context = context with { Folders = found };
+                GameFolders = new(locator, found, async editor =>
+                {
+                    if (ReferenceEquals(GameFolders, editor)) await OpenAsync(id);
+                });
+            }
+            pending.Start(context);
+            _session = pending;
+            pending = null;
             context.States.Changed += Changed;
             Steam = _session.Module.Steam;
             Steam.AchievementsChanged += SteamChanged;
@@ -153,7 +186,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
                 Browser = new Views.ObjectBrowser(game.Project, Steam);
             IsGamesPage = false; IsGameDetailsPage = true;
             SteamChanged();
+            Status = previousStatus;
             AppendLog("Открыта игра: " + game.Project.Title);
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        {
+            Status = "Поиск отменён.";
+            return;
         }
         catch (Exception e)
         {
@@ -171,6 +210,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             catch (Exception rollback) { AppendLog(rollback.ToString()); error += " · " + rollback.Message; }
             Status = error;
             return;
+        }
+        finally
+        {
+            _opening = false;
+            _operation = null;
+            IsBusy = false;
+            pending?.Dispose();
         }
         try { _store.FinishActivation(id, version, true); }
         catch (Exception e) { AppendLog(e.Message); }
@@ -204,10 +250,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [RelayCommand] private void ShowGames()
     {
+        if (_opening) _operation?.Cancel();
         if (Steam is not null) Steam.AchievementsChanged -= SteamChanged;
         _unlocks.Clear();
         Goals.Clear(); Completion = "";
-        Browser = null; GameContent = null; Steam = null; HasSteam = false;
+        Browser = null; GameContent = null; GameFolders = null; Steam = null; HasSteam = false;
         if (_session is not null)
         {
             _session.Context.States.Changed -= Changed;
@@ -262,7 +309,7 @@ public sealed class GameItemViewModel : ObservableObject
         var hash = installed is null ? release?.CoverHash : installed.Manifest.Files.GetValueOrDefault("cover.jpg");
         if (hash is not null && File.Exists(cover)) SetCover(cover, hash);
         InstallCommand = new AsyncRelayCommand(() => owner.Install(release!), () => release is not null);
-        OpenCommand = IsInstalled ? new RelayCommand(() => owner.Open(Id)) : InstallCommand;
+        OpenCommand = IsInstalled ? new AsyncRelayCommand(() => owner.OpenAsync(Id)) : InstallCommand;
         RemoveCommand = new AsyncRelayCommand(() => owner.Remove(Id));
     }
     public string Id { get; }

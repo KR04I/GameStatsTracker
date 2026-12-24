@@ -140,4 +140,20 @@ public interface IGameModule : IDisposable
 }
 
 public sealed record GameContext(GameProject Project, string GameDirectory, string UserDataDirectory,
-    GameObjectStateStore States, Action Back, Action<string> Log);
+    GameObjectStateStore States, Action Back, Action<string> Log)
+{
+    // GameDirectory belongs to the signed tracker. Never load module code or assets from the user's game.
+    public GameFolders Folders { get; init; } = new(null, null);
+}
+
+public sealed record GameFolders(string? Installation, string? Saves);
+
+/// <summary>Optional for manual trackers and older modules. All paths in the profile are relative.</summary>
+public interface IGameFolderProvider
+{
+    GameFolderProfile FolderProfile { get; }
+}
+
+public sealed record GameFolderProfile(string[] InstallNames, string Executable, string[] RequiredFiles,
+    string DocumentsSubfolder, string SavePattern, string[] LocalSaveFolders, Func<string, bool> IsSave,
+    bool HasProfiles = false);

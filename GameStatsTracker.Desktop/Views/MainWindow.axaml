@@ -84,11 +84,12 @@
 
                 <StackPanel Grid.Row="3" Spacing="10" Margin="0,12,0,0">
                     <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="0,6"/>
-                    <Border IsVisible="{x:Static app:AppInfo.IsBeta}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                    <Border x:Name="BuildMark" IsVisible="{x:Static app:AppInfo.ShowBuildMark}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="0,14,0,0">
                         <StackPanel Spacing="4">
-                            <TextBlock Text="CLOSED BETA" Foreground="#FFCF84" FontWeight="Bold" FontSize="12"/>
-                            <TextBlock Text="{x:Static app:AppInfo.Version}" Foreground="#E4E8F2" FontSize="13"/>
-                            <TextBlock Text="Тестовая версия" Foreground="#AEB4C0" FontSize="12"/>
+                            <TextBlock x:Name="BuildChannel" Text="{x:Static app:AppInfo.ChannelLabel}" Foreground="#FFCF84" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock Text="{x:Static app:AppInfo.BadgeVersion}" Foreground="#E4E8F2" FontSize="13"/>
+                            <TextBlock Text="{x:Static app:AppInfo.BadgeCaption}" Foreground="#AEB4C0" FontSize="12"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{x:Static app:AppInfo.BadgeCaption}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -130,6 +131,7 @@
 					</StackPanel>
 
                     <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding CatalogSource}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Status}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
                         <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsBusy}" Height="5"/>
                         <Button Content="Отменить" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
@@ -163,6 +165,36 @@
                     </ItemsControl>
                 </StackPanel>
                 <StackPanel Spacing="12" IsVisible="{Binding IsGameDetailsPage}">
+                    <ContentControl Content="{Binding GameFolders}" HorizontalContentAlignment="Stretch" IsVisible="{Binding GameFolders, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="vm:GameFoldersViewModel">
+                                <Expander IsExpanded="{Binding Expanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                    <Expander.Header>
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="#9ADCFF"/>
+                                    </Expander.Header>
+                                    <StackPanel Spacing="8" IsEnabled="{Binding !IsBusy}">
+                                        <TextBlock Text="Корневая папка игры" FontWeight="SemiBold" Foreground="White"/>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBox Text="{Binding Installation, Mode=TwoWay}" PlaceholderText="Введите путь или выберите папку" AutomationProperties.Name="Корневая папка игры"/>
+                                            <Button Grid.Column="1" Click="BrowseGameClick" Content="Обзор…"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding InstallationHint}" FontSize="12" TextWrapping="Wrap" Foreground="#AEB4C0"/>
+                                        <TextBlock Text="Папка сохранений" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="White"/>
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBox Text="{Binding Saves, Mode=TwoWay}" PlaceholderText="Автоматически" AutomationProperties.Name="Папка сохранений"/>
+                                            <Button Grid.Column="1" Click="BrowseSavesClick" Content="Обзор…"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding SavesHint}" FontSize="12" TextWrapping="Wrap" Foreground="#AEB4C0"/>
+                                        <TextBlock Text="{Binding Error}" Foreground="#FFAA9F" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <WrapPanel>
+                                            <Button Content="Проверить и применить" Command="{Binding ApplyCommand}" Background="#4C6FFF" Foreground="White" Margin="0,4,8,0"/>
+                                            <Button Content="Сбросить и найти заново" Command="{Binding ResetCommand}" Margin="0,4,0,0"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Expander>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
                     <ItemsControl ItemsSource="{Binding Goals}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>

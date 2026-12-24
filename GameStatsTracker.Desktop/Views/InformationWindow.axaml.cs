@@ -38,7 +38,8 @@ public partial class InformationWindow : Window
         }
         LocalNote.IsVisible = Accept.IsVisible = welcome;
         Links.IsVisible = !welcome;
-        BuildInfo.Text = (AppInfo.IsBeta ? "CLOSED BETA  ·  " : "Stable  ·  ") + AppInfo.BuildLabel;
+        BuildInfo.Text = $"{AppInfo.ChannelLabel}  ·  {AppInfo.BuildLabel}";
+        if (AppInfo.IsDevelopment) BuildInfo.Foreground = Brushes.LightSkyBlue;
         Credits.Text = AppInfo.Copyright + (AppInfo.IsBeta ? "  ·  Лицензия публичного релиза: MIT" : "  ·  Лицензия: MIT");
 
         var documents = new Dictionary<string, Func<string>>

@@ -12,6 +12,7 @@ using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Desktop.ViewModels;
 using GameStatsTracker.Games.BioShock;
 using GameStatsTracker.Games.BioShock.Runtime;
+using GameStatsTracker.SDK;
 
 namespace GameStatsTracker.Desktop.Views;
 
@@ -19,6 +20,8 @@ namespace GameStatsTracker.Desktop.Views;
 public sealed class BioShockPage : UserControl, IDisposable
 {
     private readonly GameObjectStateStore _states;
+    private readonly string? _configuration;
+    private readonly string _saveDirectory;
     private readonly SteamViewModel _steam;
     public SteamViewModel Steam => _steam;
     private readonly BioShockRuntimeMonitor _runtime = new();
@@ -52,7 +55,7 @@ public sealed class BioShockPage : UserControl, IDisposable
 
     private IReadOnlyList<BioShockProgressEntry> QuestEntries()
     {
-        string path = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Не найден ConfigINI.IBF установленной BioShock.");
+        string path = _configuration ?? throw new IOException("Не найден ConfigINI.IBF установленной BioShock.");
         var entries = BioShockProgressCatalog.ReadQuests(File.ReadAllText(path));
         return _localization?.Quests(entries) ?? entries;
     }
@@ -62,7 +65,7 @@ public sealed class BioShockPage : UserControl, IDisposable
         _localization = null;
         try
         {
-            string configuration = BioShockProgressCatalog.FindConfiguration() ?? throw new IOException("Установка BioShock не найдена.");
+            string configuration = _configuration ?? throw new IOException("Установка BioShock не найдена.");
             string code = _language.SelectedIndex <= 0 ? BioShockLocalization.GameLanguage() : (string)_language.SelectedItem!;
             string path = Path.Combine(Path.GetDirectoryName(configuration)!, $"Localized{code}.lbf");
             _localization = BioShockLocalization.Read(File.ReadAllBytes(path));
@@ -81,17 +84,25 @@ public sealed class BioShockPage : UserControl, IDisposable
     }
 
     public BioShockPage(GameObjectStateStore states, Action? back = null, string? gameDirectory = null, GameObjectCatalog? catalog = null,
-        int appId = BioShockGame.SteamAppId)
+        int appId = BioShockGame.SteamAppId, GameFolders? folders = null)
     {
+        _saveDirectory = folders?.Saves ?? BioShockGame.SaveDirectory;
+        _configuration = folders is null ? BioShockProgressCatalog.FindConfiguration() :
+            folders.Installation is { } root ? Path.Combine(root, BioShockGame.Configuration) : null;
         _diariesById = catalog?.Objects.Where(o => o.Kind == "audio-diary").ToDictionary(o => o.ObjectId);
         _states = states;
         _steam = new(appId: appId, gameDirectory: gameDirectory, gameId: BioShockGame.Id);
         Background = new SolidColorBrush(Color.Parse("#101216"));
         var languages = new List<string> { "Язык игры (автоматически)" };
-        string? config = BioShockProgressCatalog.FindConfiguration();
-        if (config is not null)
-            languages.AddRange(Directory.GetFiles(Path.GetDirectoryName(config)!, "Localized*.lbf")
-                .Select(Path.GetFileNameWithoutExtension).Select(n => n![9..]).Where(c => c.Length == 3 && c.All(char.IsAsciiLetter)).Order());
+        if (_configuration is not null)
+        {
+            try
+            {
+                languages.AddRange(Directory.GetFiles(Path.GetDirectoryName(_configuration)!, "Localized*.lbf")
+                    .Select(Path.GetFileNameWithoutExtension).Select(n => n![9..]).Where(c => c.Length == 3 && c.All(char.IsAsciiLetter)).Order());
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _languageStatus.Text = ex.Message; }
+        }
         _language.ItemsSource = languages;
         _language.SelectionChanged += (_, _) => ReloadLocalization();
         _language.SelectedIndex = 0;
@@ -112,7 +123,7 @@ public sealed class BioShockPage : UserControl, IDisposable
                 _quests = new(_states, QuestEntries(), true, _steam);
                 _quests.Closed += (_, _) => _quests = null; ShowChild(_quests);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _source.Text = ex.Message; }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { _source.Text = ex.Message; }
         };
         refresh.Click += async (_, _) => await RefreshPageAsync();
         var map = new Button { Content = "Открыть интерактивные карты" };
@@ -229,12 +240,12 @@ public sealed class BioShockPage : UserControl, IDisposable
                 }
                 return;
             }
-            var result = await Task.Run(() => BioShockSaveLocator.ReadLatestSave());
+            var result = await Task.Run(() => BioShockSaveLocator.ReadLatestSave(_saveDirectory));
             if (_closed) return;
             _level.Text = result?.Metadata.LevelTitle ?? "Сохранения не найдены";
             _save.Text = result is { } save
                 ? $"{save.Metadata.Caption}\n{save.Path}\nИзменено: {save.LastWriteTimeUtc.ToLocalTime():dd.MM.yyyy HH:mm:ss}"
-                : BioShockGame.SaveDirectory;
+                : _saveDirectory;
             _source.Text = "Источник: последнее сохранение .bsb · не live. Игра не запущена.";
             if (result is { } current)
             {
@@ -305,14 +316,18 @@ public sealed class BioShockPage : UserControl, IDisposable
     }
 }
 
-public sealed class BioShockModule : GameStatsTracker.SDK.IGamePage
+public sealed class BioShockModule : IGamePage, IGameFolderProvider
 {
+    public GameFolderProfile FolderProfile { get; } = new(["BioShock Remastered", "BioShock Legacy Edition"],
+        "Build/Final/BioshockHD.exe", [BioShockGame.Configuration], BioShockGame.DocumentsSubfolder,
+        BioShockGame.SavePattern, ["SaveGames", "BioShock/SaveGames"], path => BioShockSaveReader.ReadFile(path) is not null);
+
     private BioShockPage _page = null!;
     public string GameId => BioShockGame.Id;
     public Control Page => _page;
     public SteamViewModel Steam => _page.Steam;
     public void Start(GameStatsTracker.SDK.GameContext context) => _page = new(context.States, context.Back, context.GameDirectory,
-        context.Project.Catalog, context.Project.SteamAppId ?? throw new InvalidDataException("Не задан Steam App ID."));
+        context.Project.Catalog, context.Project.SteamAppId ?? throw new InvalidDataException("Не задан Steam App ID."), context.Folders);
     public void ShowAchievements() => _page.ShowAchievements();
     public void Dispose() => _page?.Dispose();
 }

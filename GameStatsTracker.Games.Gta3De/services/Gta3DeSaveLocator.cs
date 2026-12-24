@@ -1,3 +1,5 @@
+using GameStatsTracker.Games.Gta3De.Readers;
+
 namespace GameStatsTracker.Games.Gta3De.Services;
 
 /// <summary>
@@ -7,20 +9,26 @@ namespace GameStatsTracker.Games.Gta3De.Services;
 /// </summary>
 public sealed class Gta3DeSaveLocator
 {
-    private const string GameFolder =
-        "Rockstar Games";
+    public const string DocumentsSubfolder = "Rockstar Games/GTA III Definitive Edition/Profiles";
+    public const string SavePattern = "GTA3sf*.sav";
 
-    private const string DefinitiveEditionFolder =
-        "GTA III Definitive Edition";
-
-    private const string ProfilesFolder =
-        "Profiles";
+    public static bool IsSupportedSave(string path)
+    {
+        using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        if (stream.Length is < 128 or > 16 * 1024 * 1024) return false;
+        var data = new byte[stream.Length];
+        stream.ReadExactly(data);
+        _ = Gta3DeSaveLayoutReader.Read(data);
+        return true;
+    }
 
     private readonly Action<string>? _log;
+    private readonly string? _directory;
 
-    public Gta3DeSaveLocator(Action<string>? log = null)
+    public Gta3DeSaveLocator(Action<string>? log = null, string? directory = null)
     {
         _log = log;
+        _directory = directory;
     }
 
     public string FindLatestSave()
@@ -50,13 +58,13 @@ public sealed class Gta3DeSaveLocator
             return Array.Empty<string>();
         }
 
-        return Directory
-            .EnumerateDirectories(profilesPath)
-            .SelectMany(profileDirectory =>
-                Directory.EnumerateFiles(
-                    profileDirectory,
-                    "GTA3sf*.sav",
-                    SearchOption.TopDirectoryOnly))
+        // Support the Profiles root as well as a single profile selected by the user.
+        return Directory.EnumerateFiles(profilesPath, SavePattern, new EnumerationOptions
+            {
+                RecurseSubdirectories = true, MaxRecursionDepth = 1,
+                AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true,
+                MatchCasing = MatchCasing.CaseInsensitive
+            })
             .Select(path => new FileInfo(path))
             .Where(file => file.Exists && file.Length > 0)
             .OrderByDescending(file => file.LastWriteTimeUtc)
@@ -64,18 +72,8 @@ public sealed class Gta3DeSaveLocator
             .ToArray();
     }
 
-    private static string GetProfilesPath()
-    {
-        string documentsPath =
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.MyDocuments);
-
-        return Path.Combine(
-            documentsPath,
-            GameFolder,
-            DefinitiveEditionFolder,
-            ProfilesFolder);
-    }
+    private string GetProfilesPath() => _directory ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), DocumentsSubfolder);
 
     private void Log(string message)
     {

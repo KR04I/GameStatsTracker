@@ -8,22 +8,44 @@
     <Authors>KR04I</Authors>
     <Company>KR04I</Company>
     <Copyright>© 2026 KR04I and GameStatsTracker contributors</Copyright>
-    <GSTChannel Condition="'$(GSTChannel)' == ''">ClosedBeta</GSTChannel>
+    <GSTChannel Condition="'$(GSTChannel)' == ''">Development</GSTChannel>
     <GSTVersion Condition="'$(GSTVersion)' == ''">0.1.0</GSTVersion>
     <VersionPrefix>$(GSTVersion)</VersionPrefix>
     <GSTBetaNumber Condition="'$(GSTBetaNumber)' == ''">1</GSTBetaNumber>
+    <VersionSuffix Condition="'$(GSTChannel)' == 'Development'">dev</VersionSuffix>
     <VersionSuffix Condition="'$(GSTChannel)' == 'ClosedBeta'">beta.$(GSTBetaNumber)</VersionSuffix>
+    <DefineConstants Condition="'$(GSTChannel)' == 'Development'">$(DefineConstants);GST_DEVELOPMENT</DefineConstants>
     <DefineConstants Condition="'$(GSTChannel)' == 'ClosedBeta'">$(DefineConstants);GST_CLOSED_BETA</DefineConstants>
   </PropertyGroup>
 
+  <!-- Verification builds reference Desktop too. Keep them out of the paths Visual Studio launches with F5. -->
+  <PropertyGroup Condition="'$(GSTChannel)' == 'ClosedBeta' Or '$(GSTChannel)' == 'Stable'">
+    <OutputPath>bin/$(Configuration)/$(GSTChannel)/</OutputPath>
+    <IntermediateOutputPath>obj/$(Configuration)/$(GSTChannel)/</IntermediateOutputPath>
+  </PropertyGroup>
+
   <Target Name="ValidateGSTChannel" BeforeTargets="PrepareForBuild">
-    <Error Condition="'$(GSTChannel)' != 'ClosedBeta' And '$(GSTChannel)' != 'Stable'" Text="GSTChannel must be ClosedBeta or Stable." />
+    <Error Condition="'$(GSTChannel)' != 'Development' And '$(GSTChannel)' != 'ClosedBeta' And '$(GSTChannel)' != 'Stable'" Text="GSTChannel must be Development, ClosedBeta or Stable." />
+  </Target>
+
+  <!-- Record the branch at build time. The SDK already includes the commit in InformationalVersion. -->
+  <ItemGroup Condition="'$(GSTChannel)' == 'Development' And Exists('../.git/HEAD')">
+    <UpToDateCheckInput Include="../.git/HEAD" />
+  </ItemGroup>
+  <Target Name="ReadDevelopmentBranch" BeforeTargets="GetAssemblyAttributes"
+          Condition="'$(GSTChannel)' == 'Development' And Exists('../.git/HEAD')">
+    <ReadLinesFromFile File="../.git/HEAD">
+      <Output TaskParameter="Lines" PropertyName="_GSTHead" />
+    </ReadLinesFromFile>
+    <ItemGroup Condition="$(_GSTHead.StartsWith('ref: refs/heads/'))">
+      <AssemblyMetadata Include="GSTBranch" Value="$(_GSTHead.Replace('ref: refs/heads/', ''))" />
+    </ItemGroup>
   </Target>
 
   <ItemGroup>
     <ProjectDocument Include="../USER-AGREEMENT.md;../BRANDING.md;../PRIVACY.md;../THIRD-PARTY-NOTICES.md" />
     <ProjectDocument Include="../BETA-TERMS.md" Condition="'$(GSTChannel)' == 'ClosedBeta'" />
-    <ProjectDocument Include="../LICENSE" Condition="'$(GSTChannel)' == 'Stable'" />
+    <ProjectDocument Include="../LICENSE" Condition="'$(GSTChannel)' != 'ClosedBeta'" />
     <EmbeddedResource Include="@(ProjectDocument)" LogicalName="GST.%(Filename)%(Extension)" />
     <None Include="@(ProjectDocument)" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

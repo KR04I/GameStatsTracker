@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using GameStatsTracker.Desktop;
 using GameStatsTracker.Desktop.Views;
+using GameStatsTracker.Packages;
 
 internal static class AgreementChecks
 {
@@ -12,6 +13,22 @@ internal static class AgreementChecks
         try
         {
             var state = new AgreementState(directory.FullName);
+            var (channel, label) = AppInfo.Version switch
+            {
+                var version when version.EndsWith("-dev") => (PackageChannel.Development, "DEVELOPMENT"),
+                var version when version.Contains("-beta.") => (PackageChannel.ClosedBeta, "CLOSED BETA"),
+                _ => (PackageChannel.Stable, "Release")
+            };
+            check(AppInfo.Channel == channel && state.ShouldShowWelcome == (channel != PackageChannel.Development),
+                "Only distributed builds require the welcome screen on first launch");
+            var main = new MainWindow();
+            main.Show();
+            bool marked = channel != PackageChannel.Stable;
+            check(main.Title == (marked ? $"GameStatsTracker — {label} · {AppInfo.Version}" : "GameStatsTracker") &&
+                main.FindControl<Border>("BuildMark")!.IsVisible == marked &&
+                main.FindControl<TextBlock>("BuildChannel")!.Text == label,
+                "Title and sidebar identify development and beta builds; release has no watermark");
+            main.Close();
             int openings = 0;
             InformationWindow Welcome()
             {
@@ -45,13 +62,15 @@ internal static class AgreementChecks
             }
             check(hasMit != AppInfo.IsBeta, "Public distribution shows the original MIT license");
             Click(second, "Accept");
-            check(!second.IsVisible && openings == 1 && new AgreementState(directory.FullName).IsAccepted,
+            check(!second.IsVisible && openings == 1 && new AgreementState(directory.FullName).IsAccepted && !state.ShouldShowWelcome,
                 "Only acceptance opens the library and persists across launches");
             File.WriteAllText(directory.EnumerateFiles().Single().FullName, "older revision");
             check(!state.IsAccepted, "An old agreement does not suppress the current welcome screen");
 
             var about = new InformationWindow();
             about.Show();
+            check(about.FindControl<TextBlock>("BuildInfo")!.Text == $"{label}  ·  {AppInfo.BuildLabel}",
+                "About displays the channel and version even without a watermark");
             Click(about, "Dismiss");
             check(!state.IsAccepted && openings == 1, "Reading About never accepts a new agreement");
         }

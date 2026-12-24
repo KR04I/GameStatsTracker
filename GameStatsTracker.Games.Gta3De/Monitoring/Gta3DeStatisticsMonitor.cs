@@ -48,13 +48,13 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
         DetailedStatisticsChanged?.Invoke(value);
     }
 
-    public Gta3DeStatisticsMonitor(GameObjectStateStore store)
+    public Gta3DeStatisticsMonitor(GameObjectStateStore store, string? saveDirectory = null)
     {
         _store = store;
         var reader = new SaveFileReader();
         _money = new(reader, m => Log?.Invoke(m));
         _packages = new(reader);
-        _locator = new(m => Log?.Invoke(m));
+        _locator = new(m => Log?.Invoke(m), saveDirectory);
     }
 
     public void Start()

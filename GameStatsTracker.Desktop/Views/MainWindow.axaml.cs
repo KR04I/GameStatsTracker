@@ -1,9 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using GameStatsTracker.Desktop.ViewModels;
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace GameStatsTracker.Desktop.Views;
 
@@ -12,10 +14,31 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (AppInfo.IsDevelopment) BuildChannel.Foreground = Brushes.LightSkyBlue;
         Opened += async (_, _) => { if (DataContext is MainWindowViewModel vm) await vm.InitializeAsync(); };
         Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
     }
     private async void AboutClick(object? sender, RoutedEventArgs e) => await new InformationWindow().ShowDialog(this);
+
+    private async void BrowseGameClick(object? sender, RoutedEventArgs e) => await BrowseAsync(sender, false);
+    private async void BrowseSavesClick(object? sender, RoutedEventArgs e) => await BrowseAsync(sender, true);
+
+    private async Task BrowseAsync(object? sender, bool saves)
+    {
+        if (sender is not Button { DataContext: GameFoldersViewModel vm }) return;
+        try
+        {
+            var selected = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = saves ? "Выберите папку сохранений" : "Выберите корневую папку игры", AllowMultiple = false
+            });
+            if (selected.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+            vm.Error = null;
+            if (saves) vm.Saves = path;
+            else vm.Installation = path;
+        }
+        catch (Exception ex) { vm.Error = "Не удалось выбрать папку. Введите путь вручную. " + ex.Message; }
+    }
 
     private async void RemoveClick(object? sender, RoutedEventArgs e)
     {

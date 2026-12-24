@@ -96,13 +96,19 @@ public static class Publisher
     }
     private static ReleaseEntry[] SelectModules(string channel, string[] requested)
     {
-        if (channel is not ("release" or "development")) throw new ArgumentException("Unknown feed channel.");
-        var entries = ReleaseEntry.Load().Where(e => channel == "development" || !e.InDevelopment).ToArray();
+        var target = channel.ToLowerInvariant() switch
+        {
+            "release" or "stable" => PackageChannel.Stable,
+            "closedbeta" => PackageChannel.ClosedBeta,
+            "development" => PackageChannel.Development,
+            _ => throw new ArgumentException("Unknown feed channel.")
+        };
+        var entries = ReleaseEntry.Load().Where(e => e.AvailableIn(target)).ToArray();
         if (requested.Length == 0) return entries;
         var names = requested.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var selected = entries.Where(e => names.Contains(e.Module)).ToArray();
         if (selected.Length != names.Count)
-            throw new ArgumentException("Игра неизвестна или ещё в разработке. Для локальной проверки используйте -Development.");
+            throw new ArgumentException("Игра неизвестна или недоступна в этом канале. Для локальной проверки используйте -Development.");
         return selected;
     }
 
@@ -110,7 +116,7 @@ public static class Publisher
     {
         var entries = SelectModules(channel, requested);
         // Incremental publication is for local previews only: an old release folder could leak withdrawn packages.
-        if (channel == "release" && Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+        if (!channel.Equals("development", StringComparison.OrdinalIgnoreCase) && Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
             throw new IOException("Для выпуска выберите новую пустую папку: " + output);
         Directory.CreateDirectory(output);
         if (entries.Length == 0)
@@ -160,8 +166,8 @@ public static class Publisher
                 rsa.ImportFromPem(File.ReadAllText(key));
                 if (rsa.KeySize < 2048) throw new InvalidDataException("RSA key too small");
                 var project = GameProject.Read(path);
-                if (ReleaseEntry.Load().Any(e => e.GameId == project.GameId && e.InDevelopment))
-                    throw new InvalidOperationException("Игра в разработке. Для локальной проверки используйте Build-Feed.ps1 -Development.");
+                if (ReleaseEntry.Load().Any(e => e.GameId == project.GameId && !e.AvailableIn(PackageChannel.Stable)))
+                    throw new InvalidOperationException("Игра не выпущена. Используйте Build-Feed.ps1 -Channel ClosedBeta или -Development.");
                 Console.WriteLine(Pack(path, output, rsa, project).PackageName);
             }
             else if (args is ["publish-local", var source, var artifacts])

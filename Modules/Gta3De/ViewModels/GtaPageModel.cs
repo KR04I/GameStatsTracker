@@ -37,17 +37,18 @@ public partial class GtaPageModel : ObservableObject, IDisposable
     [ObservableProperty] private string moneyDisplay = "—";
     [ObservableProperty] private string moneySource = "";
     [ObservableProperty] private string moneyStatus = "";
-    public GtaPageModel(GameContext context)
+    public GtaPageModel(GameContext context, string? steamStorageDirectory = null)
     {
         _states = context.States;
         _context = context;
         Missions = new(context.Project.Catalog);
         var cover = Path.Combine(context.GameDirectory, "cover.jpg");
         if (File.Exists(cover)) ImageSource = new Bitmap(cover);
-        Steam = new(appId: context.Project.SteamAppId ?? 0, gameDirectory: context.GameDirectory, gameId: context.Project.GameId);
+        Steam = new(storageDirectory: steamStorageDirectory, appId: context.Project.SteamAppId ?? 0,
+            gameDirectory: context.GameDirectory, gameId: context.Project.GameId);
         Steam.AchievementsChanged += UpdateMissionAchievements;
         UpdateMissionAchievements();
-        _monitor = new(_states);
+        _monitor = new(_states, context.Folders.Saves);
         _monitor.DetailedStatisticsChanged += snapshot => OnUi(() => { DetailedStatistics.Apply(snapshot); Steam.ApplyStatistics(snapshot.Source, snapshot.Rows.ToDictionary(r => r.Id, r => r.Value)); });
         _monitor.MissionsChanged += snapshot => OnUi(() => Missions.Apply(snapshot));
         _monitor.MissionsUnavailable += message => OnUi(() => Missions.SetUnavailable(message));
@@ -132,8 +133,14 @@ public partial class GtaPageModel : ObservableObject, IDisposable
     }
 }
 
-public sealed class GtaModule : IGamePage
+public sealed class GtaModule : IGamePage, IGameFolderProvider
 {
+    public GameFolderProfile FolderProfile { get; } = new(
+        ["GTA III - The Definitive Edition", "GTA III Definitive Edition", "Grand Theft Auto III - The Definitive Edition"],
+        "Gameface/Binaries/Win64/LibertyCity.exe", ["Gameface/Content/Paks/pakchunk0-WindowsNoEditor.pak"],
+        Gta3DeSaveLocator.DocumentsSubfolder, Gta3DeSaveLocator.SavePattern,
+        ["Profiles", "Gameface/Saved/SaveGames", "SaveGames"], Gta3DeSaveLocator.IsSupportedSave, HasProfiles: true);
+
     private GtaPageModel _model = null!;
     public string GameId => Gta3DeObjectCatalog.GameId;
     public SteamViewModel Steam => _model.Steam;

@@ -19,7 +19,7 @@ internal static class PackageChecks
         string feed = Path.Combine(root, "feed");
         using var key = RSA.Create(2048);
         using var http = new HttpClient();
-        var store = new GameStore(Path.Combine(root,"user"), key.ExportSubjectPublicKeyInfoPem(), feed, http);
+        var store = GameStore.ForDistribution(Path.Combine(root,"user"), key.ExportSubjectPublicKeyInfoPem(), feed, http, PackageChannel.Development);
         try
         {
             var releases = new List<GameRelease>();
@@ -48,7 +48,16 @@ internal static class PackageChecks
                 await store.InstallAsync(online.Games[1],null,default);
             }).GetAwaiter().GetResult();
             check(store.Cached().Games.Length == 2 && store.Installed(_ => {}).Single().Project.GameId == "bioshock-legacy", "Selective installation from signed feed");
-            CheckDistribution(root, store, feed, key, http, releases, check);
+            CheckChannelIsolation(root, http, check);
+            var sample = new ReleaseEntry("Demo", "demo", "Demo", "", "inDevelopment");
+            foreach (var mode in Enum.GetValues<PackageChannel>())
+            {
+                check(sample.AvailableIn(mode) == (mode == PackageChannel.Development) &&
+                      (sample with { Status = "testing" }).AvailableIn(mode) == (mode != PackageChannel.Stable) &&
+                      (sample with { Status = "released" }).AvailableIn(mode), $"{mode}: game status matrix");
+            }
+            foreach (var channel in new[] { PackageChannel.ClosedBeta, PackageChannel.Stable })
+                CheckDistribution(root, channel, feed, key, http, releases, check);
             var offline = new GameStore(store.Root, key.ExportSubjectPublicKeyInfoPem(), null, http);
             store.Install(Path.Combine(feed,releases[0].PackageName));
             using var model = new MainWindowViewModel(offline);
@@ -58,7 +67,38 @@ internal static class PackageChecks
             {
                 var card = model.Games.Single(g => g.Id == release.GameId);
                 check(card.ImageSource is not null && card.IsInstalled, "Installed cover");
-                card.OpenCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+                card.OpenCommand.Execute(null);
+                PumpUntil(() => !model.IsBusy);
+                check(model.GameFolders is not null, "Signed game module supplies the installation profile: " + model.LogsText);
+                var folders = model.GameFolders!;
+                var folderPanel = window.GetVisualDescendants().OfType<Expander>().Single(e => e.DataContext == folders);
+                check(folderPanel.IsVisible && folderPanel.IsExpanded == (folders.Installation is null || folders.Saves is null),
+                    "Show the folder picker automatically for unresolved game data");
+                if (release.GameId == "gta3-de" && !File.Exists(Path.Combine(store.UserDirectory(release.GameId), "game-folders.json")))
+                {
+                    folderPanel.IsExpanded = true;
+                    Dispatcher.UIThread.RunJobs();
+                    var fields = folderPanel.GetVisualDescendants().OfType<TextBox>().ToArray();
+                    check(fields.Length == 2 && fields[0].Text == folders.Installation && fields[1].Text == folders.Saves,
+                        "Folder editor prefills both paths");
+                    fields[0].Text = root;
+                    Dispatcher.UIThread.RunJobs();
+                    var apply = folderPanel.GetVisualDescendants().OfType<Button>().Single(b => b.Command == folders.ApplyCommand);
+                    apply.Command!.Execute(null);
+                    PumpUntil(() => !folders.ApplyCommand.IsRunning);
+                    check(folders.Error?.Contains("LibertyCity.exe") == true && ReferenceEquals(folders, model.GameFolders),
+                        "Invalid installation leaves the current page open and explains the missing game file");
+                    var custom = Directory.CreateDirectory(Path.Combine(root, "custom saves")).FullName;
+                    File.Copy("samples/E_other_money.sav", Path.Combine(custom, "GTA3sf1.sav"));
+                    fields[0].Text = "";
+                    fields[1].Text = custom;
+                    Dispatcher.UIThread.RunJobs();
+                    apply.Command.Execute(null);
+                    PumpUntil(() => !folders.ApplyCommand.IsRunning && !model.IsBusy);
+                    check(model.GameFolders?.Saves == custom && model.IsGameDetailsPage,
+                        "Applying a valid custom save folder reopens the tracker with the new data source");
+                    PumpUntil(() => model.LogsText.Contains("GTA3sf1.sav", StringComparison.OrdinalIgnoreCase) && model.LogsText.Contains(custom));
+                }
                 check(model.GameContent is not null && TopLevel.GetTopLevel(model.GameContent) == window && model.IsGameDetailsPage,
                     "Embedded on-demand module: " + model.LogsText);
                 check(model.Steam!.AppId == (release.GameId == "gta3-de" ? 1546970 : 409710), "Steam app from module");
@@ -150,12 +190,68 @@ internal static class PackageChecks
         finally { if (Directory.Exists(root)) Directory.Delete(root,true); }
     }
 
-    private static void CheckDistribution(string root, GameStore developer, string feed, RSA key, HttpClient http,
+    private static void PumpUntil(Func<bool> done)
+    {
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (!done())
+        {
+            if (timeout.Elapsed > TimeSpan.FromSeconds(20)) throw new TimeoutException("Game folder lookup timed out.");
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void CheckChannelIsolation(string root, HttpClient http, Action<bool, string> check)
+    {
+        var profile = Path.Combine(root, "shared-profile");
+        var source = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "channel-project")).FullName, "game.gstproj");
+        var project = new GameProject("sample", "Sample", "", "1.0.0", null,
+            new("sample", 1, [new("item", "one", "One") { TrackingMode = "manual" }]));
+        GameStore Create(PackageChannel channel, string version)
+        {
+            using var key = RSA.Create(2048);
+            string feed = Path.Combine(root, "feeds", channel.ToString());
+            File.WriteAllText(source, JsonSerializer.Serialize(project with { Version = version }, GameProject.Json));
+            Publisher.Pack(source, feed, key);
+            string pem = key.ExportSubjectPublicKeyInfoPem();
+            return GameStore.ForDistribution(profile, pem, feed, http, channel);
+        }
+        var dev = Create(PackageChannel.Development, "1.0.9");
+        var beta = Create(PackageChannel.ClosedBeta, "1.0.0");
+        var stable = Create(PackageChannel.Stable, "1.0.0");
+        Directory.CreateDirectory(dev.UserDirectory(project.GameId));
+        File.WriteAllText(Path.Combine(dev.UserDirectory(project.GameId), "manual.json"), "[]");
+        Task.Run(async () =>
+        {
+            foreach (var target in new[] { dev, beta, stable })
+            {
+                if (target.Cached().Games.Length != 0) throw new Exception("Another channel leaked its catalog");
+                var catalog = await target.RefreshAsync(default);
+                await target.InstallAsync(catalog.Games.Single(), null, default);
+            }
+        }).GetAwaiter().GetResult();
+        check(dev.Read(project.GameId, true).Project.Version == "1.0.9" && beta.Read(project.GameId, true).Project.Version == "1.0.0" &&
+              stable.Read(project.GameId, true).Project.Version == "1.0.0" && dev.Cached().Games.Single().Version == "1.0.9" &&
+              beta.Cached().Games.Single().Version == "1.0.0", "A newer dev preview does not block signed beta and stable installs");
+        beta.Remove(project.GameId);
+        check(stable.Installed(_ => {}).Count == 1 && dev.Installed(_ => {}).Count == 1 &&
+              File.ReadAllText(Path.Combine(beta.UserDirectory(project.GameId), "manual.json")) == "[]",
+              "Removing a beta tracker keeps developer and stable installations and shared progress");
+    }
+
+    private static void CheckDistribution(string root, PackageChannel channel, string feed, RSA key, HttpClient http,
         List<GameRelease> releases, Action<bool, string> check)
     {
         string pem = key.ExportSubjectPublicKeyInfoPem();
-        var user = GameStore.ForDistribution(developer.Root, pem, feed, http);
-        var fresh = GameStore.ForDistribution(Path.Combine(root, "fresh"), pem, null, http);
+        var user = GameStore.ForDistribution(Path.Combine(root, "existing"), pem, feed, http, channel);
+        var fresh = GameStore.ForDistribution(Path.Combine(root, "fresh"), pem, null, http, channel);
+        // Simulate a previously available game that was withdrawn from this channel.
+        var preview = new GameStore(user.Root, pem, feed, http);
+        Task.Run(() => preview.RefreshAsync(default)).GetAwaiter().GetResult();
+        foreach (var release in releases) preview.Install(Path.Combine(feed, release.PackageName));
+        check(user.InDevelopment.Keys.ToHashSet().SetEquals(ReleaseEntry.Load().Where(e => !e.AvailableIn(channel)).Select(e => e.GameId)),
+            $"{channel} enforces the embedded release list");
         using var model = new MainWindowViewModel(user);
         foreach (var release in releases)
         {

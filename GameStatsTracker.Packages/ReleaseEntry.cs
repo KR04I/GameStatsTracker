@@ -7,7 +7,13 @@ namespace GameStatsTracker.Packages;
 // Shared by the feed builder and Desktop. Announcements need no project, assets or package.
 public sealed record ReleaseEntry(string Module, string GameId, string Title, string Edition, string Status)
 {
-    public bool InDevelopment => Status == "inDevelopment";
+    public bool AvailableIn(PackageChannel channel) => channel switch
+    {
+        PackageChannel.Development => true,
+        PackageChannel.ClosedBeta => Status is "released" or "testing",
+        PackageChannel.Stable => Status == "released",
+        _ => throw new ArgumentOutOfRangeException(nameof(channel))
+    };
 
     public static ReleaseEntry[] Load()
     {
@@ -21,7 +27,7 @@ public sealed record ReleaseEntry(string Module, string GameId, string Title, st
         {
             if (entry is null || !Regex.IsMatch(entry.Module ?? "", @"\A[a-zA-Z0-9_-]+\z") ||
                 !modules.Add(entry.Module!) || !ids.Add(entry.GameId) || string.IsNullOrWhiteSpace(entry.Title) ||
-                entry.Edition is null || entry.Status is not ("released" or "inDevelopment"))
+                entry.Edition is null || entry.Status is not ("released" or "testing" or "inDevelopment"))
                 throw new InvalidDataException("Проверьте ID, модуль и статус игры в Modules/releases.json.");
             GameProject.CheckIdentity(entry.GameId, "1.0.0");
         }

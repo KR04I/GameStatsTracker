@@ -18,7 +18,8 @@ public static class BioShockSaveLocator
     {
         directory ??= BioShockGame.SaveDirectory;
         if (!Directory.Exists(directory)) return null;
-        var file = new DirectoryInfo(directory).EnumerateFiles("*.bsb")
+        var file = new DirectoryInfo(directory).EnumerateFiles(BioShockGame.SavePattern)
+            .Where(f => f.Length > 0 && !f.Attributes.HasFlag(FileAttributes.ReparsePoint))
             .OrderByDescending(f => f.LastWriteTimeUtc).ThenBy(f => f.Name, StringComparer.Ordinal).FirstOrDefault();
         if (file is null) return null;
         long length = file.Length;

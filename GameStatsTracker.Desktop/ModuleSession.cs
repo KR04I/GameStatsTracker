@@ -32,11 +32,10 @@ internal sealed class ModuleSession : IDisposable
 
     private ModuleLoadContext? _loader;
     public IGamePage Module { get; private set; } = null!;
-    public GameContext Context { get; }
+    public GameContext Context { get; private set; } = null!;
 
-    public ModuleSession(InstalledGame game, GameContext context)
+    public ModuleSession(InstalledGame game)
     {
-        Context = context;
         try
         {
             if (game.Project.Runtime is { } entry)
@@ -47,11 +46,16 @@ internal sealed class ModuleSession : IDisposable
             }
             else Module = new Views.CatalogPage(game.Project.GameId);
             if (Module.GameId != game.Project.GameId) throw new InvalidDataException("ID модуля и проекта различаются.");
-            Module.Start(context);
-            if (Module.Page is null || Module.Steam is null || Module.Steam.AppId != (game.Project.SteamAppId ?? 0))
-                throw new InvalidDataException("Страница игры или Steam App ID не соответствуют проекту.");
         }
         catch { Dispose(); throw; }
+    }
+
+    public void Start(GameContext context)
+    {
+        Context = context;
+        Module.Start(context);
+        if (Module.Page is null || Module.Steam is null || Module.Steam.AppId != (context.Project.SteamAppId ?? 0))
+            throw new InvalidDataException("Страница игры или Steam App ID не соответствуют проекту.");
     }
 
     public void Dispose()

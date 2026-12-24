@@ -15,6 +15,9 @@ public static class BioShockGame
         BioShockProgressCatalog.Diaries.Select(d => new GameObjectDefinition("audio-diary", d.Id,
             $"{d.Location} — {d.Title}")).ToArray());
 
+    public const string DocumentsSubfolder = "BioshockHD/BioShock/SaveGames";
+    public const string Configuration = "ContentBaked/pc/ConfigINI.IBF";
+    public const string SavePattern = "*.bsb";
     public static string SaveDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioshockHD", "BioShock", "SaveGames");
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), DocumentsSubfolder);
 }

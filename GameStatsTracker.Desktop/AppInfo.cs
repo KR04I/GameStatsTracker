@@ -1,8 +1,10 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using GameStatsTracker.Packages;
 
 namespace GameStatsTracker.Desktop;
 
@@ -15,14 +17,33 @@ public static class AppInfo
     public static string Version => "v" + Build[0];
     public static string Copyright => Desktop.GetCustomAttribute<AssemblyCopyrightAttribute>()!.Copyright;
     public static string BuildLabel => Version + (Build.Length > 1 ? "  ·  " + Build[1][..Math.Min(8, Build[1].Length)] : "");
-    public static string WindowTitle => IsBeta ? $"GameStatsTracker — CLOSED BETA · {Version}" : "GameStatsTracker";
-#if GST_CLOSED_BETA
-    public static bool IsBeta => true;
-    public static string Agreement { get; } = Document("BETA-TERMS.md") + "\n\n" + Document("USER-AGREEMENT.md");
+#if GST_DEVELOPMENT
+    public static PackageChannel Channel => PackageChannel.Development;
+#elif GST_CLOSED_BETA
+    public static PackageChannel Channel => PackageChannel.ClosedBeta;
 #else
-    public static bool IsBeta => false;
-    public static string Agreement { get; } = Document("USER-AGREEMENT.md");
+    public static PackageChannel Channel => PackageChannel.Stable;
 #endif
+    public static bool IsDevelopment => Channel == PackageChannel.Development;
+    public static bool IsBeta => Channel == PackageChannel.ClosedBeta;
+    public static string ChannelLabel => Channel switch
+    {
+        PackageChannel.Development => "DEVELOPMENT",
+        PackageChannel.ClosedBeta => "CLOSED BETA",
+        _ => "Release"
+    };
+    public static bool ShowBuildMark => IsDevelopment || IsBeta;
+    public static string WindowTitle => ShowBuildMark ? $"GameStatsTracker — {ChannelLabel} · {Version}" : "GameStatsTracker";
+    public static string BadgeVersion => IsDevelopment ? BuildLabel : Version;
+    private static readonly string? Branch = Desktop.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(a => a.Key == "GSTBranch")?.Value;
+    public static string BadgeCaption => Channel switch
+    {
+        PackageChannel.Development => string.IsNullOrEmpty(Branch) ? "Среда разработки" : "Ветка: " + Branch,
+        PackageChannel.ClosedBeta => "Тестовая версия",
+        _ => ""
+    };
+    public static string Agreement { get; } = (IsBeta ? Document("BETA-TERMS.md") + "\n\n" : "") + Document("USER-AGREEMENT.md");
 
     internal static string Document(string name)
     {
@@ -38,6 +59,8 @@ public sealed class AgreementState(string directory)
 {
     private readonly string _path = Path.Combine(directory, AppInfo.IsBeta ? "agreement-beta.sha256" : "agreement.sha256");
     private static readonly string Revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(AppInfo.Agreement)));
+
+    public bool ShouldShowWelcome => !AppInfo.IsDevelopment && !IsAccepted;
 
     public bool IsAccepted
     {

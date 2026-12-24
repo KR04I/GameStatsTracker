@@ -2,6 +2,7 @@
 param(
     [Parameter(Mandatory,ParameterSetName='Feed')][string]$Feed,
     [Parameter(Mandatory,ParameterSetName='Feed')][string]$PublicKey,
+    [Parameter(ParameterSetName='Feed')]
     [Parameter(Mandatory,ParameterSetName='Standalone')][switch]$Standalone,
     [Parameter(Mandatory,ParameterSetName='Standalone')][string]$Key,
     [ValidateSet('ClosedBeta','Stable')][string]$Channel = 'ClosedBeta',
@@ -43,9 +44,12 @@ try {
     $options = @('publish','GameStatsTracker.Desktop','-c','Release','-o',$Output,"-p:GSTChannel=$Channel")
     if ($Version) { $options += "-p:GSTVersion=$Version" }
     if ($Channel -eq 'ClosedBeta') { $options += "-p:GSTBetaNumber=$BetaNumber" }
+    $bundleFeed = $PSCmdlet.ParameterSetName -eq 'Standalone'
     if ($Standalone) {
-        $Key = (Resolve-Path -LiteralPath $Key).Path
         $options += @('-r','win-x64','--self-contained','true','-p:PublishTrimmed=false')
+    }
+    if ($bundleFeed) {
+        $Key = (Resolve-Path -LiteralPath $Key).Path
     } else {
         if ($Feed -notmatch '^https://' -and ![IO.Path]::IsPathRooted($Feed)) {
             throw 'Specify the HTTPS feed directory or an absolute local directory.'
@@ -60,8 +64,8 @@ try {
     }
     if ($files) { throw "Unexpected content in the publication: $files" }
     Copy-DependencyNotices $Output
-    if ($Standalone) {
-        & "$PSScriptRoot/Build-Feed.ps1" -Key $Key -Output (Join-Path $Output 'feed')
+    if ($bundleFeed) {
+        & "$PSScriptRoot/Build-Feed.ps1" -Channel $Channel -Key $Key -Output (Join-Path $Output 'feed')
         $publisher = 'tools/GST.Publisher/bin/Release/net10.0/GST.Publisher.dll'
         $pem = (& dotnet $publisher public-key $Key) -join "`n"
         if ($LASTEXITCODE) { throw 'Could not export the publisher public key.' }
@@ -70,5 +74,5 @@ try {
         throw 'Only a public SPKI PEM key may be included in Desktop.'
     }
     $pem | Set-Content -LiteralPath (Join-Path $Output 'publisher.pem') -Encoding ASCII
-    if (!$Standalone) { $Feed | Set-Content -LiteralPath (Join-Path $Output 'feed.txt') -Encoding UTF8 }
+    if (!$bundleFeed) { $Feed | Set-Content -LiteralPath (Join-Path $Output 'feed.txt') -Encoding UTF8 }
 } finally { Pop-Location }

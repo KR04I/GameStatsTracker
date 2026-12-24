@@ -9,21 +9,32 @@ public sealed record InstalledGame(string Directory, PackageManifest Manifest)
     public GameProject Project => Manifest.Project;
 }
 
+public enum PackageChannel { Development, ClosedBeta, Stable }
+
 /// <summary>Trust is provisioned separately from the feed. Only signed manifests can select executable content.</summary>
 public sealed class GameStore(string root, string publicPem, string? feed, HttpClient http)
 {
     public string Root { get; } = Path.GetFullPath(root);
+    private string UserDataRoot { get; init; } = Path.GetFullPath(root);
     private string Cache => Path.Combine(Root, "Catalog");
     private string Games => Path.Combine(Root, "Games");
     public bool HasFeed => !string.IsNullOrWhiteSpace(feed);
+    public bool IsLocalFeed => HasFeed && Path.IsPathFullyQualified(feed!);
     public IReadOnlyDictionary<string, ReleaseEntry> InDevelopment { get; private init; } = new Dictionary<string, ReleaseEntry>();
 
     // Authoring tools use the unrestricted constructor to test unpublished packages locally.
-    public static GameStore ForDistribution(string root, string publicPem, string? feed, HttpClient http) =>
-        new(root, publicPem, feed, http)
+    public static GameStore ForDistribution(string root, string publicPem, string? feed, HttpClient http, PackageChannel channel)
+    {
+        // DevTools keeps the original root. A preview signed by another publisher must never
+        // supply the installed version, rollback target or catalog for a distributed build.
+        if (channel == PackageChannel.Development) return new(root, publicPem, feed, http);
+        string packageRoot = Path.Combine(root, "Channels", channel.ToString());
+        return new(packageRoot, publicPem, feed, http)
         {
-            InDevelopment = ReleaseEntry.Load().Where(entry => entry.InDevelopment).ToDictionary(entry => entry.GameId)
+            UserDataRoot = Path.GetFullPath(root),
+            InDevelopment = ReleaseEntry.Load().Where(entry => !entry.AvailableIn(channel)).ToDictionary(entry => entry.GameId)
         };
+    }
 
     private void RequireAvailable(string id)
     {
@@ -31,7 +42,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
             throw new InvalidOperationException($"{entry.Title}: трекер в разработке и пока недоступен.");
     }
 
-    public static GameStore Default(HttpClient http)
+    public static GameStore Default(HttpClient http, PackageChannel channel)
     {
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         var key = Path.Combine(AppContext.BaseDirectory, "publisher.pem");
@@ -39,21 +50,21 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         string? feed = Directory.Exists(bundled) ? bundled : Environment.GetEnvironmentVariable("GST_FEED");
         var config = Path.Combine(AppContext.BaseDirectory, "feed.txt");
         if (feed is null && File.Exists(config)) feed = File.ReadAllText(config).Trim();
-#if DEBUG
-        key = Environment.GetEnvironmentVariable("GST_PUBLIC_KEY") ?? key;
-        string dev = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../artifacts"));
-        if (!File.Exists(key)) key = Path.Combine(dev, "publisher.pem");
-        if (Environment.GetEnvironmentVariable("GST_DEVELOPMENT") == "1")
-            return new(root, File.Exists(key) ? File.ReadAllText(key) : "", feed ?? Path.Combine(dev, "feed"), http);
-        if (feed is null && Directory.Exists(Path.Combine(dev, "release-feed"))) feed = Path.Combine(dev, "release-feed");
-#endif
-        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http);
+        if (channel == PackageChannel.Development)
+        {
+            key = Environment.GetEnvironmentVariable("GST_PUBLIC_KEY") ?? key;
+            string dev = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../artifacts"));
+            if (!File.Exists(key)) key = Path.Combine(dev, "publisher.pem");
+            if (feed is null && Directory.Exists(Path.Combine(dev, "feed"))) feed = Path.Combine(dev, "feed");
+            if (feed is null && Directory.Exists(Path.Combine(dev, "release-feed"))) feed = Path.Combine(dev, "release-feed");
+        }
+        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http, channel);
     }
 
     public string UserDirectory(string gameId)
     {
         GameProject.CheckIdentity(gameId, "1.0.0");
-        return Path.Combine(Root, "UserData", gameId);
+        return Path.Combine(UserDataRoot, "UserData", gameId);
     }
 
     private T Verify<T>(byte[] bytes)
@@ -72,7 +83,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     private async Task Download(string file, Stream target, long limit, CancellationToken token, IProgress<int>? progress = null)
     {
         if (!HasFeed) throw new InvalidOperationException("Укажите адрес каталога в feed.txt.");
-        using var response = Path.IsPathFullyQualified(feed!) ? null : await http.GetAsync(
+        using var response = IsLocalFeed ? null : await http.GetAsync(
             feed!.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? new Uri(feed.TrimEnd('/') + "/" + file)
             : throw new InvalidDataException("Для каталога нужен HTTPS или локальная папка."), HttpCompletionOption.ResponseHeadersRead, token);
         await using Stream stream = response is null ? File.OpenRead(Path.Combine(feed!, file)) :

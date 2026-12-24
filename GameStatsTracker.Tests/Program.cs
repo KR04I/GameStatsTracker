@@ -172,6 +172,7 @@ MissionChecks.Run(root, Check);
 MapChecks.Run(Check);
 MapUiChecks.Run(Check);
 AgreementChecks.Run(Check);
+GameFolderChecks.Run(root, Check);
 AchievementUiChecks.Run(Check);
 #if GST_INTEGRATION
 DevToolsChecks.Run(Check);
