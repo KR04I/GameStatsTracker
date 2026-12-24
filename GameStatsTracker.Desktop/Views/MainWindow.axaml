@@ -145,6 +145,7 @@
                         <TextBlock Text="{Binding UpdateError}" Foreground="#FFCF84" TextWrapping="Wrap" IsVisible="{Binding UpdateError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <TextBlock Text="{Binding CatalogSource}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Status}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                        <Button Content="Доступ к закрытому GitHub" Click="GitHubAccessClick" IsVisible="{Binding NeedsGitHubAccess}" IsEnabled="{Binding !IsBusy}"/>
                         <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsBusy}" Height="5"/>
                         <Button Content="Отменить" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
                     </StackPanel>

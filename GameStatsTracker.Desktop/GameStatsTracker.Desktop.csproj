@@ -68,6 +68,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="GST.Integration" />
     <ProjectReference Include="../GameStatsTracker.SDK.Avalonia/GameStatsTracker.SDK.Avalonia.csproj" />
     <ProjectReference Include="../GameStatsTracker.Packages/GameStatsTracker.Packages.csproj" />
   </ItemGroup>

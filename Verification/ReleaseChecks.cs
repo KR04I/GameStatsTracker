@@ -68,12 +68,12 @@ internal static class ReleaseChecks
         var verified = await store.DownloadUpdateAsync(signed, beta, old, null, default);
         check(PackageManifest.Hash(verified) == signed.Sha256 && store.Read(gta.GameId, true).Project.Version == gta.Version,
             "Verified update staged separately from installed modules");
-        var selected = ReleaseFeed.SelectBeta("""
-            [ {"draft":true}, {"draft":false,"prerelease":false},
-              {"draft":false,"prerelease":true,"tag_name":"another-project"},
-              {"draft":false,"prerelease":true,"tag_name":"gst-beta-1","published_at":"2026-02-01T00:00:00Z","id":7,"assets":[]},
-              {"draft":false,"prerelease":true,"tag_name":"gst-beta-2","published_at":"2026-02-02T00:00:00Z","id":8,"assets":[{"id":111,"name":"catalog.json"}]} ]
-            """u8.ToArray());
-        check(selected.Count == 1 && selected["catalog.json"] == 111, "Private channel chooses the latest published GST preview");
+        var insecure = new ReleaseFeed("http://github.test", http);
+        check(await Reject(() => insecure.Download("catalog.json", Stream.Null, 1024, default)), "Plain HTTP refused");
+        await GitHubReleaseChecks.Run(root, feed, pem, old, signed, check);
+        var custom = Path.Combine(root, "Мои игры", "GST (Beta)");
+        var start = GameStatsTracker.Desktop.ViewModels.MainWindowViewModel.UpdateInstaller(verified, custom + Path.DirectorySeparatorChar);
+        check(start.ArgumentList.Last() == "/DIR=" + custom && start.FileName == verified && !start.UseShellExecute,
+            "Updater preserves custom path as one argument, even with spaces and Unicode");
     }
 }

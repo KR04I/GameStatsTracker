@@ -51,9 +51,8 @@ try {
     if ($bundleFeed) {
         $Key = (Resolve-Path -LiteralPath $Key).Path
     } else {
-        $privateBeta = $Channel -eq 'ClosedBeta' -and $Feed -cmatch '\Agithub-private:[a-zA-Z0-9_-]+/[a-zA-Z0-9_-][a-zA-Z0-9._-]*\z'
-        if (!$privateBeta -and $Feed -notmatch '^https://' -and ![IO.Path]::IsPathRooted($Feed)) {
-            throw 'Specify an HTTPS feed directory, an absolute local directory or github-private:owner/repo (ClosedBeta only).'
+        if ($Feed -notmatch '^https://' -and ![IO.Path]::IsPathRooted($Feed)) {
+            throw 'Specify an HTTPS feed directory or an absolute local directory.'
         }
         $pem = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $PublicKey).Path).Trim()
     }

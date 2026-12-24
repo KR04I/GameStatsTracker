@@ -17,7 +17,9 @@ AppMutex=GameStatsTracker.{#Channel}
 DefaultDirName={localappdata}\Programs\{#FolderName}
 UninstallDisplayIcon={app}\{#ExeName}
 DisableProgramGroupPage=yes
-DisableDirPage=yes
+DisableDirPage=no
+UsePreviousAppDir=yes
+AllowRootDirectory=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -38,11 +40,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "{#Desktop}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\{#DisplayName}"; Filename: "{app}\{#ExeName}"
+Name: "{userprograms}\{#DisplayName}"; Filename: "{app}\{#ExeName}"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#DisplayName}}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\{#ExeName}"; Flags: nowait skipifnotsilent; Check: IsUpdate
+Filename: "{app}\{#ExeName}"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,{#DisplayName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#ExeName}"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent; Check: IsUpdate
 
 [Code]
 function IsUpdate: Boolean;

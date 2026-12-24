@@ -21,7 +21,8 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     private readonly ReleaseFeed _feed = new(feed, http);
     public bool HasFeed => _feed.Configured;
     public bool IsLocalFeed => _feed.IsLocal;
-    public bool IsPrivateFeed => _feed.IsPrivate;
+    public string? GitHubRepository => _feed.GitHub?.Repository;
+    public void SetGitHubAccess(string? token) => _feed.GitHub?.SetAccess(token);
     public static bool IsInstallerBuild => OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, "updates.enabled"));
     public IReadOnlyDictionary<string, ReleaseEntry> InDevelopment { get; private init; } = new Dictionary<string, ReleaseEntry>();
 
@@ -43,11 +44,13 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
             string publisher = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(normalized)))[..16];
             packageRoot = Path.Combine(packageRoot, "Setup", publisher);
         }
-        return new(packageRoot, publicPem, feed, http)
+        var store = new GameStore(packageRoot, publicPem, feed, http)
         {
             UserDataRoot = Path.GetFullPath(root),
             InDevelopment = ReleaseEntry.Load().Where(entry => !entry.AvailableIn(channel)).ToDictionary(entry => entry.GameId)
         };
+        store._feed.GitHub = GitHubReleases.Create(feed, channel, http);
+        return store;
     }
 
     private void RequireAvailable(string id)
@@ -61,7 +64,8 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         var key = Path.Combine(AppContext.BaseDirectory, "publisher.pem");
         var bundled = Path.Combine(AppContext.BaseDirectory, "feed");
-        string? feed = Directory.Exists(bundled) ? bundled : Environment.GetEnvironmentVariable("GST_FEED");
+        bool installer = IsInstallerBuild;
+        string? feed = !installer && Directory.Exists(bundled) ? bundled : Environment.GetEnvironmentVariable("GST_FEED");
         var config = Path.Combine(AppContext.BaseDirectory, "feed.txt");
         if (feed is null && File.Exists(config)) feed = File.ReadAllText(config).Trim();
         if (channel == PackageChannel.Development)
@@ -72,7 +76,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
             if (feed is null && Directory.Exists(Path.Combine(dev, "feed"))) feed = Path.Combine(dev, "feed");
             if (feed is null && Directory.Exists(Path.Combine(dev, "release-feed"))) feed = Path.Combine(dev, "release-feed");
         }
-        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http, channel, IsInstallerBuild);
+        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http, channel, installer);
     }
 
     public string UserDirectory(string gameId)
@@ -187,7 +191,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         var release = await FindUpdateAsync(channel, version, token);
         if (release is null || release != expected)
             throw new InvalidDataException("Выпуск изменился. Обновите каталог и повторите попытку.");
-        string path = await DownloadVerified(release.InstallerName, release.Size, release.Sha256, progress, token);
+        string path = await DownloadVerified(release.InstallerName, release.Size, release.Sha256, progress, token, release.Version);
         try
         {
             string directory = Directory.CreateDirectory(Path.Combine(Root, "Updates")).FullName;
@@ -199,14 +203,15 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         finally { File.Delete(path); }
     }
 
-    private async Task<string> DownloadVerified(string file, long size, string hash, IProgress<int>? progress, CancellationToken token)
+    private async Task<string> DownloadVerified(string file, long size, string hash, IProgress<int>? progress, CancellationToken token,
+        string? installerVersion = null)
     {
         Directory.CreateDirectory(Root);
         string path = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".part");
         try
         {
             await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await _feed.Download(file, output, size, token, progress);
+                await _feed.Download(file, output, size, token, progress, installerVersion);
             token.ThrowIfCancellationRequested();
             if (new FileInfo(path).Length != size || PackageManifest.Hash(path) != hash)
                 throw new InvalidDataException("Не совпадает контрольная сумма файла.");

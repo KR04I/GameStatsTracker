@@ -264,20 +264,21 @@ Runtime, исключает `.pdb`, создаёт `publisher.pem` из откр
 
 ```powershell
 ./Build-Feed.ps1 -Key D:\keys\stable-private.pem -Output artifacts/feed-1.0.0
-./Publish-Tracker.ps1 -Standalone -Channel Stable -Version 1.0.0 -PublicKey D:\keys\publisher.pem -Feed https://github.com/KR04I/GameStatsTracker/releases/latest/download -Output artifacts/GST-online-1.0.0
+./Publish-Tracker.ps1 -Standalone -Channel Stable -Version 1.0.0 -PublicKey D:\keys\publisher.pem -Feed https://api.github.com/repos/KR04I/GameStatsTracker/releases -Output artifacts/GST-online-1.0.0
 ```
 
 В этом режиме `-Standalone` включает .NET для Windows x64, а адрес `-Feed` записывается
-в `feed.txt`. Папки `feed` рядом с EXE быть не должно. Опубликуйте архив приложения
-и все файлы из `artifacts/feed-1.0.0` **отдельными вложениями** одного выпуска:
-`catalog.json`, обложки и `.gstgame` под исходными именами. При использовании
-`latest/download` каждый новый Latest должен содержать полный комплект, включая
-неизменённые игры. Клиент получает каталог и обложки, а пакет — по нажатию
-**Установить** или **Обновить**. Обновление Desktop этим способом не выполняется.
+в `feed.txt`. Папки `feed` рядом с EXE быть не должно. Для переносимой версии
+без установщика опубликуйте полный каталог `artifacts/feed-1.0.0` отдельными
+вложениями служебного Pre-release `gst-feed-stable-<номер>` в том же репозитории.
+Клиент получает каталог и обложки, а пакет — по нажатию **Установить** или
+**Обновить**. Переносимая версия не обновляет Desktop. Если в канале уже есть
+установка через Setup, публикуйте [полный комплект с desktop.json](RELEASING.md),
+чтобы сохранить проверку обновлений для установленных копий.
 
-`Pre-release` в публичном репозитории доступен всем. Закрытая сетевая бета
-использует `github-private:владелец/репозиторий` и GitHub CLI. Клиент не наследует
-вход в браузере. Не помещайте токен издателя в клиент или `feed.txt`.
+`Pre-release` в публичном репозитории доступен всем. Для проверки закрытой беты
+см. [инструкцию владельцу](RELEASING.md#проверка-приватной-беты).
+Не помещайте токен в клиент, `feed.txt` или репозиторий.
 
 ### Desktop с отдельным каталогом
 
