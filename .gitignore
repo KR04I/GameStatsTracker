@@ -365,7 +365,3 @@ FodyWeavers.xsd
 /GST-DevTools/
 *.pem
 *.gstgame
-/.github/ISSUE_TEMPLATE
-/.github/ISSUE_TEMPLATE/bug.yml
-/docs
-/docs/library.png

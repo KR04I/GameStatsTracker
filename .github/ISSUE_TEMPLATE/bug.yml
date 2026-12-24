@@ -1,0 +1,29 @@
+name: Сообщение об ошибке
+description: Проблема с установкой, обновлением или работой трекера
+body:
+  - type: markdown
+    attributes:
+      value: Удалите личные пути и SteamID. Не прикладывайте ключи, пароли, токены и сохранения. О закрытых функциях сообщайте автору напрямую.
+  - type: input
+    id: version
+    attributes:
+      label: Версия из «О программе» и версия Windows
+      placeholder: Например, 1.0.0, Windows 11 x64
+    validations:
+      required: true
+  - type: input
+    id: tracker
+    attributes:
+      label: Игра, издание и версия трекера (если применимо)
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить ошибку?
+      description: Перечислите действия, ожидаемый и фактический результат.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Сообщение об ошибке или фрагмент из «Логи» без личных данных
+      render: text
