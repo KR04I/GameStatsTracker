@@ -15,6 +15,7 @@ public static class AppInfo
     private static readonly string[] Build = Desktop.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
         .InformationalVersion.Split('+', 2);
     public static string Version => "v" + Build[0];
+    public static string ReleaseVersion => Build[0];
     public static string Copyright => Desktop.GetCustomAttribute<AssemblyCopyrightAttribute>()!.Copyright;
     public static string BuildLabel => Version + (Build.Length > 1 ? "  ·  " + Build[1][..Math.Min(8, Build[1].Length)] : "");
 #if GST_DEVELOPMENT
@@ -25,6 +26,7 @@ public static class AppInfo
     public static PackageChannel Channel => PackageChannel.Stable;
 #endif
     public static bool IsDevelopment => Channel == PackageChannel.Development;
+    public static bool IsInstalled => !IsDevelopment && GameStore.IsInstallerBuild;
     public static bool IsBeta => Channel == PackageChannel.ClosedBeta;
     public static string ChannelLabel => Channel switch
     {

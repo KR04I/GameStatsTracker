@@ -1,5 +1,7 @@
 # Сторонние компоненты GameStatsTracker
 
+Установщик для Windows подготовлен с помощью [Inno Setup](https://jrsoftware.org/isinfo.php) (Jordan Russell, Martijn Laan).
+
 Лицензии сторонних компонентов сохраняют силу независимо от канала выпуска. В папке licenses поставки находятся тексты из пакетов .NET Runtime (для автономной сборки), CommunityToolkit.Mvvm, SkiaSharp, HarfBuzzSharp и ANGLE, включая уведомления о встроенных зависимостях. Права на игровые материалы в эти разрешения не входят.
 
 ## MIT — Avalonia и связанные библиотеки

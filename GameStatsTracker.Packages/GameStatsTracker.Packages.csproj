@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="../GameStatsTracker.SDK/GameStatsTracker.SDK.csproj" />
     <EmbeddedResource Include="../Modules/releases.json" LogicalName="GST.releases.json" />
+    <InternalsVisibleTo Include="GST.Integration" />
   </ItemGroup>
 </Project>

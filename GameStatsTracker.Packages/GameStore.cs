@@ -18,17 +18,31 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     private string UserDataRoot { get; init; } = Path.GetFullPath(root);
     private string Cache => Path.Combine(Root, "Catalog");
     private string Games => Path.Combine(Root, "Games");
-    public bool HasFeed => !string.IsNullOrWhiteSpace(feed);
-    public bool IsLocalFeed => HasFeed && Path.IsPathFullyQualified(feed!);
+    private readonly ReleaseFeed _feed = new(feed, http);
+    public bool HasFeed => _feed.Configured;
+    public bool IsLocalFeed => _feed.IsLocal;
+    public bool IsPrivateFeed => _feed.IsPrivate;
+    public static bool IsInstallerBuild => OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, "updates.enabled"));
     public IReadOnlyDictionary<string, ReleaseEntry> InDevelopment { get; private init; } = new Dictionary<string, ReleaseEntry>();
 
     // Authoring tools use the unrestricted constructor to test unpublished packages locally.
     public static GameStore ForDistribution(string root, string publicPem, string? feed, HttpClient http, PackageChannel channel)
+        => ForDistribution(root, publicPem, feed, http, channel, installer: false);
+
+    internal static GameStore ForDistribution(string root, string publicPem, string? feed, HttpClient http, PackageChannel channel, bool installer)
     {
         // DevTools keeps the original root. A preview signed by another publisher must never
         // supply the installed version, rollback target or catalog for a distributed build.
         if (channel == PackageChannel.Development) return new(root, publicPem, feed, http);
         string packageRoot = Path.Combine(root, "Channels", channel.ToString());
+        if (installer)
+        {
+            // A portable beta may already have installed the same version signed by a local key.
+            // Keep its current/previous pointers intact, and share only personal data.
+            string normalized = string.Concat(publicPem.Where(c => !char.IsWhiteSpace(c)));
+            string publisher = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(normalized)))[..16];
+            packageRoot = Path.Combine(packageRoot, "Setup", publisher);
+        }
         return new(packageRoot, publicPem, feed, http)
         {
             UserDataRoot = Path.GetFullPath(root),
@@ -58,7 +72,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
             if (feed is null && Directory.Exists(Path.Combine(dev, "feed"))) feed = Path.Combine(dev, "feed");
             if (feed is null && Directory.Exists(Path.Combine(dev, "release-feed"))) feed = Path.Combine(dev, "release-feed");
         }
-        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http, channel);
+        return ForDistribution(root, File.Exists(key) ? File.ReadAllText(key) : "", feed, http, channel, IsInstallerBuild);
     }
 
     public string UserDirectory(string gameId)
@@ -80,28 +94,6 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         finally { File.Delete(temp); }
     }
 
-    private async Task Download(string file, Stream target, long limit, CancellationToken token, IProgress<int>? progress = null)
-    {
-        if (!HasFeed) throw new InvalidOperationException("Укажите адрес каталога в feed.txt.");
-        using var response = IsLocalFeed ? null : await http.GetAsync(
-            feed!.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? new Uri(feed.TrimEnd('/') + "/" + file)
-            : throw new InvalidDataException("Для каталога нужен HTTPS или локальная папка."), HttpCompletionOption.ResponseHeadersRead, token);
-        await using Stream stream = response is null ? File.OpenRead(Path.Combine(feed!, file)) :
-            await response.EnsureSuccessStatusCode().Content.ReadAsStreamAsync(token);
-        var buffer = new byte[81920];
-        long received = 0;
-        int previous = -1;
-        int n;
-        while ((n = await stream.ReadAsync(buffer, token)) > 0)
-        {
-            received += n;
-            if (received > limit) throw new InvalidDataException("Превышен размер загрузки.");
-            await target.WriteAsync(buffer.AsMemory(0, n), token);
-            int percent = (int)(100 * received / limit);
-            if (percent != previous) progress?.Report(previous = percent);
-        }
-    }
-
     private DistributionCatalog ParseCatalog(byte[] data)
     {
         var catalog = Verify<DistributionCatalog>(data);
@@ -118,7 +110,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     public async Task<DistributionCatalog> RefreshAsync(CancellationToken token)
     {
         using var data = new MemoryStream();
-        await Download("catalog.json", data, DistributionCatalog.MaxBytes, token);
+        await _feed.Download("catalog.json", data, DistributionCatalog.MaxBytes, token);
         byte[] bytes = data.ToArray();
         var catalog = ParseCatalog(bytes);
         Directory.CreateDirectory(Cache);
@@ -135,7 +127,7 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
         var path = Path.Combine(Cache, game.CoverName);
         if (File.Exists(path) && PackageManifest.Hash(path) == game.CoverHash) return path;
         using var data = new MemoryStream();
-        await Download(game.CoverName, data, 2_097_152, token);
+        await _feed.Download(game.CoverName, data, 2_097_152, token);
         byte[] bytes = data.ToArray();
         if (Convert.ToHexString(SHA256.HashData(bytes)) != game.CoverHash) throw new InvalidDataException("Ошибка обложки.");
         Commit(path, bytes);
@@ -175,17 +167,52 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     {
         RequireAvailable(game.GameId);
         new DistributionCatalog(1, [game]).Validate();
+        string path = await DownloadVerified(game.PackageName, game.Size, game.Sha256, progress, token);
+        try { Install(path, token, game); }
+        finally { File.Delete(path); }
+    }
+
+    // Separate from catalog.json so that an older SDK can still read game catalogs.
+    public async Task<DesktopRelease?> FindUpdateAsync(PackageChannel channel, string version, CancellationToken token)
+    {
+        using var data = new MemoryStream();
+        await _feed.Download(DesktopRelease.ManifestName, data, 32768, token);
+        var release = Verify<DesktopRelease>(data.ToArray());
+        return release.IsNewerThan(channel, version) ? release : null;
+    }
+
+    public async Task<string> DownloadUpdateAsync(DesktopRelease expected, PackageChannel channel, string version,
+        IProgress<int>? progress, CancellationToken token)
+    {
+        var release = await FindUpdateAsync(channel, version, token);
+        if (release is null || release != expected)
+            throw new InvalidDataException("Выпуск изменился. Обновите каталог и повторите попытку.");
+        string path = await DownloadVerified(release.InstallerName, release.Size, release.Sha256, progress, token);
+        try
+        {
+            string directory = Directory.CreateDirectory(Path.Combine(Root, "Updates")).FullName;
+            string target = Path.Combine(directory, release.InstallerName);
+            token.ThrowIfCancellationRequested();
+            File.Move(path, target, true);
+            return target;
+        }
+        finally { File.Delete(path); }
+    }
+
+    private async Task<string> DownloadVerified(string file, long size, string hash, IProgress<int>? progress, CancellationToken token)
+    {
         Directory.CreateDirectory(Root);
         string path = Path.Combine(Root, Guid.NewGuid().ToString("N") + ".part");
         try
         {
             await using (var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                await Download(game.PackageName, output, game.Size, token, progress);
-            if (new FileInfo(path).Length != game.Size || PackageManifest.Hash(path) != game.Sha256)
-                throw new InvalidDataException("Не совпадает контрольная сумма пакета.");
-            Install(path, token, game);
+                await _feed.Download(file, output, size, token, progress);
+            token.ThrowIfCancellationRequested();
+            if (new FileInfo(path).Length != size || PackageManifest.Hash(path) != hash)
+                throw new InvalidDataException("Не совпадает контрольная сумма файла.");
+            return path;
         }
-        finally { File.Delete(path); }
+        catch { File.Delete(path); throw; }
     }
 
     private FileStream Lock()

@@ -10,6 +10,7 @@
     MinWidth="1000"
     MinHeight="650"
     Title="{x:Static app:AppInfo.WindowTitle}"
+    RequestedThemeVariant="Dark"
     Background="#101216">
 
 	<Grid ColumnDefinitions="250,*">
@@ -124,13 +125,24 @@
                             Foreground="#FFFFFF"/>
 
 						<TextBlock
-                            Text="Выбери игру, чтобы открыть статистику и достижения."
+                            Text="Нажмите «Установить» для нужного трекера, затем «Открыть». Сама игра приобретается и устанавливается отдельно."
+                            TextWrapping="Wrap"
                             FontSize="15"
                             Foreground="#8F96A3"/>
 
 					</StackPanel>
 
                     <StackPanel Spacing="8">
+                        <Border Background="#202B44" CornerRadius="10" Padding="16,12" IsVisible="{Binding DesktopUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DesktopUpdate.Version, StringFormat='Доступна версия {0}'}" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="После установки приложение перезапустится. Трекеры и отметки сохранятся." Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Обновить приложение" Command="{Binding UpdateDesktopCommand}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" Background="#4C6FFF" Foreground="White"/>
+                            </Grid>
+                        </Border>
+                        <TextBlock Text="{Binding UpdateError}" Foreground="#FFCF84" TextWrapping="Wrap" IsVisible="{Binding UpdateError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <TextBlock Text="{Binding CatalogSource}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Status}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
                         <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsBusy}" Height="5"/>

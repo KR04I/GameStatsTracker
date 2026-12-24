@@ -48,6 +48,7 @@ internal static class PackageChecks
                 await store.InstallAsync(online.Games[1],null,default);
             }).GetAwaiter().GetResult();
             check(store.Cached().Games.Length == 2 && store.Installed(_ => {}).Single().Project.GameId == "bioshock-legacy", "Selective installation from signed feed");
+            Task.Run(() => ReleaseChecks.Run(root, feed, key, check)).GetAwaiter().GetResult();
             CheckChannelIsolation(root, http, check);
             var sample = new ReleaseEntry("Demo", "demo", "Demo", "", "inDevelopment");
             foreach (var mode in Enum.GetValues<PackageChannel>())
@@ -63,6 +64,13 @@ internal static class PackageChecks
             using var model = new MainWindowViewModel(offline);
             var window = new MainWindow { DataContext = model };
             window.Show(); Dispatcher.UIThread.RunJobs();
+            var updateButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Command == model.UpdateDesktopCommand);
+            check(!updateButton.IsEffectivelyVisible, "A current Desktop does not show an update button");
+            model.DesktopUpdate = new("ClosedBeta", "0.1.0-beta.2", 10, new string('A', 64));
+            Dispatcher.UIThread.RunJobs();
+            check(updateButton.IsEffectivelyVisible && updateButton.Content?.ToString() == "Обновить приложение",
+                "Available application update has its own visible action");
+            model.DesktopUpdate = null;
             foreach (var release in releases.AsEnumerable().Reverse().Concat(releases))
             {
                 var card = model.Games.Single(g => g.Id == release.GameId);

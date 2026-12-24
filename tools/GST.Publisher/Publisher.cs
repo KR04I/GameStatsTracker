@@ -13,6 +13,18 @@ public static class Publisher
         var data = JsonSerializer.SerializeToUtf8Bytes(value, GameProject.Json);
         return JsonSerializer.SerializeToUtf8Bytes(new SignedDocument(data, key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss)), GameProject.Json);
     }
+
+    public static DesktopRelease SignDesktop(string folder, PackageChannel channel, string version, RSA key)
+    {
+        if (key.KeySize < 2048) throw new InvalidDataException("Слишком короткий ключ издателя.");
+        DesktopRelease.ValidateVersion(channel, version);
+        string path = Path.Combine(folder, DesktopRelease.FileName(version));
+        DesktopRelease release = new(channel.ToString(), version, new FileInfo(path).Length, PackageManifest.Hash(path));
+        release.Validate(channel);
+        File.WriteAllBytes(Path.Combine(folder, DesktopRelease.ManifestName), Sign(release, key));
+        return release;
+    }
+
     public static GameRelease Pack(string projectFile, string output, RSA key)
         => Pack(projectFile, output, key, GameProject.Read(projectFile));
 
@@ -138,7 +150,19 @@ public static class Publisher
         try
         {
             using var rsa = RSA.Create(3072);
-            if (args is ["dev-key", var dir])
+            if (args is ["new-key", var destinationKey])
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(destinationKey))!);
+                using var file = new FileStream(destinationKey, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                using var writer = new StreamWriter(file);
+                writer.Write(rsa.ExportPkcs8PrivateKeyPem());
+            }
+            else if (args is ["sign-desktop", var desktopChannel, var version, var folder, var publisherKey])
+            {
+                rsa.ImportFromPem(File.ReadAllText(publisherKey));
+                Console.WriteLine(SignDesktop(folder, Enum.Parse<PackageChannel>(desktopChannel), version, rsa).InstallerName);
+            }
+            else if (args is ["dev-key", var dir])
             {
                 Directory.CreateDirectory(dir);
                 string keyPath = Path.Combine(dir, "local-only.pem");
@@ -175,7 +199,7 @@ public static class Publisher
                 var result = TrackerDelivery.RunLocal(source, artifacts, publish: true, installRelease: true);
                 Console.WriteLine("Опубликовано и установлено: " + result.PackageName);
             }
-            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | publish-local <file.gstproj> <artifacts> | modules <channel> [modules] | build-feed <channel> <folder> <key.pem> [modules] | public-key <key.pem>");
+            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | new-key <private.pem> | sign-desktop <channel> <version> <folder> <private.pem> | publish-local <file.gstproj> <artifacts> | modules <channel> [modules] | build-feed <channel> <folder> <key.pem> [modules] | public-key <key.pem>");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }

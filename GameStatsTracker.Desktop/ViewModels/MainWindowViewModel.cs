@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -8,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -41,10 +43,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string logsText = "";
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private int percent;
+    [ObservableProperty] private DesktopRelease? desktopUpdate;
+    [ObservableProperty] private string updateError = "";
     public ObservableCollection<GameItemViewModel> Games { get; } = [];
     public ObservableCollection<ProgressBarModel> Goals { get; } = [];
 
     public string CatalogSource => !_store.HasFeed ? "Каталог не подключён · установите трекер из файла .gstgame" :
+        _store.IsPrivateFeed ? "Источник трекеров: закрытые выпуски GitHub" :
         _store.IsLocalFeed ? "Источник трекеров: локальная папка" : "Источник трекеров: онлайн-каталог";
 
     public MainWindowViewModel() : this(GameStore.Default(Http, AppInfo.Channel)) { }
@@ -53,6 +58,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _store = store;
         try { _catalog = _store.Cached(); }
         catch (Exception e) { AppendLog(e.Message); }
+        if (AppInfo.IsInstalled)
+        {
+            try { File.Delete(Path.Combine(_store.Root, "Updates", DesktopRelease.FileName(AppInfo.ReleaseVersion))); }
+            catch (IOException) { /* Setup may still be exiting. */ }
+            catch (UnauthorizedAccessException) { }
+        }
         Reload();
     }
     public async Task InitializeAsync()
@@ -63,7 +74,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         try
         {
-            var updated = await _store.RefreshAsync(timeout.Token);
+            var updated = await RefreshReleases(timeout.Token);
             if (_disposed || IsBusy) return;
             _catalog = updated;
             Reload();
@@ -83,6 +94,53 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             if (!_disposed && !IsBusy) { AppendLog(e.Message); Status = "Локальная библиотека · " + e.Message; }
         }
     }
+
+    private async Task<DistributionCatalog> RefreshReleases(CancellationToken token)
+    {
+        // A newer game catalog format must not prevent older clients from finding a Desktop update.
+        DistributionCatalog catalog;
+        try { catalog = await _store.RefreshAsync(token); }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            if (AppInfo.IsInstalled && !_disposed) await CheckDesktopUpdate(token);
+            throw;
+        }
+        if (AppInfo.IsInstalled && !_disposed) await CheckDesktopUpdate(token);
+        return catalog;
+    }
+
+    private async Task CheckDesktopUpdate(CancellationToken token)
+    {
+        try
+        {
+            DesktopUpdate = await _store.FindUpdateAsync(AppInfo.Channel, AppInfo.ReleaseVersion, token);
+            UpdateError = "";
+        }
+        catch (Exception e) when (!_disposed)
+        {
+            // A timeout of the optional update check must not discard a valid game catalog.
+            if (_operation?.IsCancellationRequested == true) throw;
+            DesktopUpdate = null;
+            UpdateError = "Не удалось проверить обновление приложения. Повторите через «Обновить каталог».";
+            AppendLog(e.Message);
+        }
+    }
+
+    [RelayCommand] private Task UpdateDesktop() => Run("Загрузка обновления приложения…", async token =>
+    {
+        if (!AppInfo.IsInstalled || DesktopUpdate is not { } release ||
+            Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
+        var progress = new Progress<int>(p => { if (_operation?.Token == token) Percent = p; });
+        string path = await Task.Run(() => _store.DownloadUpdateAsync(release, AppInfo.Channel, AppInfo.ReleaseVersion, progress, token), token);
+        token.ThrowIfCancellationRequested();
+        var start = new ProcessStartInfo(path)
+        {
+            UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)!,
+            ArgumentList = { "/SP-", "/SILENT", "/NORESTART", "/GSTUPDATE=1" }
+        };
+        using var setup = Process.Start(start) ?? throw new IOException("Не удалось запустить установщик.");
+        desktop.Shutdown();
+    });
 
     private void Reload()
     {
@@ -120,7 +178,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand] private void Cancel() => _operation?.Cancel();
     [RelayCommand] private Task Refresh() => Run("Обновление каталога…", async token =>
     {
-        var catalog = await _store.RefreshAsync(token);
+        var catalog = await RefreshReleases(token);
         foreach (var release in catalog.Games)
         {
             try { await _store.CoverAsync(release, token); }
