@@ -66,10 +66,16 @@ internal static class PackageChecks
             window.Show(); Dispatcher.UIThread.RunJobs();
             var updateButton = window.GetVisualDescendants().OfType<Button>().Single(b => b.Command == model.UpdateDesktopCommand);
             check(!updateButton.IsEffectivelyVisible, "A current Desktop does not show an update button");
-            model.DesktopUpdate = new("ClosedBeta", "0.1.0-beta.2", 10, new string('A', 64));
+            model.DesktopUpdate = new("Stable", "0.1.1", 10, new string('A', 64));
             Dispatcher.UIThread.RunJobs();
             check(updateButton.IsEffectivelyVisible && updateButton.Content?.ToString() == "Обновить приложение",
                 "Available application update has its own visible action");
+            if (GameStatsTracker.Desktop.AppInfo.ShowPublicVersion)
+            {
+                var current = GameStatsTracker.Desktop.AppInfo.ReleaseVersion;
+                model.DesktopUpdate = model.DesktopUpdate with { Version = current, Revision = 2 };
+                check(model.UpdateTitle == $"Доступно обновление для v{current}", "Same-version prompt hides internal revision");
+            }
             model.DesktopUpdate = null;
             foreach (var release in releases.AsEnumerable().Reverse().Concat(releases))
             {

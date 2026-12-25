@@ -177,18 +177,18 @@ public sealed class GameStore(string root, string publicPem, string? feed, HttpC
     }
 
     // Separate from catalog.json so that an older SDK can still read game catalogs.
-    public async Task<DesktopRelease?> FindUpdateAsync(PackageChannel channel, string version, CancellationToken token)
+    public async Task<DesktopRelease?> FindUpdateAsync(PackageChannel channel, string version, CancellationToken token, int currentRevision = 0)
     {
         using var data = new MemoryStream();
         await _feed.Download(DesktopRelease.ManifestName, data, 32768, token);
         var release = Verify<DesktopRelease>(data.ToArray());
-        return release.IsNewerThan(channel, version) ? release : null;
+        return release.IsNewerThan(channel, version, currentRevision) ? release : null;
     }
 
     public async Task<string> DownloadUpdateAsync(DesktopRelease expected, PackageChannel channel, string version,
-        IProgress<int>? progress, CancellationToken token)
+        IProgress<int>? progress, CancellationToken token, int currentRevision = 0)
     {
-        var release = await FindUpdateAsync(channel, version, token);
+        var release = await FindUpdateAsync(channel, version, token, currentRevision);
         if (release is null || release != expected)
             throw new InvalidDataException("Выпуск изменился. Обновите каталог и повторите попытку.");
         string path = await DownloadVerified(release.InstallerName, release.Size, release.Sha256, progress, token, release.Version);

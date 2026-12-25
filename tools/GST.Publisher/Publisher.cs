@@ -14,15 +14,57 @@ public static class Publisher
         return JsonSerializer.SerializeToUtf8Bytes(new SignedDocument(data, key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pss)), GameProject.Json);
     }
 
-    public static DesktopRelease SignDesktop(string folder, PackageChannel channel, string version, RSA key)
+    public static DesktopRelease SignDesktop(string folder, PackageChannel channel, string version, RSA key, int revision = 0)
     {
         if (key.KeySize < 2048) throw new InvalidDataException("Слишком короткий ключ издателя.");
         DesktopRelease.ValidateVersion(channel, version);
         string path = Path.Combine(folder, DesktopRelease.FileName(version));
-        DesktopRelease release = new(channel.ToString(), version, new FileInfo(path).Length, PackageManifest.Hash(path));
+        DesktopRelease release = new(channel.ToString(), version, new FileInfo(path).Length, PackageManifest.Hash(path)) { Revision = revision };
         release.Validate(channel);
         File.WriteAllBytes(Path.Combine(folder, DesktopRelease.ManifestName), Sign(release, key));
         return release;
+    }
+
+    public static DesktopRelease VerifyDesktop(string folder, PackageChannel channel, string version, string publicKey)
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(folder, "feed", DesktopRelease.ManifestName));
+        var release = SignedDocument.Verify<DesktopRelease>(bytes, publicKey);
+        release.Validate(channel);
+        if (release.Version != version) throw new InvalidDataException("Версия установщика не совпадает с выпуском.");
+        var path = Path.Combine(folder, "assets", release.InstallerName);
+        if (new FileInfo(path).Length != release.Size || PackageManifest.Hash(path) != release.Sha256)
+            throw new InvalidDataException("Установщик не соответствует подписанному desktop.json.");
+        return release;
+    }
+
+    private static void VerifyRelease(string folder, PackageChannel channel, string version, int revision, string publicKey)
+    {
+        var desktop = VerifyDesktop(folder, channel, version, publicKey);
+        if (desktop.Revision != revision) throw new InvalidDataException("Неверный номер сборки установщика.");
+        string feed = Path.Combine(folder, "feed");
+        var catalog = SignedDocument.Verify<DistributionCatalog>(File.ReadAllBytes(Path.Combine(feed, "catalog.json")), publicKey);
+        catalog.Validate();
+        var expected = new HashSet<string>(StringComparer.Ordinal) { "catalog.json", DesktopRelease.ManifestName };
+        foreach (var game in catalog.Games)
+        {
+            string package = Path.Combine(feed, game.PackageName);
+            if (new FileInfo(package).Length != game.Size || PackageManifest.Hash(package) != game.Sha256)
+                throw new InvalidDataException("Проверьте пакет: " + game.PackageName);
+            expected.Add(game.PackageName);
+            if (game.CoverHash is null) continue;
+            if (PackageManifest.Hash(Path.Combine(feed, game.CoverName)) != game.CoverHash)
+                throw new InvalidDataException("Проверьте обложку: " + game.CoverName);
+            expected.Add(game.CoverName);
+        }
+        if (File.Exists(Path.Combine(feed, desktop.InstallerName)))
+        {
+            if (PackageManifest.Hash(Path.Combine(feed, desktop.InstallerName)) != desktop.Sha256)
+                throw new InvalidDataException("Копия установщика повреждена.");
+            expected.Add(desktop.InstallerName);
+        }
+        if (!expected.SetEquals(Directory.EnumerateFileSystemEntries(feed).Select(p => Path.GetFileName(p))) ||
+            Directory.EnumerateFileSystemEntries(Path.Combine(folder, "assets")).Count() != 1)
+            throw new InvalidDataException("Лишние файлы в комплекте выпуска.");
     }
 
     public static GameRelease Pack(string projectFile, string output, RSA key)
@@ -157,10 +199,16 @@ public static class Publisher
                 using var writer = new StreamWriter(file);
                 writer.Write(rsa.ExportPkcs8PrivateKeyPem());
             }
-            else if (args is ["sign-desktop", var desktopChannel, var version, var folder, var publisherKey])
+            else if (args is ["sign-desktop", var desktopChannel, var version, var folder, var publisherKey, .. var options] && options.Length <= 1)
             {
                 rsa.ImportFromPem(File.ReadAllText(publisherKey));
-                Console.WriteLine(SignDesktop(folder, Enum.Parse<PackageChannel>(desktopChannel), version, rsa).InstallerName);
+                Console.WriteLine(SignDesktop(folder, Enum.Parse<PackageChannel>(desktopChannel), version, rsa,
+                    options.Length == 0 ? 0 : int.Parse(options[0])).InstallerName);
+            }
+            else if (args is ["verify-release", var modeName, var expectedVersion, var expectedRevision, var root, var publicPath])
+            {
+                VerifyRelease(root, Enum.Parse<PackageChannel>(modeName), expectedVersion, int.Parse(expectedRevision), File.ReadAllText(publicPath));
+                Console.WriteLine("Verified installer, signed manifests, packages and covers.");
             }
             else if (args is ["dev-key", var dir])
             {
@@ -199,7 +247,7 @@ public static class Publisher
                 var result = TrackerDelivery.RunLocal(source, artifacts, publish: true, installRelease: true);
                 Console.WriteLine("Опубликовано и установлено: " + result.PackageName);
             }
-            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | new-key <private.pem> | sign-desktop <channel> <version> <folder> <private.pem> | publish-local <file.gstproj> <artifacts> | modules <channel> [modules] | build-feed <channel> <folder> <key.pem> [modules] | public-key <key.pem>");
+            else throw new ArgumentException("pack <file.gstproj> <feed folder> <key.pem> | dev-key <local folder> | new-key <private.pem> | sign-desktop <channel> <version> <folder> <private.pem> [revision] | verify-release <channel> <version> <revision> <folder> <public.pem> | publish-local <file.gstproj> <artifacts> | modules <channel> [modules] | build-feed <channel> <folder> <key.pem> [modules] | public-key <key.pem>");
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }

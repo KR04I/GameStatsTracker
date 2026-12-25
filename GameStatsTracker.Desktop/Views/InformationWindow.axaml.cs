@@ -38,7 +38,8 @@ public partial class InformationWindow : Window
         }
         LocalNote.IsVisible = Accept.IsVisible = welcome;
         Links.IsVisible = !welcome;
-        BuildInfo.Text = $"{AppInfo.ChannelLabel}  ·  {AppInfo.BuildLabel}";
+        BuildInfo.Text = AppInfo.VersionLabel;
+        if (!AppInfo.ShowBuildMark) BuildInfo.Foreground = Brushes.Gainsboro;
         if (AppInfo.IsDevelopment) BuildInfo.Foreground = Brushes.LightSkyBlue;
         Credits.Text = AppInfo.Copyright + (AppInfo.IsBeta ? "  ·  Лицензия публичного релиза: MIT" : "  ·  Лицензия: MIT");
 

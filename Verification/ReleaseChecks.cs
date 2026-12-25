@@ -71,6 +71,37 @@ internal static class ReleaseChecks
         var insecure = new ReleaseFeed("http://github.test", http);
         check(await Reject(() => insecure.Download("catalog.json", Stream.Null, 1024, default)), "Plain HTTP refused");
         await GitHubReleaseChecks.Run(root, feed, pem, old, signed, check);
+        const PackageChannel production = PackageChannel.Stable;
+        const string version = "0.1.0";
+        var revised = Path.Combine(root, "same-version");
+        var dir = Directory.CreateDirectory(Path.Combine(revised, "assets")).FullName;
+        var metadata = Directory.CreateDirectory(Path.Combine(revised, "feed")).FullName;
+        var path = Path.Combine(dir, DesktopRelease.FileName(version));
+        File.WriteAllText(path, "v0.1.0 first package");
+        var first = Publisher.SignDesktop(dir, production, version, key, 1);
+        File.WriteAllText(path, "v0.1.0 second package");
+        var second = Publisher.SignDesktop(dir, production, version, key, 2);
+        var local = GameStore.ForDistribution(profile, pem, dir, http, production, installer: true);
+        check(await local.FindUpdateAsync(production, version, default, 1) == second &&
+            await local.FindUpdateAsync(production, version, default, 2) is null &&
+            await local.FindUpdateAsync(production, version, default, 3) is null &&
+            await local.FindUpdateAsync(production, "0.1.1", default, 1) is null,
+            "Reissue updates only older revisions of the same release, without downgrade or loop");
+        check((second with { Version = "0.1.1", Revision = 1 }).IsNewerThan(production, version, 65534) &&
+            first.InstallerName == second.InstallerName && first.Sha256 != second.Sha256,
+            "Patch numbers take precedence over internal revision; replacement keeps public filename");
+        check(await Reject(() => local.DownloadUpdateAsync(first, production, version, null, default, 1)) &&
+            await Reject(() => local.DownloadUpdateAsync(second, production, version, null, default, 2)),
+            "Outdated update prompt and identical revision are refused at download time");
+        var replacement = await local.DownloadUpdateAsync(second, production, version, null, default, 1);
+        check(PackageManifest.Hash(replacement) == second.Sha256, "Same-version setup is verified and staged");
+        File.Move(Path.Combine(dir, DesktopRelease.ManifestName), Path.Combine(metadata, DesktopRelease.ManifestName));
+        check(Publisher.VerifyDesktop(revised, production, version, pem) == second, "Publisher verifies revision and installer together");
+        File.AppendAllText(path, "modified");
+        check(await Reject(() => Task.FromResult(Publisher.VerifyDesktop(revised, production, version, pem))) &&
+            await Reject(() => Task.FromResult((second with { Revision = -1 }).IsNewerThan(production, version))) &&
+            await Reject(() => Task.FromResult((second with { Revision = 65535 }).IsNewerThan(production, version))),
+            "Publisher catches installer tampering and client rejects invalid revisions");
         var custom = Path.Combine(root, "Мои игры", "GST (Beta)");
         var start = GameStatsTracker.Desktop.ViewModels.MainWindowViewModel.UpdateInstaller(verified, custom + Path.DirectorySeparatorChar);
         check(start.ArgumentList.Last() == "/DIR=" + custom && start.FileName == verified && !start.UseShellExecute,

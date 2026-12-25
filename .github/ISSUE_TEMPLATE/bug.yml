@@ -3,12 +3,12 @@ description: Проблема с установкой, обновлением и
 body:
   - type: markdown
     attributes:
-      value: Удалите личные пути и SteamID. Не прикладывайте ключи, пароли, токены и сохранения. О закрытых функциях сообщайте автору напрямую.
+      value: Удалите личные пути и SteamID. Не прикладывайте ключи, пароли, токены и сохранения.
   - type: input
     id: version
     attributes:
       label: Версия из «О программе» и версия Windows
-      placeholder: Например, 1.0.0, Windows 11 x64
+      placeholder: Например, v0.1.0, Windows 11 x64
     validations:
       required: true
   - type: input

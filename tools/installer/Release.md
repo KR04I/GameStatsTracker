@@ -1,4 +1,4 @@
-## GameStatsTracker {{VERSION}} · Windows x64
+## GameStatsTracker v{{VERSION}} · Windows x64
 
 **Скачайте `{{INSTALLER}}`** из раздела **Assets**. Установщик включает .NET. Архивы *Source code* для установки не нужны.
 

@@ -6,5 +6,8 @@
 
 	<Application.Styles>
 		<fluent:FluentTheme />
+		<Style Selector=":is(Window)">
+			<Setter Property="Icon" Value="avares://GameStatsTracker.Desktop/Assets/GST_Logo.png" />
+		</Style>
 	</Application.Styles>
 </Application>

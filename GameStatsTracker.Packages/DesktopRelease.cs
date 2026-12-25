@@ -6,6 +6,9 @@ namespace GameStatsTracker.Packages;
 public sealed record DesktopRelease(string Channel, string Version, long Size, string Sha256)
 {
     public const string ManifestName = "desktop.json";
+    // Older manifests and the separate beta channel have no revision field.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Revision { get; init; }
     [JsonIgnore] public string InstallerName => FileName(Version);
     public static string FileName(string version) => $"GameStatsTracker-{version}-win-x64-Setup.exe";
 
@@ -14,15 +17,17 @@ public sealed record DesktopRelease(string Channel, string Version, long Size, s
     public void Validate(PackageChannel channel)
     {
         if (Channel != channel.ToString() || Size is < 1 or > 536870912 ||
+            Revision is < 0 or > 65534 || (channel != PackageChannel.Stable && Revision != 0) ||
             Sha256 is not { Length: 64 } || !Sha256.All(char.IsAsciiHexDigitUpper))
             throw new InvalidDataException("Неизвестный канал или некорректные данные установщика.");
         ValidateVersion(channel, Version);
     }
 
-    public bool IsNewerThan(PackageChannel channel, string current)
+    public bool IsNewerThan(PackageChannel channel, string current, int currentRevision = 0)
     {
         Validate(channel);
-        return Parse(Version, channel) > Parse(current, channel);
+        int order = Parse(Version, channel).CompareTo(Parse(current, channel));
+        return order > 0 || (order == 0 && channel == PackageChannel.Stable && Revision > currentRevision);
     }
 
     private static System.Version Parse(string value, PackageChannel channel)

@@ -5,8 +5,9 @@ param(
     [Parameter(ParameterSetName='Feed')]
     [Parameter(Mandatory,ParameterSetName='Standalone')][switch]$Standalone,
     [Parameter(Mandatory,ParameterSetName='Standalone')][string]$Key,
-    [ValidateSet('ClosedBeta','Stable')][string]$Channel = 'ClosedBeta',
+    [ValidateSet('ClosedBeta','Stable')][string]$Channel = 'Stable',
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$Version,
+    [ValidateRange(1,65534)][int]$Revision,
     [ValidateRange(1,65534)][int]$BetaNumber = 1,
     [string]$Output = 'artifacts/tracker'
 )
@@ -43,6 +44,7 @@ try {
     if (Test-Path -LiteralPath $Output) { throw 'Select a new output directory for a clean publication.' }
     $options = @('publish','GameStatsTracker.Desktop','-c','Release','-o',$Output,"-p:GSTChannel=$Channel")
     if ($Version) { $options += "-p:GSTVersion=$Version" }
+    if ($Channel -eq 'Stable' -and $Revision) { $options += "-p:GSTRevision=$Revision" }
     if ($Channel -eq 'ClosedBeta') { $options += "-p:GSTBetaNumber=$BetaNumber" }
     $bundleFeed = $PSCmdlet.ParameterSetName -eq 'Standalone'
     if ($Standalone) {

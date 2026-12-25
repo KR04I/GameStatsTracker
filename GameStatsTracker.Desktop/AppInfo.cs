@@ -16,6 +16,9 @@ public static class AppInfo
         .InformationalVersion.Split('+', 2);
     public static string Version => "v" + Build[0];
     public static string ReleaseVersion => Build[0];
+    // The public product version is x.y.z. FileVersion's fourth component only orders reissues of that version.
+    public static int ReleaseRevision => Channel == PackageChannel.Stable
+        ? System.Version.Parse(Desktop.GetCustomAttribute<AssemblyFileVersionAttribute>()!.Version).Revision : 0;
     public static string Copyright => Desktop.GetCustomAttribute<AssemblyCopyrightAttribute>()!.Copyright;
     public static string BuildLabel => Version + (Build.Length > 1 ? "  ·  " + Build[1][..Math.Min(8, Build[1].Length)] : "");
 #if GST_DEVELOPMENT
@@ -32,10 +35,12 @@ public static class AppInfo
     {
         PackageChannel.Development => "DEVELOPMENT",
         PackageChannel.ClosedBeta => "CLOSED BETA",
-        _ => "Release"
+        _ => ""
     };
     public static bool ShowBuildMark => IsDevelopment || IsBeta;
-    public static string WindowTitle => ShowBuildMark ? $"GameStatsTracker — {ChannelLabel} · {Version}" : "GameStatsTracker";
+    public static bool ShowPublicVersion => Channel == PackageChannel.Stable;
+    public static string WindowTitle => ShowBuildMark ? $"GameStatsTracker — {ChannelLabel} · {Version}" : $"GameStatsTracker {Version}";
+    public static string VersionLabel => ShowBuildMark ? $"{ChannelLabel}  ·  {BuildLabel}" : Version;
     public static string BadgeVersion => IsDevelopment ? BuildLabel : Version;
     private static readonly string? Branch = Desktop.GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == "GSTBranch")?.Value;

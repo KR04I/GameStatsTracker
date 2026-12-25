@@ -84,7 +84,10 @@
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="3" Spacing="10" Margin="0,12,0,0">
-                    <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="0,6"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="0,6"/>
+                        <TextBlock Grid.Column="1" x:Name="PublicVersion" Text="{x:Static app:AppInfo.Version}" IsVisible="{x:Static app:AppInfo.ShowPublicVersion}" VerticalAlignment="Center" Foreground="#AEB4C0" FontSize="12"/>
+                    </Grid>
                     <Border x:Name="BuildMark" IsVisible="{x:Static app:AppInfo.ShowBuildMark}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="0,14,0,0">
                         <StackPanel Spacing="4">
                             <TextBlock x:Name="BuildChannel" Text="{x:Static app:AppInfo.ChannelLabel}" Foreground="#FFCF84" FontWeight="Bold" FontSize="12"/>
@@ -136,7 +139,7 @@
                         <Border Background="#202B44" CornerRadius="10" Padding="16,12" IsVisible="{Binding DesktopUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding DesktopUpdate.Version, StringFormat='Доступна версия {0}'}" FontWeight="SemiBold" Foreground="White"/>
+                                    <TextBlock Text="{Binding UpdateTitle}" FontWeight="SemiBold" Foreground="White"/>
                                     <TextBlock Text="После установки приложение перезапустится. Трекеры и отметки сохранятся." Foreground="#B7C7E6" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Button Grid.Column="1" Content="Обновить приложение" Command="{Binding UpdateDesktopCommand}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" Background="#4C6FFF" Foreground="White"/>

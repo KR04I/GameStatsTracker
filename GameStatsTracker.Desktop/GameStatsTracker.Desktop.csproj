@@ -1,19 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Release.props" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/GST_Logo.ico</ApplicationIcon>
     <Product>GameStatsTracker</Product>
     <Authors>KR04I</Authors>
     <Company>KR04I</Company>
     <Copyright>© 2026 KR04I and GameStatsTracker contributors</Copyright>
+    <GSTChannel Condition="'$(GSTChannel)' == '' And '$(Configuration)' == 'Release'">Stable</GSTChannel>
     <GSTChannel Condition="'$(GSTChannel)' == ''">Development</GSTChannel>
-    <GSTVersion Condition="'$(GSTVersion)' == ''">0.1.0</GSTVersion>
     <VersionPrefix>$(GSTVersion)</VersionPrefix>
     <GSTBetaNumber Condition="'$(GSTBetaNumber)' == ''">1</GSTBetaNumber>
     <VersionSuffix Condition="'$(GSTChannel)' == 'Development'">dev</VersionSuffix>
     <VersionSuffix Condition="'$(GSTChannel)' == 'ClosedBeta'">beta.$(GSTBetaNumber)</VersionSuffix>
+    <IncludeSourceRevisionInInformationalVersion Condition="'$(GSTChannel)' == 'Stable'">false</IncludeSourceRevisionInInformationalVersion>
+    <FileVersion Condition="'$(GSTChannel)' == 'Stable'">$(GSTVersion).$(GSTRevision)</FileVersion>
     <DefineConstants Condition="'$(GSTChannel)' == 'Development'">$(DefineConstants);GST_DEVELOPMENT</DefineConstants>
     <DefineConstants Condition="'$(GSTChannel)' == 'ClosedBeta'">$(DefineConstants);GST_CLOSED_BETA</DefineConstants>
   </PropertyGroup>
@@ -26,6 +30,7 @@
 
   <Target Name="ValidateGSTChannel" BeforeTargets="PrepareForBuild">
     <Error Condition="'$(GSTChannel)' != 'Development' And '$(GSTChannel)' != 'ClosedBeta' And '$(GSTChannel)' != 'Stable'" Text="GSTChannel must be Development, ClosedBeta or Stable." />
+    <Error Condition="'$(GSTChannel)' == 'Stable' And ('$(GSTRevision)' == '' Or '$(GSTRevision)' &lt; 1 Or '$(GSTRevision)' &gt; 65534)" Text="GSTRevision must be between 1 and 65534." />
   </Target>
 
   <!-- Record the branch at build time. The SDK already includes the commit in InformationalVersion. -->
@@ -56,6 +61,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="App.axaml" />
+    <AvaloniaResource Include="Assets/GST_Logo.png" />
   </ItemGroup>
 
   <ItemGroup>

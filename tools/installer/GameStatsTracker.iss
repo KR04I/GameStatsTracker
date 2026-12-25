@@ -11,8 +11,17 @@
 AppId=KR04I.GameStatsTracker.{#Channel}
 AppName={#DisplayName}
 AppVersion={#AppVersion}
+#if Channel == "Stable"
+AppVerName={#DisplayName} v{#AppVersion}
+UninstallDisplayName={#DisplayName} v{#AppVersion}
+VersionInfoVersion={#AppVersion}.{#Revision}
+VersionInfoProductVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
+#endif
 AppPublisher=KR04I
 AppPublisherURL=https://github.com/{#Repository}
+SetupIconFile=..\..\GameStatsTracker.Desktop\Assets\GST_Logo.ico
+WizardSmallImageFile=..\..\GameStatsTracker.Desktop\Assets\GST_Logo.png
 AppMutex=GameStatsTracker.{#Channel}
 DefaultDirName={localappdata}\Programs\{#FolderName}
 UninstallDisplayIcon={app}\{#ExeName}

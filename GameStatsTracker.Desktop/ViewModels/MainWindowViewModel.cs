@@ -43,7 +43,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string logsText = "";
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private int percent;
-    [ObservableProperty] private DesktopRelease? desktopUpdate;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(UpdateTitle))] private DesktopRelease? desktopUpdate;
+    public string UpdateTitle => DesktopUpdate is not { } release ? "" : release.Version == AppInfo.ReleaseVersion
+        ? $"Доступно обновление для {AppInfo.Version}" : $"Доступна версия v{release.Version}";
     [ObservableProperty] private string updateError = "";
     [ObservableProperty] private bool needsGitHubAccess;
     public string? GitHubRepository => _store.GitHubRepository;
@@ -135,7 +137,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         try
         {
-            DesktopUpdate = await _store.FindUpdateAsync(AppInfo.Channel, AppInfo.ReleaseVersion, token);
+            DesktopUpdate = await _store.FindUpdateAsync(AppInfo.Channel, AppInfo.ReleaseVersion, token, AppInfo.ReleaseRevision);
             UpdateError = "";
         }
         catch (Exception e) when (!_disposed)
@@ -154,7 +156,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (!AppInfo.IsInstalled || DesktopUpdate is not { } release ||
             Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
         var progress = new Progress<int>(p => { if (_operation?.Token == token) Percent = p; });
-        string path = await Task.Run(() => _store.DownloadUpdateAsync(release, AppInfo.Channel, AppInfo.ReleaseVersion, progress, token), token);
+        string path = await Task.Run(() => _store.DownloadUpdateAsync(release, AppInfo.Channel, AppInfo.ReleaseVersion, progress, token, AppInfo.ReleaseRevision), token);
         token.ThrowIfCancellationRequested();
         var start = UpdateInstaller(path, AppContext.BaseDirectory);
         using var setup = Process.Start(start) ?? throw new IOException("Не удалось запустить установщик.");

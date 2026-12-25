@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Public version and internal revision of its Windows installer. -->
+    <GSTVersion>0.1.0</GSTVersion>
+    <GSTRevision>2</GSTRevision>
+  </PropertyGroup>
+</Project>
