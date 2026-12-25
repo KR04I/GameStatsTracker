@@ -113,12 +113,14 @@ internal static class GitHubReleaseChecks
         }
         repo.Private = false;
         repo.Files.Clear();
+        // Exercise a fresh download even when only one tracker is available in this channel.
+        store.Remove("gta3-de");
         var catalog = await store.RefreshAsync(default);
-        var bio = catalog.Games.Single(g => g.GameId == "bioshock-legacy");
-        await store.InstallAsync(bio, null, default);
+        var game = catalog.Games.Single(g => g.GameId == "gta3-de");
+        await store.InstallAsync(game, null, default);
         var verified = await store.DownloadUpdateAsync(update, beta, old, null, default);
-        check(repo.Files.SequenceEqual(["catalog.json", bio.PackageName, "desktop.json", update.InstallerName]) &&
-            repo.Lists == 2 && store.Installed(_ => { }).Count == 2 && PackageManifest.Hash(verified) == update.Sha256,
+        check(repo.Files.SequenceEqual(["catalog.json", game.PackageName, "desktop.json", update.InstallerName]) &&
+            repo.Lists == 2 && store.Installed(_ => { }).Single().Project.GameId == game.GameId && PackageManifest.Hash(verified) == update.Sha256,
             "Opening the same repository enables direct public downloads without credentials or rebuilding");
         repo.Stable = true;
         var stable = GameStore.ForDistribution(Path.Combine(root, "github"), pem, Api, client, PackageChannel.Stable);

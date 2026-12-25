@@ -37,7 +37,9 @@ internal static class ReleaseChecks
         var catalog = await store.RefreshAsync(default);
         foreach (var game in catalog.Games) await store.CoverAsync(game, default);
         var update = await store.FindUpdateAsync(beta, old, default);
-        check(update == signed && catalog.Games.Length == 2 && assets.Requested.All(n => n.EndsWith(".json") || n.EndsWith(".jpg")) &&
+        var expectedIds = new[] { "gta3-de", "bioshock-legacy" }.Except(store.InDevelopment.Keys);
+        check(update == signed && catalog.Games.Select(g => g.GameId).ToHashSet().SetEquals(expectedIds) &&
+            assets.Requested.All(n => n.EndsWith(".json") || n.EndsWith(".jpg")) &&
             !Directory.Exists(Path.Combine(store.Root, "Games")), "Library downloads only signed metadata and covers");
         var gta = catalog.Games.Single(g => g.GameId == "gta3-de");
         await store.InstallAsync(gta, null, default);

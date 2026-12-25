@@ -101,8 +101,8 @@ dotnet run --project GameStatsTracker.Desktop
 имеет приоритет над этими путями. `GST_PUBLIC_KEY` учитывается только в
 Development. Каталог разработки не предназначен для распространения.
 
-Для GTA III и BioShock задан `released`: оба пакета входят в публичный каталог.
-Старый Desktop, собранный с `inDevelopment`, продолжит блокировать отдельный `.gstgame`.
+В публичный каталог входит только GTA III (`released`). BioShock (`inDevelopment`)
+можно собирать и устанавливать для локальной проверки в Development.
 Для отдельного каталога беты используйте `./Build-Feed.ps1 -Channel ClosedBeta -Key <ключ> -Output <папка>`.
 Без указания канала `Build-Feed.ps1` собирает только `released` (Stable).
 `Publish-Tracker.ps1 -Standalone` сам передаёт канал сборщику каталога.
