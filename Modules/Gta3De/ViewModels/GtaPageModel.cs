@@ -102,7 +102,7 @@ public partial class GtaPageModel : ObservableObject, IDisposable
     {
         if (_missionsWindow is not null) { _missionsWindow.Activate(); return; }
         _monitor.Start();
-        _missionsWindow = new MissionsWindow { DataContext = Missions };
+        _missionsWindow = new MissionsWindow { DataContext = Missions, Steam = Steam };
         _missionsWindow.Closed += (_, _) => _missionsWindow = null;
         _missionsWindow.Show();
     }

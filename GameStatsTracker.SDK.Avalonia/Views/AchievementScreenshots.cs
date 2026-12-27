@@ -10,7 +10,7 @@ using GameStatsTracker.Desktop.ViewModels;
 
 namespace GameStatsTracker.Desktop.Views;
 
-/// <summary>Owns its thumbnails; the same guide media appears in achievements, quests and map cards.</summary>
+/// <summary>Owns the guide thumbnails displayed in the achievement details window.</summary>
 public sealed class AchievementScreenshots : UserControl
 {
     private readonly StackPanel _panel = new() { Spacing = 8 };

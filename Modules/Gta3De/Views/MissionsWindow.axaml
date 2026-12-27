@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
-        xmlns:views="using:GameStatsTracker.Desktop.Views"
         x:Class="GameStatsTracker.Desktop.Views.MissionsWindow"
         x:DataType="vm:MissionsViewModel"
         Title="Миссии — GTA III DE" Width="920" Height="720" MinWidth="760" MinHeight="480" Background="#101216">
@@ -28,16 +27,18 @@
                                                     <ItemsControl ItemsSource="{Binding Achievements}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="vm:SteamAchievementViewModel">
-                                                                <Grid ColumnDefinitions="40,*" ColumnSpacing="10" Margin="0,8,0,0">
-                                                                    <Border Width="40" Height="40" Background="#292E38">
+                                                                <Button Click="OpenAchievement" ToolTip.Tip="Открыть описание достижения"
+                                                                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                        Background="#292E38" Padding="10" Margin="0,8,0,0">
+                                                                    <Grid ColumnDefinitions="40,*,Auto" ColumnSpacing="10">
                                                                         <Image Source="{Binding Icon}" Width="40" Height="40"/>
-                                                                    </Border>
-                                                                    <StackPanel Grid.Column="1" Spacing="3">
-                                                                        <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
-                                                                        <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="11" TextWrapping="Wrap"/>
-                                                                        <views:AchievementScreenshots />
-                                                                    </StackPanel>
-                                                                </Grid>
+                                                                        <StackPanel Grid.Column="1" Spacing="3">
+                                                                            <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
+                                                                            <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="11" TextWrapping="Wrap"/>
+                                                                        </StackPanel>
+                                                                        <TextBlock Grid.Column="2" Text="Подробнее →" Foreground="#AEB4C0" VerticalAlignment="Center"/>
+                                                                    </Grid>
+                                                                </Button>
                                                             </DataTemplate>
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>

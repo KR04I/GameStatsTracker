@@ -10,7 +10,7 @@ namespace GameStatsTracker.Games.Gta3De.Readers;
 /// <summary>Read-only named DE globals. No save offsets are inferred from runtime addresses.</summary>
 public static class Gta3DeMissionReader
 {
-    public const int RuntimeReadLength = 0xCD0; // Through USJ.FLAG_USJ20_PASSED, including all four bytes.
+    public const int RuntimeReadLength = 0xE10; // Through RAMPAGE.RAMPAGE_20_FLAG, including all four bytes.
     internal static IReadOnlyDictionary<string, (int Offset, int Type)> ReadSymbols(byte[] data)
     {
         var layout = Gta3DeSaveLayoutReader.Read(data);

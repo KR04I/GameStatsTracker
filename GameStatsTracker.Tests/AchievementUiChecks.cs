@@ -61,17 +61,32 @@ internal static class AchievementUiChecks
         check(!detail.GetVisualDescendants().OfType<TextBox>().Any(), "Consumer achievement details contain no editor");
         detail.Close(); window.Close(); Dispatcher.UIThread.RunJobs();
 
-        var missions = new MissionsWindow { DataContext = new MissionsViewModel() };
-        missions.Show(); Dispatcher.UIThread.RunJobs();
-        check(missions.GetVisualDescendants().OfType<Expander>().Any(), "Missions groups rendered in separate window");
-        missions.Close();
-
         // Use the test account directory for the whole page, including its asynchronous Steam initialization.
         using var mainVm = new GtaPageModel(new(GameStatsTracker.SDK.GameProject.Read("Modules/Gta3De/Project/game.gstproj"),
             "Modules/Gta3De/Project", directory, new(), () => {}, _ => {}), steamStorageDirectory: directory);
         var streetSweeper = mainVm.Steam.GetAchievement("ach06");
         check(streetSweeper.ScreenshotAssets.Count == 7 && streetSweeper.ScreenshotAssets.Distinct().Count() == 7,
             "Street Sweeper includes a screenshot for each of the seven gangs");
+        var missions = new MissionsWindow { DataContext = mainVm.Missions, Steam = mainVm.Steam };
+        missions.Show(); Dispatcher.UIThread.RunJobs();
+        var groups = missions.GetVisualDescendants().OfType<Expander>().ToArray();
+        check(groups.Any(e => e.DataContext is MissionGroupViewModel { Title: "Ярость · Rampage", Missions.Count: 20 }),
+            "Missions window lists twenty rampages in their own group");
+        var luigi = groups.Single(e => e.DataContext is MissionGroupViewModel g && g.Missions.Any(r => r.Definition.Id == "luigi-5"));
+        luigi.IsExpanded = true; Dispatcher.UIThread.RunJobs();
+        var linkedGuide = mainVm.Missions.Rows.Single(r => r.Definition.Id == "luigi-5").Achievements
+            .Single(a => a.Definition.Id.Equals("ach08", StringComparison.OrdinalIgnoreCase));
+        var guideButton = luigi.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == linkedGuide);
+        check(guideButton.IsEffectivelyVisible && !missions.GetVisualDescendants().OfType<AchievementScreenshots>().Any(),
+            "Mission shows a clickable achievement without an inline gallery");
+        guideButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
+        var missionDetail = missions.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+        check(missionDetail.DataContext == linkedGuide && missionDetail.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == linkedGuide.Guide),
+            "Mission opens the linked achievement guide without Steam login");
+        check(linkedGuide.ScreenshotAssets.Count > 0 && missionDetail.GetVisualDescendants().OfType<AchievementScreenshots>().Single()
+            .GetVisualDescendants().OfType<Image>().Count(i => i.Source is not null) == linkedGuide.ScreenshotAssets.Count,
+            "Mission detail decodes the linked guide screenshots");
+        missionDetail.Close(); missions.Close(); Dispatcher.UIThread.RunJobs();
         var counterModel = new DetailedStatisticsViewModel();
         counterModel.Apply(new("Память игры · live", true,
             [new("gangs", "Убито членов банд", 100), new("weapons", "Убийства по оружию", null, "Источник не найден.")]));
@@ -100,7 +115,7 @@ internal static class AchievementUiChecks
                 new GameStatsTracker.Maps.Core.BoundMapObject("mission", "luigi-5", "Бал легавых")
             }.ToList()
         };
-        var gotThis = new SteamAchievementViewModel(new("ach08", "Got This Figured Out", "Use a coach", "", "", false, null), "Описание достижения для Бала легавых");
+        var gotThis = linkedGuide;
         var mapCard = new GameStatsTracker.Maps.Avalonia.MarkerDetailsWindow(project, marker, "test");
         mapCard.MissionContent = id => MissionAchievementsPanel.Create(id == "luigi-5" ? new[] { gotThis } : new[] { linked },
             a => _ = new AchievementDetailsWindow { DataContext = a }.ShowDialog(mapCard));
@@ -108,11 +123,14 @@ internal static class AchievementUiChecks
         mapCard.Show(); Dispatcher.UIThread.RunJobs();
         var achievementButton = mapCard.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == gotThis);
         var missionBorder = achievementButton.GetVisualAncestors().OfType<Border>().First(b => b.BorderThickness.Left == 3);
+        check(!mapCard.GetVisualDescendants().OfType<AchievementScreenshots>().Any(), "Map mission has no inline achievement gallery");
         check(missionBorder.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Бал легавых") == true), "Map achievement nested in correct mission");
         check(!missionBorder.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("Девочки Луиджи") == true), "Map achievement not attached to neighboring mission");
         achievementButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
         var mapDetail = mapCard.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
         check(mapDetail.DataContext == gotThis && mapDetail.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == gotThis.Guide), "Map achievement click opens its guide");
+        check(mapDetail.GetVisualDescendants().OfType<AchievementScreenshots>().Single().GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null),
+            "Map achievement click displays guide screenshots in the detail window");
         mapDetail.Close();
         mapCard.SetProgress(project.Document, marker, null); Dispatcher.UIThread.RunJobs();
         check(mapCard.GetVisualDescendants().OfType<Button>().Count(b => b.DataContext == gotThis) == 1, "Map refresh preserves nested achievement without duplication");

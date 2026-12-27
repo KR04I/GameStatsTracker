@@ -1180,6 +1180,126 @@
       },
       {
         "kind": "mission",
+        "objectId": "rampage-1",
+        "title": "Rampage — Ярость №1",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-2",
+        "title": "Rampage — Ярость №2",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-3",
+        "title": "Rampage — Ярость №3",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-4",
+        "title": "Rampage — Ярость №4",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-5",
+        "title": "Rampage — Ярость №5",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-6",
+        "title": "Rampage — Ярость №6",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-7",
+        "title": "Rampage — Ярость №7",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-8",
+        "title": "Rampage — Ярость №8",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-9",
+        "title": "Rampage — Ярость №9",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-10",
+        "title": "Rampage — Ярость №10",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-11",
+        "title": "Rampage — Ярость №11",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-12",
+        "title": "Rampage — Ярость №12",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-13",
+        "title": "Rampage — Ярость №13",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-14",
+        "title": "Rampage — Ярость №14",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-15",
+        "title": "Rampage — Ярость №15",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-16",
+        "title": "Rampage — Ярость №16",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-17",
+        "title": "Rampage — Ярость №17",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-18",
+        "title": "Rampage — Ярость №18",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-19",
+        "title": "Rampage — Ярость №19",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "rampage-20",
+        "title": "Rampage — Ярость №20",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
         "objectId": "taxi",
         "title": "Такси — Перевезти 100 пассажиров",
         "trackingMode": "automatic"
@@ -1206,12 +1326,6 @@
         "kind": "mission",
         "objectId": "import-export",
         "title": "Дополнительные задания — Импорт / экспорт автомобилей",
-        "trackingMode": "automatic"
-      },
-      {
-        "kind": "mission",
-        "objectId": "rampages",
-        "title": "Дополнительные задания — Миссии ярости · 20 испытаний",
         "trackingMode": "automatic"
       },
       {

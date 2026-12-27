@@ -83,25 +83,28 @@ public static class Gta3DeMissionCatalog
             "Площадка Патриота|Patriot Playground", "Прогулка в парке|A Ride in the Park", "Крутой подъём|Gripped!");
         result.Add(new("mayhem", "Внедорожные испытания", "Внедорожные испытания", "Многоэтажный переполох", "Multistorey Mayhem",
             "MAIN.FLAG_MAYHEM_MISSION1_PASSED", 0x614));
-        string[] rc = ["Уничтожение Диабло|Diablo Destruction", "Резня мафии|Mafia Massacre", "Переполох в казино|Casino Calamity", "Буйство Румпо|Rumpo Rampage"];
-        // RC1/RC2: DE symbol indices 1660/1664 + 8-byte runtime header.
-        // Also match autosplitter 0x4E19BC0/4 - 0x4E19540 + 4 (1.112+).
-        // RC3/RC4 remain disabled independently: their title mapping is disputed.
-        for (int i = 0; i < rc.Length; i++)
-        {
-            var n = rc[i].Split('|'); result.Add(new("rc-" + (i + 1), "Радиоуправляемые машинки", "RC Toyz", n[0], n[1],
-                $"MAIN.FLAG_RC{i + 1}_PASSED", i < 2 ? 0x684 + i * 4 : null,
-                i < 2 ? "Статус прохождения: сохранение или память игры (live, поддерживаемая сборка)."
-                    : "Сохранение: по имени переменной. Live: соответствие названий RC3/RC4 ещё не подтверждено."));
-        }
+        // Keep the published map/guide IDs. DE stores Casino in flag 4 and Rumpo in flag 3.
+        // FLAG_RC1_PASSED starts at METADATA index 1660 (+8 for the live ScriptSpace header).
+        void Rc(string id, int flag, string title, string englishTitle) =>
+            result.Add(new(id, "Радиоуправляемые машинки", "RC Toyz", title, englishTitle,
+                $"MAIN.FLAG_RC{flag}_PASSED", 0x684 + (flag - 1) * 4,
+                "Статус прохождения: сохранение или память игры (live, поддерживаемая сборка)."));
+        Rc("rc-1", 1, "Уничтожение Диабло", "Diablo Destruction");
+        Rc("rc-2", 2, "Резня мафии", "Mafia Massacre");
+        Rc("rc-3", 4, "Переполох в казино", "Casino Calamity");
+        Rc("rc-4", 3, "Буйство Румпо", "Rumpo Rampage");
         for (int i = 1; i <= 20; i++)
             result.Add(new("jump-" + i, "Уникальные прыжки", "Уникальные прыжки", "Уникальный прыжок №" + i,
                 "Unique Stunt Jump " + i, $"USJ.FLAG_USJ{i}_PASSED", 0xC80 + (i - 1) * 4,
                 "Статус прохождения: сохранение или память игры (live, поддерживаемая сборка)."));
+        // DE indices 3512..3588 + 8-byte runtime header. The unqualified RAMPAGE_nn fields are pickup handles.
+        for (int i = 1; i <= 20; i++)
+            result.Add(new("rampage-" + i, "Ярость", "Rampage", "Ярость №" + i,
+                "Rampage " + i, $"RAMPAGE.RAMPAGE_{i:00}_FLAG", 0xDC0 + (i - 1) * 4));
         result.Add(new("taxi", "Служебные задания", "Такси", "Перевезти 100 пассажиров", "Taxi", "MAIN.TAXI_PASSED", null, Required: 100));
         foreach (var (id, title) in new[] { ("paramedic", "Скорая помощь · завершить уровень 12"),
             ("firefighter", "Пожарный · выполнить требования на трёх островах"), ("vigilante", "Полицейский · выполнить требования на трёх островах"),
-            ("import-export", "Импорт / экспорт автомобилей"), ("rampages", "Миссии ярости · 20 испытаний") })
+            ("import-export", "Импорт / экспорт автомобилей") })
             result.Add(new(id, "Дополнительные задания", "Дополнительные задания", title, id, null, null,
                 "Критерий завершения ещё не подтверждён reader: нет данных, не считается непройденным."));
         return result;

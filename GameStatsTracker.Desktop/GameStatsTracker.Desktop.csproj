@@ -5,6 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Avalonia also uses this ICO for windows, selecting a frame for the taskbar and title bar at each DPI. -->
     <ApplicationIcon>Assets/GST_Logo.ico</ApplicationIcon>
     <Product>GameStatsTracker</Product>
     <Authors>KR04I</Authors>
@@ -61,7 +62,6 @@
 
   <ItemGroup>
     <AvaloniaResource Include="App.axaml" />
-    <AvaloniaResource Include="Assets/GST_Logo.png" />
   </ItemGroup>
 
   <ItemGroup>
