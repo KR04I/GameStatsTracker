@@ -313,7 +313,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         _unlocks.Clear();
         if (Steam is { IsSignedIn: true } && Steam.AppId == _session?.Context.Project.SteamAppId)
-            foreach (var row in Steam.Achievements) _unlocks[row.Definition.Id] = row.Definition.IsUnlocked;
+            foreach (var row in Steam.Achievements) _unlocks[row.Definition.Id] = row.ConfirmedUnlock;
         if (_session is { } session) Changed(session.Context.States.Get(session.Context.Project.GameId));
     }
 

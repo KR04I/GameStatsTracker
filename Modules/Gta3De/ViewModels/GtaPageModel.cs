@@ -94,7 +94,8 @@ public partial class GtaPageModel : ObservableObject, IDisposable
         _achievementsWindow = new AchievementsWindow { DataContext = Steam };
         _achievementsWindow.Closed += (_, _) => _achievementsWindow = null;
         _achievementsWindow.Show();
-        if (Steam.RefreshCommand.CanExecute(null)) Steam.RefreshCommand.Execute(null);
+        // Opening the list shortly after loading the game should reuse the fresh Steam response.
+        _ = Steam.InitializeAsync();
     }
     [RelayCommand]
     private void ShowMissions()

@@ -106,7 +106,7 @@ internal sealed class CatalogPage(string id) : IGamePage
         {
             string key = GameProject.Key(o);
             bool? done = o.TrackingMode == "manual" ? _done.Contains(key) : o.Kind == "achievement" && Steam.IsSignedIn
-                ? Steam.Achievements.FirstOrDefault(a => string.Equals(a.Definition.Id, o.ObjectId, StringComparison.OrdinalIgnoreCase))?.Definition.IsUnlocked : null;
+                ? Steam.Achievements.FirstOrDefault(a => string.Equals(a.Definition.Id, o.ObjectId, StringComparison.OrdinalIgnoreCase))?.ConfirmedUnlock : null;
             var status = done switch { true => GameObjectStatus.Completed, false => GameObjectStatus.Available, null => GameObjectStatus.Unknown };
             objects[new(o.Kind, o.ObjectId)] = status;
             if (_status.TryGetValue(key, out var label)) label.Text = GameStatsTracker.Maps.Core.MarkerState.Text(status);

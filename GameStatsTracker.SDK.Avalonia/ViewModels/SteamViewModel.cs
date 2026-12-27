@@ -111,10 +111,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         return row;
     }
 
-    private SteamAchievementViewModel CreateRow(SteamAchievement definition, string? unknownMessage = null)
+    private SteamAchievementViewModel CreateRow(SteamAchievement definition, string? unknownMessage = null, DateTimeOffset? cachedAt = null)
     {
         var row = new SteamAchievementViewModel(definition, _guides.GetDescription(_appId, definition.Id))
         {
+            CachedAt = cachedAt,
             UnsynchronizedMessage = unknownMessage ?? "Steam не предоставил статус этого достижения. Обновите данные и проверьте доступ к игровой информации профиля.",
             ScreenshotAssets = _gameDirectory is null ? [] : _guides.GetScreenshots(_appId, definition.Id)
                 .Select(p => File.ReadAllBytes(Path.Combine(_gameDirectory, p))).ToArray()
@@ -293,10 +294,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             ClearAchievements();
             foreach (var original in result.Achievements)
             {
-                var achievement = data.Availability == SteamDataAvailability.Available && !data.IsStale
+                // A failed refresh can still supply known statuses for this Steam ID and game.
+                var achievement = data.Availability == SteamDataAvailability.Available
                     ? original : original with { IsUnlocked = null, UnlockedAt = null };
                 _definitions[achievement.Id] = achievement with { IsUnlocked = null, UnlockedAt = null };
-                var row = CreateRow(achievement);
+                var row = CreateRow(achievement, cachedAt: data.IsStale ? data.RetrievedAt : null);
                 ApplyStatistic(row);
                 Achievements.Add(row);
             }
@@ -389,12 +391,18 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
         StatisticProgress = $"{capped:0.##}/{binding.Target:0.##} — {percent:0.##}% выполнено";
     }
     public SteamAchievement Definition { get; } = definition;
+    public DateTimeOffset? CachedAt { get; init; }
+    // Map markers and completion totals require confirmed progress, even when a card shows a saved status.
+    public bool? ConfirmedUnlock => CachedAt is null ? Definition.IsUnlocked : null;
     [ObservableProperty] private string guide = guide ?? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
     [ObservableProperty] private System.Collections.Generic.IReadOnlyList<string> screenshotUris = [];
     [ObservableProperty] private System.Collections.Generic.IReadOnlyList<byte[]> screenshotAssets = [];
     [ObservableProperty] private Bitmap? icon;
     public string Color => Definition.IsUnlocked switch { true => "#75D99A", false => "#FF647C", _ => "#8F96A3" };
-    public string UnlockStatus => Definition.IsUnlocked switch
+    public string UnlockStatus => CachedAt is { } saved && Definition.IsUnlocked.HasValue
+        ? $"{StatusText} · по данным Steam от {saved.ToLocalTime():dd.MM.yyyy HH:mm:ss}"
+        : StatusText;
+    private string StatusText => Definition.IsUnlocked switch
     {
         true => Definition.UnlockedAt is { } time ? $"Получено {time.ToLocalTime():dd.MM.yyyy HH:mm:ss}" : "Получено · Steam не указал время",
         false => "Не получено",

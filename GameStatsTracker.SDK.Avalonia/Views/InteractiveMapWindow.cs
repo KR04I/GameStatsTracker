@@ -145,7 +145,7 @@ public sealed class InteractiveMapWindow : Window
         _map.SetAchievements(_project is not null && _steam is { IsSignedIn: true }
             ? _project.Document.Markers.Select(m => m.Achievement).OfType<MapAchievement>()
                 .Where(a => a.AppId == _steam.AppId).DistinctBy(a => (a.AppId, a.Id))
-                .ToDictionary(a => (a.AppId, a.Id), a => _steam.GetAchievement(a.Id, a.Title, a.Description).Definition.IsUnlocked)
+                .ToDictionary(a => (a.AppId, a.Id), a => _steam.GetAchievement(a.Id, a.Title, a.Description).ConfirmedUnlock)
             : null);
         var snapshot = _states.Get(_gameId); _map.SetState(snapshot);
         _status.Text = snapshot is null ? "Нет актуальных данных игры" : $"{snapshot.Source}\n{snapshot.Message}";

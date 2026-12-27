@@ -69,6 +69,9 @@ internal static class AchievementUiChecks
         // Use the test account directory for the whole page, including its asynchronous Steam initialization.
         using var mainVm = new GtaPageModel(new(GameStatsTracker.SDK.GameProject.Read("Modules/Gta3De/Project/game.gstproj"),
             "Modules/Gta3De/Project", directory, new(), () => {}, _ => {}), steamStorageDirectory: directory);
+        var streetSweeper = mainVm.Steam.GetAchievement("ach06");
+        check(streetSweeper.ScreenshotAssets.Count == 7 && streetSweeper.ScreenshotAssets.Distinct().Count() == 7,
+            "Street Sweeper includes a screenshot for each of the seven gangs");
         var counterModel = new DetailedStatisticsViewModel();
         counterModel.Apply(new("Память игры · live", true,
             [new("gangs", "Убито членов банд", 100), new("weapons", "Убийства по оружию", null, "Источник не найден.")]));

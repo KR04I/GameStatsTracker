@@ -144,15 +144,43 @@ internal static class SteamCommunityChecks
             check(vm.Achievements[0].Icon is not null && vm.SteamIdDisplay == Id, "Community achievement icon decoded");
             using (var cachedVm = new SteamViewModel(restored, vmDirectory, imageHttp, 1546970))
             {
+                string allKnown = Achievements.Replace("<achievement><apiname>ach03", "<achievement closed=\"0\"><apiname>ach03");
                 handler.Respond = request => Xml(request.RequestUri!.AbsolutePath.Contains("/stats/")
-                    ? (request.RequestUri.Query.Contains("refresh=") ? Achievements.Replace("closed=\"0\"", "closed=\"1\"") : Achievements)
+                    ? (request.RequestUri.Query.Contains("refresh=") ? Achievements.Replace("closed=\"0\"", "closed=\"1\"") : allKnown)
                     : Profile);
                 clock.Advance(TimeSpan.FromMinutes(3));
                 await cachedVm.InitializeAsync();
                 int beforeRefresh = cachedVm.Achievements.Count(a => a.Definition.IsUnlocked == true);
+                var savedAt = clock.GetUtcNow();
+                var online = handler.Respond;
+                handler.Respond = _ => new(HttpStatusCode.TooManyRequests)
+                { Headers = { RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(30)) } };
+                await cachedVm.RefreshCommand.ExecuteAsync(null);
+                var unlocked = cachedVm.GetAchievement("ACH01");
+                var locked = cachedVm.GetAchievement("ACH02");
+                check(unlocked.Color == "#75D99A" && unlocked.Definition.UnlockedAt == rows[0].UnlockedAt &&
+                    locked.Color == "#FF647C" && locked.UnlockStatus.StartsWith("Не получено"),
+                    "Steam 429 preserves saved green and red highlights and the unlock time");
+                check(unlocked.CachedAt == savedAt && locked.UnlockStatus.Contains(savedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")) &&
+                    cachedVm.Progress == "Получено 2 из 4 · сохранённые данные" && cachedVm.Status.Contains("текущий прогресс не подтверждён"),
+                    "Saved progress includes its timestamp and is visibly marked as historical");
+                check(unlocked.ConfirmedUnlock is null && locked.ConfirmedUnlock is null,
+                    "Historical colors cannot confirm current map or completion progress");
+                int limitedCalls = handler.Calls;
+                await cachedVm.RefreshCommand.ExecuteAsync(null);
+                check(handler.Calls == limitedCalls && cachedVm.GetAchievement("ach01").Color == "#75D99A",
+                    "Refresh during Steam cooldown keeps the last known highlight without another request");
+                handler.Respond = online;
+                clock.Advance(TimeSpan.FromSeconds(31));
                 await cachedVm.RefreshCommand.ExecuteAsync(null);
                 check(cachedVm.Achievements.Count(a => a.Definition.IsUnlocked == true) > beforeRefresh,
                     "Refresh button fetches new unlocks despite fresh cache");
+                check(cachedVm.GetAchievement("ach02").ConfirmedUnlock == true && cachedVm.GetAchievement("ach03").Color == "#8F96A3" &&
+                    !cachedVm.Progress.Contains("сохранённые данные"), "Success replaces cached status and keeps unknown achievements gray");
+                handler.Respond = _ => Xml("<playerstats><privacyState>private</privacyState></playerstats>");
+                await cachedVm.RefreshCommand.ExecuteAsync(null);
+                check(cachedVm.Achievements.Count == 0 && cachedVm.GetAchievement("ach01").Definition.IsUnlocked is null,
+                    "A private reply clears the previously visible Steam progress");
             }
             vm.SignOutCommand.Execute(null);
             check(!vm.IsSignedIn && vm.Achievements.Count == 0 && vm.Avatar is null && !File.Exists(Path.Combine(vmDirectory, "steam-account.json")), "Sign-out clears visible profile and progress");
