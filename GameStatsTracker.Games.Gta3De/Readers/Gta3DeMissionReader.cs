@@ -10,7 +10,7 @@ namespace GameStatsTracker.Games.Gta3De.Readers;
 /// <summary>Read-only named DE globals. No save offsets are inferred from runtime addresses.</summary>
 public static class Gta3DeMissionReader
 {
-    public const int RuntimeReadLength = 0xE10; // Through RAMPAGE.RAMPAGE_20_FLAG, including all four bytes.
+    public const int RuntimeReadLength = 0x1140; // Through IMPORT.SUB_FIRES_EXTING, including all four bytes.
     internal static IReadOnlyDictionary<string, (int Offset, int Type)> ReadSymbols(byte[] data)
     {
         var layout = Gta3DeSaveLayoutReader.Read(data);
@@ -35,38 +35,60 @@ public static class Gta3DeMissionReader
         int declared = Read32(data.AsSpan(start, layout.Scripts.DataLength), 0);
         if (declared < 8 || declared > layout.Scripts.DataLength - 12)
             throw new InvalidDataException("Некорректный размер ScriptSpace сохранения.");
-        var globals = data.AsSpan(start + 12, declared - 8);
+        var globals = data.AsMemory(start + 12, declared - 8);
         foreach (var (name, value) in new[] { ("ONE_SIXTEENTH", 0.0625f), ("ONE_THIRTYSECOND", 0.03125f), ("ONE_SIXTYFOURTH", 0.015625f) })
         {
             if (!symbols.TryGetValue("MAIN." + name, out var symbol) || symbol.Type != 1 ||
-                BitConverter.Int32BitsToSingle(Read32(globals, symbol.Offset)) != value)
+                BitConverter.Int32BitsToSingle(Read32(globals.Span, symbol.Offset)) != value)
                 throw new InvalidDataException("Не подтверждена база переменных миссий.");
         }
-        var missions = new List<MissionProgress>();
-        foreach (var mission in Gta3DeMissionCatalog.All)
+        int? ReadGlobal(string? name, int? unusedRuntimeOffset)
         {
-            int? value = null;
-            if (mission.Symbol is { } name && symbols.TryGetValue(name, out var symbol) && symbol.Type == 0)
-            {
-                int raw = Read32(globals, symbol.Offset);
-                // Non-negative pass counters may increase on replay; negative data is never 'not passed'.
-                if (raw >= 0 && raw <= 1000000) value = raw;
-            }
-            missions.Add(new(mission, value));
+            if (name is null || !symbols.TryGetValue(name, out var symbol) || symbol.Type != 0) return null;
+            int raw = Read32(globals.Span, symbol.Offset);
+            return raw is >= 0 and <= 1000000 ? raw : null;
         }
-        return new(source, session, missions.AsReadOnly());
+        int? medicBest = layout.Stats.DataLength == Gta3DeDetailedStatisticsReader.StatsLength
+            ? Read32(data, layout.Stats.DataOffset + Gta3DeDetailedStatisticsReader.MedicBestSaveOffset) : null;
+        return new(source, session, ReadMissions(ReadGlobal, medicBest));
     }
 
-    public static IReadOnlyList<MissionProgress> ParseRuntime(byte[] scriptSpace)
+    public static IReadOnlyList<MissionProgress> ParseRuntime(byte[] scriptSpace, int? medicBest = null)
     {
         if (scriptSpace.Length < RuntimeReadLength || !scriptSpace.AsSpan(0, 3).SequenceEqual(new byte[] { 2, 0, 1 }))
             throw new InvalidDataException("Неизвестный runtime ScriptSpace миссий.");
-        return Gta3DeMissionCatalog.All.Select(m =>
+        int? ReadGlobal(string? unusedSymbol, int? offset)
         {
-            int? value = m.RuntimeOffset is { } offset ? Read32(scriptSpace, offset) : null;
+            int? value = offset.HasValue ? Read32(scriptSpace, offset.Value) : null;
             if (value is < 0 or > 1000000) throw new InvalidDataException("Некорректный live-флаг миссии.");
-            return new MissionProgress(m, value);
-        }).ToArray();
+            return value;
+        }
+        return ReadMissions(ReadGlobal, medicBest);
+    }
+
+    private static IReadOnlyList<MissionProgress> ReadMissions(Func<string?, int?, int?> global, int? medicBest)
+    {
+        var missions = new List<MissionProgress>(Gta3DeMissionCatalog.All.Count);
+        foreach (var mission in Gta3DeMissionCatalog.All)
+        {
+            int? value = mission.Id switch
+            {
+                // The current ambulance attempt can reset or advance to 13 after completing level 12.
+                "paramedic" => medicBest is >= 0 and <= 1000000 ? medicBest : null,
+                "import-export" => CompletedLists(global("IMPORT.INDUSTRIAL_GARAGE_SLOTS_FILLED", 0xEC8),
+                    global("IMPORT.SUBURBAN_GARAGE_SLOTS_FILLED", 0xF94), global("IMPORT.CRAN_ACTIVATED_BEFORE", 0x1074)),
+                _ => global(mission.Symbol, mission.RuntimeOffset)
+            };
+            missions.Add(new(mission, value));
+        }
+        return missions.AsReadOnly();
+    }
+
+    private static int? CompletedLists(int? portland, int? shoreside, int? crane)
+    {
+        // DE sets CRAN_ACTIVATED_BEFORE after HAS_MILITARY_CRANE_COLLECTED_ALL_CARS (03EC).
+        if (portland is not (>= 0 and <= 16) || shoreside is not (>= 0 and <= 16) || crane is not (0 or 1)) return null;
+        return (portland == 16 ? 1 : 0) + (shoreside == 16 ? 1 : 0) + crane;
     }
 
     private static Dictionary<string, (int Offset, int Type)> ParseSymbols(string text)

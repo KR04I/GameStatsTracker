@@ -61,8 +61,11 @@ internal static class AchievementUiChecks
         check(!detail.GetVisualDescendants().OfType<TextBox>().Any(), "Consumer achievement details contain no editor");
         detail.Close(); window.Close(); Dispatcher.UIThread.RunJobs();
 
+        var gameProject = GameStatsTracker.SDK.GameProject.Read("Modules/Gta3De/Project/game.gstproj");
+        CheckServiceWindow(new MissionsViewModel(gameProject.Catalog), vm, check);
+
         // Use the test account directory for the whole page, including its asynchronous Steam initialization.
-        using var mainVm = new GtaPageModel(new(GameStatsTracker.SDK.GameProject.Read("Modules/Gta3De/Project/game.gstproj"),
+        using var mainVm = new GtaPageModel(new(gameProject,
             "Modules/Gta3De/Project", directory, new(), () => {}, _ => {}), steamStorageDirectory: directory);
         var streetSweeper = mainVm.Steam.GetAchievement("ach06");
         check(streetSweeper.ScreenshotAssets.Count == 7 && streetSweeper.ScreenshotAssets.Distinct().Count() == 7,
@@ -142,5 +145,32 @@ internal static class AchievementUiChecks
         main.Close(); Dispatcher.UIThread.RunJobs();
         check(true, "Main window achievement command reuses window and closes child windows");
         Console.WriteLine("PASS achievement UI: login visibility, separate windows, guide lookup and read-only details click");
+    }
+
+    // The live page monitor can replace a test snapshot while the UI dispatcher is running.
+    private static void CheckServiceWindow(MissionsViewModel model, SteamViewModel steam, Action<bool, string> check)
+    {
+        var baseline = File.ReadAllBytes("samples/A_baseline.sav");
+        var snapshot = GameStatsTracker.Games.Gta3De.Readers.Gta3DeMissionReader.ReadSave(baseline, "save", "baseline");
+        var window = new MissionsWindow { DataContext = model, Steam = steam };
+        window.Show(); Dispatcher.UIThread.RunJobs();
+        var groups = window.GetVisualDescendants().OfType<Expander>()
+            .Where(e => e.DataContext is MissionGroupViewModel g && g.Missions.Any(r =>
+                r.Definition.Category == "Служебные задания" || r.Definition.Id == "import-export")).ToArray();
+        check(groups.Length == 5 && groups.Count(e => e.DataContext is MissionGroupViewModel { Missions.Count: 3 }) == 2,
+            "Missions window groups firefighters and police separately by island");
+        foreach (var group in groups) group.IsExpanded = true;
+        window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+        model.Apply(snapshot);
+        Dispatcher.UIThread.RunJobs();
+        var counters = groups.SelectMany(e => e.GetVisualDescendants().OfType<TextBlock>())
+            .Where(t => t.DataContext is MissionRowViewModel r && r.HasCounter && t.Text == r.Counter).ToArray();
+        string[] expected = ["100/100", "12/12", "20/20 · всего 36", "20/20 · всего 21", "0/20", "0/20", "0/20", "0/20", "0/3"];
+        check(counters.All(t => t.IsEffectivelyVisible) && counters.Select(t => t.Text).Order().SequenceEqual(expected.Order()),
+            "Expected nine visible service counters. Rendered: " + string.Join(", ", counters.Select(t => $"{t.Text} ({t.IsVisible}/{t.IsEffectivelyVisible})")));
+        model.SetUnavailable("Loading");
+        Dispatcher.UIThread.RunJobs();
+        check(counters.All(t => !t.IsVisible && string.IsNullOrEmpty(t.Text)), "Loading must hide all previous service values");
+        window.Close(); Dispatcher.UIThread.RunJobs();
     }
 }

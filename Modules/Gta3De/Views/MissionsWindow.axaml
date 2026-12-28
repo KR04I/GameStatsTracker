@@ -43,7 +43,10 @@
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </StackPanel>
-                                                <TextBlock Grid.Column="2" Text="{Binding Status}" Foreground="{Binding Color}" VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
+                                                    <TextBlock Text="{Binding Status}" Foreground="{Binding Color}" HorizontalAlignment="Right"/>
+                                                    <TextBlock Text="{Binding Counter}" IsVisible="{Binding HasCounter}" Foreground="#C2CBD7" HorizontalAlignment="Right"/>
+                                                </StackPanel>
                                             </Grid>
                                         </Border>
                                     </DataTemplate>

@@ -1307,25 +1307,49 @@
       {
         "kind": "mission",
         "objectId": "paramedic",
-        "title": "Дополнительные задания — Скорая помощь · завершить уровень 12",
+        "title": "Скорая помощь — Завершить 12-й уровень",
         "trackingMode": "automatic"
       },
       {
         "kind": "mission",
-        "objectId": "firefighter",
-        "title": "Дополнительные задания — Пожарный · выполнить требования на трёх островах",
+        "objectId": "firefighter-portland",
+        "title": "Пожарный — Портленд · потушить 20 пожаров",
         "trackingMode": "automatic"
       },
       {
         "kind": "mission",
-        "objectId": "vigilante",
-        "title": "Дополнительные задания — Полицейский · выполнить требования на трёх островах",
+        "objectId": "firefighter-staunton",
+        "title": "Пожарный — Стонтон-Айленд · потушить 20 пожаров",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "firefighter-shoreside",
+        "title": "Пожарный — Шорсайд-Вейл · потушить 20 пожаров",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "vigilante-portland",
+        "title": "Полицейский — Портленд · обезвредить 20 преступников",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "vigilante-staunton",
+        "title": "Полицейский — Стонтон-Айленд · обезвредить 20 преступников",
+        "trackingMode": "automatic"
+      },
+      {
+        "kind": "mission",
+        "objectId": "vigilante-shoreside",
+        "title": "Полицейский — Шорсайд-Вейл · обезвредить 20 преступников",
         "trackingMode": "automatic"
       },
       {
         "kind": "mission",
         "objectId": "import-export",
-        "title": "Дополнительные задания — Импорт / экспорт автомобилей",
+        "title": "Импорт / экспорт — Закрыть три списка транспорта",
         "trackingMode": "automatic"
       },
       {

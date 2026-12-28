@@ -1,12 +1,17 @@
 using System.Buffers.Binary;
 using GameStatsTracker.Games.Gta3De.Models;
 using GameStatsTracker.Games.Gta3De.Runtime;
+using GameStatsTracker.Games.Gta3De.Services;
 
 namespace GameStatsTracker.Games.Gta3De.Readers;
 
 /// <summary>Researched 1.113 counters. Missing metrics are never fabricated from ammo or selected weapons.</summary>
 public static class Gta3DeDetailedStatisticsReader
 {
+    internal const int StatsLength = 0x1D4;
+    internal const int MedicBestSaveOffset = 0xF8;
+    internal const int MedicBestRva = 0x503A51C;
+
     private sealed record Field(string Id, string Name, int Rva, int SaveOffset);
     private static readonly Field[] Fields =
     [
@@ -15,20 +20,10 @@ public static class Gta3DeDetailedStatisticsReader
         // Stats +0xF0 is lives saved. The next two service totals also have per-island counters.
         new("criminals-total", "Полиция: преступников за всё прохождение", 0x503A560, 0xF4),
         new("fires-total", "Пожарный: пожаров за всё прохождение", 0x503A588, 0xFC),
-        new("medic-best", "Медик: максимальный зарегистрированный уровень", 0x503A51C, 0xF8),
+        new("medic-best", "Медик: максимальный зарегистрированный уровень", MedicBestRva, MedicBestSaveOffset),
         // The pickup handler at 0x1024219 compares this DE counter with 20 for Escape Artist.
         new("bribes", "Использовано взяток для полиции", 0x503A5C4, 0x1A4),
         new("jumps", "Выполнено уникальных прыжков", 0x50388B8, 0xB0)
-    ];
-    // Named MAIN/IMPORT globals in revision-16 metadata; runtime base differs by eight bytes.
-    private static readonly (string Id, string Name, int Offset)[] Regions =
-    [
-        ("police-portland", "Полиция: Портленд", 4364),
-        ("police-staunton", "Полиция: Стонтон-Айленд", 4368),
-        ("police-shoreside", "Полиция: Шорсайд-Вейл", 4372),
-        ("fire-portland", "Пожарный: Портленд", 4396),
-        ("fire-staunton", "Пожарный: Стонтон-Айленд", 4400),
-        ("fire-shoreside", "Пожарный: Шорсайд-Вейл", 4404)
     ];
 
     public static DetailedStatisticsSnapshot Empty(string source) => new(source, false, Build(_ => null, _ => null, null));
@@ -36,19 +31,24 @@ public static class Gta3DeDetailedStatisticsReader
     public static DetailedStatisticsSnapshot ReadSave(byte[] data, string source)
     {
         var layout = Gta3DeSaveLayoutReader.Read(data);
-        if (layout.Stats.DataLength != 0x1D4) throw new InvalidDataException("Неизвестная структура Stats GTA III DE.");
+        if (layout.Stats.DataLength != StatsLength) throw new InvalidDataException("Неизвестная структура Stats GTA III DE.");
         var symbols = Gta3DeMissionReader.ReadSymbols(data);
-        (string Name, int Offset)[] expected =
-        [
-            ("IMPORT.IND_COPCAR_KILLS", 4364), ("IMPORT.COM_COPCAR_KILLS", 4368), ("IMPORT.SUB_COPCAR_KILLS", 4372),
-            ("IMPORT.IND_FIRES_EXTING", 4396), ("IMPORT.COM_FIRES_EXTING", 4400), ("IMPORT.SUB_FIRES_EXTING", 4404),
-            ("MAIN.FLAG_PLAYER_ON_AMBULANCE_MISSION", 1508), ("MAIN.FLAG_PLAYER_ON_FIRE_MISSION", 1516),
-            ("MAIN.FLAG_PLAYER_ON_COP_MISSION", 1524), ("AMBULANCE.AMBULANCE_LEVEL", 5256),
-            ("FIRETRUCK.FIRES_EXTINGUISHED", 5584), ("COPCAR.TOTAL_CRIMINALS_KILLED", 5764)
-        ];
-        foreach (var field in expected)
-            if (!symbols.TryGetValue(field.Name, out var symbol) || symbol.Type != 0 || symbol.Offset != field.Offset)
+        void Require(string name, int offset)
+        {
+            if (!symbols.TryGetValue(name, out var symbol) || symbol.Type != 0 || symbol.Offset != offset)
                 throw new InvalidDataException("Не подтверждена таблица переменных подробной статистики.");
+        }
+        foreach (var island in Gta3DeServiceIsland.All)
+        {
+            Require(island.PoliceSymbol, island.PoliceOffset);
+            Require(island.FireSymbol, island.FireOffset);
+        }
+        Require("MAIN.FLAG_PLAYER_ON_AMBULANCE_MISSION", 1508);
+        Require("MAIN.FLAG_PLAYER_ON_FIRE_MISSION", 1516);
+        Require("MAIN.FLAG_PLAYER_ON_COP_MISSION", 1524);
+        Require("AMBULANCE.AMBULANCE_LEVEL", 5256);
+        Require("FIRETRUCK.FIRES_EXTINGUISHED", 5584);
+        Require("COPCAR.TOTAL_CRIMINALS_KILLED", 5764);
         int declared = I32(data, layout.Scripts.DataOffset);
         if (declared < 8 || declared > layout.Scripts.DataLength - 12 || declared - 8 < 5944)
             throw new InvalidDataException("Повреждён ScriptSpace статистики.");
@@ -96,8 +96,11 @@ public static class Gta3DeDetailedStatisticsReader
         var gangs = Enumerable.Range(0, 9).Select(i => Counter(stat(0x2C + i * 4))).ToArray();
         rows.Insert(2, new("gangs", "Убито членов банд", gangs.All(v => v.HasValue) ? gangs.Sum(v => (decimal)v!.Value) : null));
         rows.Add(new("money", "Сейчас долларов", money));
-        foreach (var region in Regions)
-            rows.Add(new(region.Id, region.Name, Counter(global(region.Offset)), "Накопительный итог острова; требуется контрольная live-проверка."));
+        const string islandNote = "Накопительный итог острова. Для задания нужно 20.";
+        foreach (var island in Gta3DeServiceIsland.All)
+            rows.Add(new($"police-{island.Id}", $"Полиция: {island.Title}", Counter(global(island.PoliceOffset)), islandNote));
+        foreach (var island in Gta3DeServiceIsland.All)
+            rows.Add(new($"fire-{island.Id}", $"Пожарный: {island.Title}", Counter(global(island.FireOffset)), islandNote));
         Session("police-session", "Полиция: преступников за текущую попытку", 1524, 5764);
         Session("fire-session", "Пожарный: пожаров за текущую попытку", 1516, 5584);
         Session("medic-current", "Медик: текущий уровень", 1508, 5256);

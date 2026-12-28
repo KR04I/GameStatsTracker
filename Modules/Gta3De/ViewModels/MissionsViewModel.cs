@@ -14,10 +14,20 @@ public sealed partial class MissionRowViewModel(MissionDefinition definition) : 
     public MissionDefinition Definition { get; } = definition;
     public ObservableCollection<SteamAchievementViewModel> Achievements { get; } = [];
     [ObservableProperty] private string status = "Нет данных";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCounter))] private string counter = "";
+    public bool HasCounter => Counter.Length > 0;
     [ObservableProperty] private string indicator = "—";
     [ObservableProperty] private IBrush color = Brushes.Gray;
-    public void Apply(bool? completed)
+    public void Apply(MissionProgress? progress)
     {
+        bool? completed = progress?.IsCompleted;
+        int goal = Definition.Required;
+        Counter = progress?.Value switch
+        {
+            int value when goal > 1 && value > goal => $"{goal}/{goal} · всего {value}",
+            int value when goal > 1 => $"{value}/{goal}",
+            _ => ""
+        };
         Status = completed switch { true => "Пройдено", false => "Не пройдено", _ => "Нет данных" };
         Indicator = completed switch { true => "✓", false => "✗", _ => "—" };
         Color = new SolidColorBrush(global::Avalonia.Media.Color.Parse(completed switch
@@ -50,7 +60,7 @@ public sealed partial class MissionsViewModel : ObservableObject
     public void Apply(MissionSnapshot snapshot)
     {
         var values = snapshot.Missions.ToDictionary(m => m.Definition.Id);
-        foreach (var row in Rows) row.Apply(values.GetValueOrDefault(row.Definition.Id)?.IsCompleted);
+        foreach (var row in Rows) row.Apply(values.GetValueOrDefault(row.Definition.Id));
         int known = snapshot.Missions.Count(m => m.IsCompleted.HasValue);
         Progress = $"Пройдено {snapshot.Missions.Count(m => m.IsCompleted == true)} / {Rows.Count} · нет данных: {Rows.Count - known}";
         Status = snapshot.Source;

@@ -101,12 +101,18 @@ public static class Gta3DeMissionCatalog
         for (int i = 1; i <= 20; i++)
             result.Add(new("rampage-" + i, "Ярость", "Rampage", "Ярость №" + i,
                 "Rampage " + i, $"RAMPAGE.RAMPAGE_{i:00}_FLAG", 0xDC0 + (i - 1) * 4));
-        result.Add(new("taxi", "Служебные задания", "Такси", "Перевезти 100 пассажиров", "Taxi", "MAIN.TAXI_PASSED", null, Required: 100));
-        foreach (var (id, title) in new[] { ("paramedic", "Скорая помощь · завершить уровень 12"),
-            ("firefighter", "Пожарный · выполнить требования на трёх островах"), ("vigilante", "Полицейский · выполнить требования на трёх островах"),
-            ("import-export", "Импорт / экспорт автомобилей") })
-            result.Add(new(id, "Дополнительные задания", "Дополнительные задания", title, id, null, null,
-                "Критерий завершения ещё не подтверждён reader: нет данных, не считается непройденным."));
+        const string services = "Служебные задания";
+        result.Add(new("taxi", services, "Такси", "Перевезти 100 пассажиров", "Taxi Driver", "MAIN.TAXI_PASSED", 0x64C, Required: 100));
+        result.Add(new("paramedic", services, "Скорая помощь", "Завершить 12-й уровень", "Paramedic", null, null,
+            "Лучший результат в этом прохождении.", Required: 12));
+        foreach (var island in Gta3DeServiceIsland.All)
+            result.Add(new($"firefighter-{island.Id}", services, "Пожарный", $"{island.Title} · потушить 20 пожаров", "Firefighter",
+                island.FireSymbol, island.FireOffset + 8, Required: 20));
+        foreach (var island in Gta3DeServiceIsland.All)
+            result.Add(new($"vigilante-{island.Id}", services, "Полицейский", $"{island.Title} · обезвредить 20 преступников", "Vigilante",
+                island.PoliceSymbol, island.PoliceOffset + 8, Required: 20));
+        result.Add(new("import-export", "Дополнительные задания", "Импорт / экспорт", "Закрыть три списка транспорта", "Import / Export", null, null,
+            "Гаражи Портленда и Шорсайд-Вейл (по 16 машин) и кран спецтранспорта в порту Портленда.", Required: 3));
         return result;
     }
 }
