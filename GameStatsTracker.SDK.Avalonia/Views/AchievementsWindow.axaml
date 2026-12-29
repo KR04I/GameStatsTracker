@@ -1,52 +1,89 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+        xmlns:views="using:GameStatsTracker.Desktop.Views"
+        xmlns:maps="using:GameStatsTracker.Maps.Avalonia"
         x:Class="GameStatsTracker.Desktop.Views.AchievementsWindow"
-        x:DataType="vm:SteamViewModel"
-        Title="Достижения Steam" Width="920" Height="720" MinWidth="760" MinHeight="480" Background="#101216">
-    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="12">
-        <TextBlock Text="Достижения Steam" FontSize="26" Foreground="White"/>
-        <StackPanel Grid.Row="1" Spacing="4">
-            <TextBlock Text="{Binding Account}" Foreground="White"/>
-            <TextBlock Text="{Binding Status}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-        </StackPanel>
-        <WrapPanel Grid.Row="2">
-            <Button Content="Обновить / Проверить снова" Command="{Binding RefreshCommand}" Margin="0,0,12,8" Padding="16,10"/>
-            <Button Content="Войти через Steam" Command="{Binding SignInCommand}" IsVisible="{Binding IsSignedOut}" Margin="0,0,12,8" Padding="16,10"/>
-            <Button Content="Настройки приватности" Command="{Binding OpenPrivacySettingsCommand}" Margin="0,0,12,8" Padding="16,10"/>
-        </WrapPanel>
-        <ProgressBar Grid.Row="3" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3"/>
-        <StackPanel Grid.Row="4" Spacing="6">
-            <TextBlock Text="{Binding Progress}" Foreground="#75D99A" FontSize="22"/>
-            <TextBlock Text="Нажмите на достижение, чтобы прочитать условие и дополнительное руководство. Для загрузки откройте профиль и игровую информацию в Steam." Foreground="#8F96A3" TextWrapping="Wrap"/>
-        </StackPanel>
-        <ScrollViewer Grid.Row="5">
-            <ItemsControl ItemsSource="{Binding Achievements}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SteamAchievementViewModel">
-                        <Button Click="OpenAchievement" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Padding="0" Margin="0,4" Background="Transparent">
-                            <Border Background="#20252E" CornerRadius="8" Padding="14" BorderBrush="{Binding Color}" BorderThickness="3,0,0,0">
-                                <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="16">
-                                    <Border Background="#292E38" Width="64" Height="64" CornerRadius="6">
-                                        <Image Source="{Binding Icon}" Width="64" Height="64"/>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="5">
-                                        <TextBlock Text="{Binding Definition.Title}" Foreground="{Binding Color}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Definition.Description}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" FontSize="12"/>
-                                        <StackPanel IsVisible="{Binding HasStatisticProgress}" Spacing="5" Margin="0,8,0,0">
-                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding StatisticPercent}" Height="8" Foreground="#75D99A"/>
-                                            <TextBlock Text="{Binding StatisticProgress}" Foreground="#75D99A"/>
-                                            <TextBlock Text="{Binding StatisticSource}" Foreground="#8F96A3" FontSize="12" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="2" Text="Подробнее →" Foreground="#AEB4C0" VerticalAlignment="Center"/>
-                                </Grid>
-                            </Border>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+        x:DataType="vm:SteamViewModel" RequestedThemeVariant="Dark"
+        Title="Достижения Steam" Width="1120" Height="740" MinWidth="800" MinHeight="500" Background="#101216">
+    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="3">
+                <TextBlock Text="Достижения Steam" FontSize="24" FontWeight="SemiBold" Foreground="White"/>
+                <TextBlock Text="{Binding Account}" Foreground="#AEB4C0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Content="Войти через Steam" Command="{Binding SignInCommand}" IsVisible="{Binding IsSignedOut}"/>
+                <Button Content="Обновить" Command="{Binding RefreshCommand}"/>
+                <Button Content="Настройки приватности" Command="{Binding OpenPrivacySettingsCommand}"/>
+            </StackPanel>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="{Binding Status}" Foreground="#ADB7C7" FontSize="13" TextWrapping="Wrap"/>
+        <ProgressBar Grid.Row="2" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3"/>
+        <Grid Grid.Row="3" ColumnDefinitions="*,155,160,118,Auto" ColumnSpacing="8">
+            <TextBox x:Name="Search" PlaceholderText="Поиск по названию, ID или условию"/>
+            <ComboBox x:Name="StatusFilter" Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="0">
+                <ComboBoxItem Content="Все статусы" />
+                <ComboBoxItem Content="Получено" />
+                <ComboBoxItem Content="Не получено" />
+                <ComboBoxItem Content="Неизвестно" />
+            </ComboBox>
+            <ComboBox x:Name="GuideFilter" Grid.Column="2" HorizontalAlignment="Stretch" SelectedIndex="0">
+                <ComboBoxItem Content="Все достижения" />
+                <ComboBoxItem Content="С руководством" />
+                <ComboBoxItem Content="Без руководства" />
+            </ComboBox>
+            <maps:AchievementTagFilter x:Name="TagFilter" Grid.Column="3"/>
+            <Button Grid.Column="4" x:Name="ResetFilters" Content="Сбросить" />
+        </Grid>
+        <Grid Grid.Row="4" ColumnDefinitions="2*,3*" ColumnSpacing="14">
+            <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBlock x:Name="ProgressLabel" Text="{Binding Progress}" Foreground="#75D99A" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="OfflineLabel" Text="Локальный каталог" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="1" x:Name="ResultCount" Foreground="#AEB4C0" VerticalAlignment="Center"/>
+                </Grid>
+                <ListBox x:Name="RowsList" Grid.Row="1" Background="Transparent" Padding="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="AlwaysSelected">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="10"/>
+                            <Setter Property="Margin" Value="0,0,4,6"/>
+                            <Setter Property="Background" Value="#1C222B"/>
+                            <Setter Property="CornerRadius" Value="8"/>
+                        </Style>
+                        <Style Selector="ListBoxItem:selected">
+                            <Setter Property="Background" Value="#273D51"/>
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SteamAchievementViewModel">
+                            <Grid ColumnDefinitions="46,*" ColumnSpacing="12">
+                                <Border Background="#2B323F" Width="46" Height="46" CornerRadius="5" VerticalAlignment="Top">
+                                    <Image Source="{Binding Icon}" Width="46" Height="46"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{Binding Definition.Title}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Definition.Description}" Foreground="#C7CFDA" FontSize="13"
+                                               IsVisible="{Binding HasSteamCondition}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding ListStatus}" Foreground="{Binding Color}" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding TagText}" IsVisible="{Binding HasTags}" Foreground="#AACFF2" FontSize="12" TextWrapping="Wrap"/>
+                                    <views:AchievementProgressBar IsVisible="{Binding HasStatisticProgress}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="1" x:Name="EmptyList" Margin="12,18" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+            </Grid>
+            <Border Grid.Column="1" Background="#191E26" CornerRadius="10" BorderBrush="#303945" BorderThickness="1">
+                <Grid>
+                    <views:AchievementDetailsView x:Name="Details" IsVisible="False"/>
+                    <TextBlock x:Name="EmptyDetail" Foreground="#AEB4C0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Margin="24" TextAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

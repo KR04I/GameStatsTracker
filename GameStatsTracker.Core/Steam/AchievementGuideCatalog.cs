@@ -10,11 +10,13 @@ public sealed record AchievementGuideDocument(int AppId, Dictionary<string, stri
     public Dictionary<string, AchievementStatisticBinding> StatisticLinks { get; init; } = [];
     public Dictionary<string, SteamAchievement> Definitions { get; init; } = [];
     public Dictionary<string, string[]> Screenshots { get; init; } = [];
+    public Dictionary<string, string[]> Tags { get; init; } = [];
 }
 
 // Developer-authored content. Keys are stable Steam API names, not localized titles or list positions.
 public sealed class AchievementGuideCatalog
 {
+    public const string EmptyGuide = "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
     private readonly Dictionary<int, Dictionary<string, string>> _games = [];
     private readonly Dictionary<int, Dictionary<string, string[]>> _links = [];
     private readonly Dictionary<int, Dictionary<string, AchievementStatisticBinding>> _statistics = [];
@@ -43,6 +45,16 @@ public sealed class AchievementGuideCatalog
     }
 
     public SteamAchievement? GetDefinition(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Definitions, id);
+    public IReadOnlyList<string> GetTags(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Tags, id) ?? [];
+    public IEnumerable<string> GetAchievementIds(int appId) => _documents.TryGetValue(appId, out var doc)
+        ? doc.Definitions.Keys.Concat(doc.Achievements.Keys).Concat(doc.Tags.Keys).Distinct(StringComparer.OrdinalIgnoreCase) : [];
+
+    public static void ValidateTags(AchievementGuideDocument document)
+    {
+        if (document.Tags is null || document.Tags.Any(p => string.IsNullOrWhiteSpace(p.Key) || !AchievementTag.AreValid(p.Value)) ||
+            document.Tags.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != document.Tags.Count)
+            throw new InvalidDataException("Некорректные или повторяющиеся теги достижений.");
+    }
     public IReadOnlyList<string> GetScreenshots(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Screenshots, id) ?? [];
 
     public static void ValidateStatistics(AchievementGuideDocument document)
@@ -66,6 +78,7 @@ public sealed class AchievementGuideCatalog
             throw new InvalidDataException("Некорректный каталог описаний достижений.");
         ValidateStatistics(document);
         ValidateMedia(document);
+        ValidateTags(document);
         _documents[document.AppId] = document;
         _statistics[document.AppId] = new(document.StatisticLinks, StringComparer.Ordinal);
         _games[document.AppId] = new(document.Achievements, StringComparer.Ordinal);
@@ -74,7 +87,7 @@ public sealed class AchievementGuideCatalog
 
     public string GetDescription(int appId, string achievementId) =>
         Find(_games.GetValueOrDefault(appId), achievementId) is { } text && !string.IsNullOrWhiteSpace(text)
-            ? text : "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
+            ? text : EmptyGuide;
 
     public IReadOnlyList<string> GetAchievementsForMission(int appId, string missionId) =>
         _links.TryGetValue(appId, out var links) ? links.Where(p => p.Value.Contains(missionId, StringComparer.Ordinal)).Select(p => p.Key).ToArray() : [];

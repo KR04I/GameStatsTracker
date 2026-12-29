@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Diagnostics.CodeAnalysis;
 using GameStatsTracker.Core.Statistics;
+using GameStatsTracker.Core.Steam;
 
 namespace GameStatsTracker.Maps.Core;
 
@@ -28,6 +29,8 @@ public static partial class MapValidation
                 guide.MissionIds.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 160) ||
                 guide.Statistic is { } stat && (string.IsNullOrWhiteSpace(stat.StatisticId) || stat.StatisticId.Length > 160 || stat.Target <= 0))
                 Fail("Некорректное руководство достижения, связи или цель статистики.");
+            if (guide.Tags is not null && !AchievementTag.AreValid(guide.Tags))
+                Fail($"Некорректные или повторяющиеся теги достижения {guide.Id}.");
             if (guide.Icon is not null) RequireAsset(project, guide.Icon);
             foreach (string image in guide.Screenshots) RequireAsset(project, image);
         }

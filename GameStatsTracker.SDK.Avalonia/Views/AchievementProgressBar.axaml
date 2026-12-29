@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+             x:Class="GameStatsTracker.Desktop.Views.AchievementProgressBar"
+             x:DataType="vm:SteamAchievementViewModel">
+    <Grid Height="22" ToolTip.Tip="{Binding StatisticProgress}">
+        <ProgressBar Minimum="0" Maximum="100" Value="{Binding StatisticPercent}" Height="22"
+                     Background="#353F4D" Foreground="#206349" CornerRadius="5"
+                     AutomationProperties.Name="{Binding StatisticProgress}"/>
+        <TextBlock Text="{Binding StatisticCounter}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="White" FontWeight="SemiBold" FontSize="13" IsHitTestVisible="False"/>
+    </Grid>
+</UserControl>

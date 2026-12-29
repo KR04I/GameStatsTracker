@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using GameStatsTracker.Core.Steam;
 using GameStatsTracker.Desktop.ViewModels;
 using GameStatsTracker.Desktop.Views;
+using GameStatsTracker.Maps.Avalonia;
 
 internal static class AchievementUiChecks
 {
@@ -19,6 +20,18 @@ internal static class AchievementUiChecks
         check(guides.GetDescription(1546970, "ach03").Contains("пока не добавлено"), "Empty achievement guide fallback");
         check(guides.GetDescription(123, "ach01").Contains("пока не добавлено"), "Guide app ID isolation");
         check(guides.GetDescription(1546970, "future-id").Contains("пока не добавлено"), "Unknown achievement supports details fallback");
+        check(guides.GetTags(1546970, "ACH27") is ["collectible", "grind"] && guides.GetTags(409710, "ACH27").Count == 0,
+            "Tags use case-insensitive achievement keys scoped by AppID");
+        using (var old = new MemoryStream("{\"appId\":123,\"achievements\":{\"test\":\"guide\"}}"u8.ToArray())) guides.Load(old);
+        check(guides.GetTags(123, "test").Count == 0, "Existing projects work without tags");
+        bool invalid = false;
+        try
+        {
+            using var stream = new MemoryStream("{\"appId\":123,\"achievements\":{},\"tags\":{\"test\":[\"online\",\"online\"]}}"u8.ToArray());
+            guides.Load(stream);
+        }
+        catch (InvalidDataException) { invalid = true; }
+        check(invalid && guides.GetDescription(123, "test") == "guide", "Invalid tags cannot replace a working guide catalogue");
 
         string directory = Path.Combine(AppContext.BaseDirectory, "achievement-ui-" + Guid.NewGuid().ToString("N"));
         using var vm = new SteamViewModel(storageDirectory: directory, appId: 1546970);
@@ -30,7 +43,12 @@ internal static class AchievementUiChecks
         achievement.ApplyStatistic(new("jumps", 20), null, "loading");
         check(achievement.StatisticPercent == 0 && achievement.StatisticProgress.Contains("неизвестен"), "Unknown progress clears stale percentage");
         achievement.ApplyStatistic(new("jumps", 20), 7, "live");
+        achievement.Tags = ["grind", "collectible"];
         vm.Achievements.Add(achievement);
+        var unlocked = new SteamAchievementViewModel(new("ach02", "Second", "Find the secret", "", "", true, null)) { Tags = ["grind"] };
+        var unknown = new SteamAchievementViewModel(new("ach03", "Third", "Last", "", "", null, null));
+        vm.Achievements.Add(unlocked);
+        vm.Achievements.Add(unknown);
         check(achievement.Color == "#FF647C" && achievement.UnlockStatus == "Не получено", "Locked achievement is red");
         check(vm.GetAchievement("ach01", "Fallback", "Condition").Definition.IsUnlocked is null,
             "Signed-out map must not use personal achievement rows");
@@ -50,16 +68,66 @@ internal static class AchievementUiChecks
         check(!login.IsVisible && !vm.SignInCommand.CanExecute(null), "Signed-in achievement window hides and disables login");
         vm.IsSignedIn = false; Dispatcher.UIThread.RunJobs();
         check(login.IsVisible && vm.IsSignedOut, "Login restored after sign-out");
-        var row = window.GetVisualDescendants().OfType<Button>().Single(b => b.DataContext == achievement);
-        row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
-        var detail = window.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+        var rows = window.FindControl<ListBox>("RowsList")!;
+        var detail = window.FindControl<AchievementDetailsView>("Details")!;
+        check(rows.ItemCount == 0 && !detail.IsVisible && detail.DataContext is null, "Signed out list doesn't leak previous account data");
+        vm.IsSignedIn = true; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 3 && detail.DataContext == achievement, "First row shows inline details on sign-in");
+        rows.SelectedIndex = 1; Dispatcher.UIThread.RunJobs();
+        check(detail.DataContext == unlocked && !window.OwnedWindows.Any(), "Changing selection reuses the same pane");
+        rows.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
+        check(detail.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Коллекционное"), "Localized tag visible in details");
         check(detail.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 35, "Achievement detail progress rendered");
+        var firstRow = (Control)rows.ContainerFromIndex(0)!;
+        check(firstRow.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == achievement.Definition.Description && t.IsEffectivelyVisible),
+            "Steam condition is visible in the left list");
+        var bar = firstRow.GetVisualDescendants().OfType<AchievementProgressBar>().Single();
+        bool Counter(string text) => bar.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text && t.IsEffectivelyVisible);
+        achievement.ApplyStatistic(new("jumps", 20), 14, "live"); Dispatcher.UIThread.RunJobs();
+        check(Counter("14/20") && bar.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 70, "List bar displays a live counter");
+        achievement.ApplyStatistic(new("jumps", 20), null, "loading"); Dispatcher.UIThread.RunJobs();
+        check(Counter("—/20"), "Unavailable reading isn't shown as zero");
+        achievement.ApplyStatistic(null, null, ""); Dispatcher.UIThread.RunJobs();
+        check(!bar.IsVisible && achievement.StatisticCounter == "", "No bar without a binding");
         achievement.ApplyStatistic(new("jumps", 20), 25, "save"); Dispatcher.UIThread.RunJobs();
+        check(Counter("20/20"), "List counter caps at the goal");
         check(detail.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 100, "Open achievement progress updates");
         check(detail.DataContext == achievement, "Achievement click opens correct details");
         check(detail.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == achievement.Guide), "Read-only developer guide displayed");
         check(!detail.GetVisualDescendants().OfType<TextBox>().Any(), "Consumer achievement details contain no editor");
-        detail.Close(); window.Close(); Dispatcher.UIThread.RunJobs();
+        var search = window.FindControl<TextBox>("Search")!;
+        var status = window.FindControl<ComboBox>("StatusFilter")!;
+        var guideFilter = window.FindControl<ComboBox>("GuideFilter")!;
+        var tagFilter = window.FindControl<AchievementTagFilter>("TagFilter")!;
+        var filterContent = (Control)((Flyout)((Button)tagFilter.Content!).Flyout!).Content!;
+        CheckBox Tag(string title) => filterContent.GetLogicalDescendants().OfType<CheckBox>().Single(b => b.Content?.ToString() == title);
+        Tag("Гринд").IsChecked = true;
+        check(rows.ItemCount == 2 && rows.SelectedItem == achievement, "First tag filters while preserving matching selection");
+        Tag("Коллекционное").IsChecked = true;
+        check(rows.ItemCount == 1 && rows.SelectedItem == achievement, "Multiple selected tags all have to match");
+        status.SelectedIndex = 1; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 0 && detail.DataContext is null && !detail.IsVisible, "No stale details on empty intersection");
+        status.SelectedIndex = 2; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 1 && detail.DataContext == achievement, "Unknown progress is distinct from locked");
+        Tag("Без тегов").IsChecked = true;
+        status.SelectedIndex = 3; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 1 && detail.DataContext == unknown && Tag("Гринд").IsChecked == false, "Untagged filter clears selected tags");
+        window.FindControl<Button>("ResetFilters")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 3 && !tagFilter.IsActive && rows.SelectedItem == unknown, "Reset restores rows and retains current selection");
+        var replacement = new SteamAchievementViewModel(new("ACH03", "Third refreshed", "Last", "", "", null, null));
+        vm.Achievements[2] = replacement;
+        vm.LoadMapContent(MapChecks.Project()); Dispatcher.UIThread.RunJobs();
+        check(rows.SelectedItem == replacement && detail.DataContext == replacement, "Reload follows the same API name across casing changes");
+        guideFilter.SelectedIndex = 1; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 1 && rows.SelectedItem == achievement, "Missing guide message isn't counted as an authored guide");
+        guideFilter.SelectedIndex = 2;
+        search.Text = "  secRET  "; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 1 && rows.SelectedItem == unlocked, "Search by condition and guide filter combine");
+        search.Text = "ACH03"; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 1 && rows.SelectedItem == replacement, "Search by API name");
+        vm.IsSignedIn = false; Dispatcher.UIThread.RunJobs();
+        check(rows.ItemCount == 0 && detail.DataContext is null, "Signing out clears inline progress while filtering");
+        window.Close(); Dispatcher.UIThread.RunJobs();
 
         var gameProject = GameStatsTracker.SDK.GameProject.Read("Modules/Gta3De/Project/game.gstproj");
         CheckServiceWindow(new MissionsViewModel(gameProject.Catalog), vm, check);
@@ -68,6 +136,21 @@ internal static class AchievementUiChecks
         using var mainVm = new GtaPageModel(new(gameProject,
             "Modules/Gta3De/Project", directory, new(), () => {}, _ => {}), steamStorageDirectory: directory);
         var streetSweeper = mainVm.Steam.GetAchievement("ach06");
+        var bundled = mainVm.Steam.GetBrowserRows();
+        check(bundled.Count == 29 && bundled.All(a => a.Definition.IsUnlocked is null) && mainVm.Steam.Achievements.Count == 0,
+            "Bundled achievements available for browsing without simulating a Steam profile");
+        check(streetSweeper.Tags is ["grind"], "Older map inherits project tags");
+        using (var local = new SteamViewModel(storageDirectory: directory, appId: 1546970, gameDirectory: "Modules/Gta3De/Project"))
+        {
+            var tagged = MapChecks.Project();
+            tagged.Document.AchievementGuides.Add(new() { AppId = 1546970, Id = "ACH27", Title = "Packages", Tags = ["dlc"] });
+            local.LoadMapContent(tagged);
+            var item = local.GetAchievement("ach27");
+            check(item.Tags is ["dlc"], "Map tags replace inherited project tags");
+            tagged.Document.AchievementGuides[0].Tags = [];
+            local.LoadMapContent(tagged);
+            check(!item.HasTags, "Explicitly emptied tags stay empty on map reload");
+        }
         check(streetSweeper.ScreenshotAssets.Count == 7 && streetSweeper.ScreenshotAssets.Distinct().Count() == 7,
             "Street Sweeper includes a screenshot for each of the seven gangs");
         var missions = new MissionsWindow { DataContext = mainVm.Missions, Steam = mainVm.Steam };
@@ -144,7 +227,7 @@ internal static class AchievementUiChecks
         mainVm.ShowAchievementsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
         main.Close(); Dispatcher.UIThread.RunJobs();
         check(true, "Main window achievement command reuses window and closes child windows");
-        Console.WriteLine("PASS achievement UI: login visibility, separate windows, guide lookup and read-only details click");
+        Console.WriteLine("PASS achievement UI: inline details, status/guide/tag filters, search, offline and map guides");
     }
 
     // The live page monitor can replace a test snapshot while the UI dispatcher is running.

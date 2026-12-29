@@ -18,11 +18,12 @@ public partial class AchievementDetailsWindow : Window
     }
     public void SetMapDescription(MapProject project, MapMarker marker)
     {
-        MapDescription.Children.Clear();
+        var notes = Details.Notes.Children;
+        notes.Clear();
         foreach (var image in _images) image.Dispose();
         _images.Clear();
         if (!string.IsNullOrWhiteSpace(marker.Description))
-            MapDescription.Children.Add(new SelectableTextBlock { Text = marker.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+            notes.Add(new SelectableTextBlock { Text = marker.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
         foreach (string path in marker.Screenshots)
         {
             var bitmap = LocalImages.Decode(project.GetAsset(path), thumbnailWidth: 640); _images.Add(bitmap);
@@ -34,7 +35,7 @@ public partial class AchievementDetailsWindow : Window
                     Content = new Image { Source = full, Stretch = Stretch.Uniform } };
                 window.Closed += (_, _) => full.Dispose(); window.Show(this);
             };
-            MapDescription.Children.Add(image);
+            notes.Add(image);
         }
     }
     public void Follow(SteamViewModel steam)

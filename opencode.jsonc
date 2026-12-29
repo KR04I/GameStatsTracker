@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "gst": {
+        "type": "local",
+        "cwd": "../GST-DevTools/bin/Release/net10.0/Bridge",
+        "command": ["dotnet", "./GST.DevTools.Bridge.dll"]
+      }
+    }
+  }
+}

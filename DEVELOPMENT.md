@@ -207,6 +207,14 @@ Development. Каталог разработки не предназначен �
 по ID игры, версии каталога и ключам объектов. Руководство из карты имеет
 приоритет над одноимённой записью `achievements.json`.
 
+Для тегов `achievements.json` поддерживает необязательный словарь, например
+`"tags": { "ach27": ["collectible", "grind"] }`. Ключ — идентификатор достижения
+Steam, сравнение без учёта регистра в пределах одного AppID. Список допустимых
+идентификаторов тегов задаёт `GameStatsTracker.Core/Steam/AchievementTag.cs`.
+В `map.json` у каждой записи `achievementGuides` есть необязательный массив
+`tags`. Отсутствующее поле наследует теги проекта, `[]` явно отменяет их для карты.
+При изменении списка тегов обновите общий SDK и автономный редактор.
+
 Для выпуска увеличьте `version` в формате `x.y.z` и укажите `released` в
 `Modules/releases.json`. Используйте `Build-Feed.ps1` для каталога поставки.
 Для отдельного подготовленного проекта доступен CLI:
@@ -322,13 +330,15 @@ PEM, открытая часть в формате SPKI) и каталог на 
 
 ## GST-DevTools и проверки
 
+Подключение OpenCode, проверка предложений и границы доступа описаны в [инструкции по ИИ в редакторе](reports/gst-devtools-ai.md).
+
 Редактор, его проверки и расширение диагностики находятся в отдельном репозитории
 `../GST-DevTools`. Основной проект, сборка пакетов и тесты трекера работают без него.
 Для автономного редактора подготовьте NuGet-пакеты версии из `Directory.Build.props`
 редактора и соберите его решение:
 
 ```powershell
-./Export-Sdk.ps1 -Destination ../GST-DevTools/.packages -Version 1.0.2
+./Export-Sdk.ps1 -Destination ../GST-DevTools/.packages -Version 1.0.3
 dotnet build ../GST-DevTools/GST-DevTools.slnx -c Release
 dotnet run --project ../GST-DevTools/GST-DevTools.csproj -c Release --no-build
 ```

@@ -79,9 +79,8 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private void ApplyPackageContent(SteamAchievementViewModel row)
     {
         if (!_packageGuides.TryGetValue(row.Definition.Id, out var content)) return;
-        row.Guide = string.IsNullOrWhiteSpace(content.Guide.Guide)
-            ? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше."
-            : content.Guide.Guide;
+        row.Guide = string.IsNullOrWhiteSpace(content.Guide.Guide) ? AchievementGuideCatalog.EmptyGuide : content.Guide.Guide;
+        row.Tags = content.Guide.Tags ?? _guides.GetTags(_appId, row.Definition.Id);
         row.ScreenshotUris = [];
         row.ScreenshotAssets = content.Guide.Screenshots.Select(content.Project.GetAsset).ToArray();
         if (row.Icon is null && content.Guide.Icon is { } icon)
@@ -89,6 +88,15 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     }
 
     partial void OnIsSignedInChanged(bool value) => AchievementsChanged?.Invoke();
+
+    // Browsing bundled guides should never change personal Steam totals.
+    public IReadOnlyList<SteamAchievementViewModel> GetBrowserRows()
+    {
+        if (_disposed) return [];
+        if (IsSignedIn && Achievements.Count != 0) return Achievements;
+        return _packageGuides.Keys.Concat(_guides.GetAchievementIds(_appId)).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(id => GetAchievement(id)).ToArray();
+    }
 
     public SteamAchievementViewModel GetAchievement(string id, string? title = null, string? description = null)
     {
@@ -115,6 +123,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     {
         var row = new SteamAchievementViewModel(definition, _guides.GetDescription(_appId, definition.Id))
         {
+            Tags = _guides.GetTags(_appId, definition.Id),
             CachedAt = cachedAt,
             UnsynchronizedMessage = unknownMessage ?? "Steam не предоставил статус этого достижения. Обновите данные и проверьте доступ к игровой информации профиля.",
             ScreenshotAssets = _gameDirectory is null ? [] : _guides.GetScreenshots(_appId, definition.Id)
@@ -291,15 +300,29 @@ public partial class SteamViewModel : ObservableObject, IDisposable
                 : await _provider.GetAchievementsAsync(requestedAccount, _appId, _lifetime.Token);
             if (_disposed || requestedAccount != _steamId) return;
             var result = data.Value;
-            ClearAchievements();
-            foreach (var original in result.Achievements)
+            var next = new List<SteamAchievementViewModel>(result.Achievements.Count);
+            try
             {
-                // A failed refresh can still supply known statuses for this Steam ID and game.
-                var achievement = data.Availability == SteamDataAvailability.Available
-                    ? original : original with { IsUnlocked = null, UnlockedAt = null };
-                _definitions[achievement.Id] = achievement with { IsUnlocked = null, UnlockedAt = null };
-                var row = CreateRow(achievement, cachedAt: data.IsStale ? data.RetrievedAt : null);
-                ApplyStatistic(row);
+                foreach (var original in result.Achievements)
+                {
+                    // A failed refresh can still supply known statuses for this Steam ID and game.
+                    var achievement = data.Availability == SteamDataAvailability.Available
+                        ? original : original with { IsUnlocked = null, UnlockedAt = null };
+                    var row = CreateRow(achievement, cachedAt: data.IsStale ? data.RetrievedAt : null);
+                    next.Add(row);
+                    ApplyStatistic(row);
+                }
+            }
+            catch
+            {
+                foreach (var row in next) row.Icon?.Dispose();
+                throw;
+            }
+            // Notify only once: the browser can keep its selected API name across a refresh.
+            ClearAchievements(notify: false);
+            foreach (var row in next)
+            {
+                _definitions[row.Definition.Id] = row.Definition with { IsUnlocked = null, UnlockedAt = null };
                 Achievements.Add(row);
             }
             AchievementsChanged?.Invoke();
@@ -346,11 +369,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         finally { parallelism.Release(); }
     }
 
-    private void ClearAchievements()
+    private void ClearAchievements(bool notify = true)
     {
         foreach (var row in Achievements) row.Icon?.Dispose();
-        Achievements.Clear(); Progress = "—";
-        AchievementsChanged?.Invoke();
+        Achievements.Clear(); Progress = "-";
+        if (notify) AchievementsChanged?.Invoke();
     }
 
     public void Dispose()
@@ -370,6 +393,7 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
     public string UnsynchronizedMessage { get; init; } = SignInMessage;
     [ObservableProperty] private bool hasStatisticProgress;
     [ObservableProperty] private double statisticPercent;
+    [ObservableProperty] private string statisticCounter = "";
     [ObservableProperty] private string statisticProgress = "";
     [ObservableProperty] private string statisticSource = "";
 
@@ -379,22 +403,33 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
         StatisticSource = source;
         StatisticPercent = 0;
         StatisticProgress = "";
-        if (binding is null) return;
+        if (binding is null) { StatisticCounter = ""; return; }
         if (binding.Target <= 0 || current is null or < 0)
         {
+            StatisticCounter = $"—/{binding.Target:0.##}";
             StatisticProgress = $"Нет данных / {binding.Target:0.##} · прогресс неизвестен";
             return;
         }
         decimal capped = Math.Min(current.Value, binding.Target);
         decimal percent = capped / binding.Target * 100m;
         StatisticPercent = (double)percent;
-        StatisticProgress = $"{capped:0.##}/{binding.Target:0.##} — {percent:0.##}% выполнено";
+        StatisticCounter = $"{capped:0.##}/{binding.Target:0.##}";
+        StatisticProgress = $"{StatisticCounter} — {percent:0.##}% выполнено";
     }
     public SteamAchievement Definition { get; } = definition;
+    public bool HasSteamCondition => !string.IsNullOrWhiteSpace(Definition.Description);
     public DateTimeOffset? CachedAt { get; init; }
     // Map markers and completion totals require confirmed progress, even when a card shows a saved status.
     public bool? ConfirmedUnlock => CachedAt is null ? Definition.IsUnlocked : null;
-    [ObservableProperty] private string guide = guide ?? "Дополнительное руководство для этого достижения пока не добавлено. Условие получения из Steam указано выше.";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGuide))]
+    private string guide = string.IsNullOrWhiteSpace(guide) ? AchievementGuideCatalog.EmptyGuide : guide;
+    public bool HasGuide => !string.IsNullOrWhiteSpace(Guide) && Guide != AchievementGuideCatalog.EmptyGuide;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TagLabels), nameof(TagText), nameof(HasTags))]
+    private IReadOnlyList<string> tags = [];
+    public bool HasTags => Tags.Count > 0;
+    public IEnumerable<string> TagLabels => Tags.Select(AchievementTag.Label);
+    public string TagText => string.Join(" · ", TagLabels);
+    public string ListStatus => Definition.IsUnlocked is null ? "Статус неизвестен" : UnlockStatus;
     [ObservableProperty] private System.Collections.Generic.IReadOnlyList<string> screenshotUris = [];
     [ObservableProperty] private System.Collections.Generic.IReadOnlyList<byte[]> screenshotAssets = [];
     [ObservableProperty] private Bitmap? icon;

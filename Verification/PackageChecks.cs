@@ -309,7 +309,7 @@ internal static class PackageChecks
         var before = GameProject.Read(file);
         var map = MapChecks.Project(before.GameId);
         map.Document.AchievementGuides.Add(new() { AppId = 1546970, Id = "ach03", Title = "Тест", Guide = "Описание из редактора",
-            Screenshots = ["assets/photo.png"], Statistic = new("taxi", 100), MissionIds = ["luigi-1"] });
+            Screenshots = ["assets/photo.png"], Statistic = new("taxi", 100), MissionIds = ["luigi-1"], Tags = ["grind", "online"] });
         var bundled = Path.Combine(folder, "BundledMaps");
         var saved = new BundledMapCatalog(bundled).Publish(map);
         check(Path.GetDirectoryName(saved.Path) == bundled && !Directory.Exists(Path.Combine(bundled, "BundledMaps")), "No nested BundledMaps on export");
@@ -326,6 +326,7 @@ internal static class PackageChecks
         {
             steam.ApplyStatistics("test", new Dictionary<string,decimal?> { ["taxi"] = 30 });
             var row = steam.GetAchievement("ACH03");
+            check(row.Tags is ["grind", "online"], "Installed local package carries authored tags through to the achievement card");
             check(row.Guide == "Описание из редактора" && row.ScreenshotAssets.Single().SequenceEqual(MapChecks.Png) &&
                 row.HasStatisticProgress && row.StatisticProgress.StartsWith("30/100") && steam.GetMissionAchievements("luigi-1").Count == 1,
                 "Desktop reads the preview's description, screenshot, mission and statistic by Steam ID");

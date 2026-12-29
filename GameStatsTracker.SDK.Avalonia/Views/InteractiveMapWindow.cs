@@ -224,7 +224,7 @@ public sealed class InteractiveMapWindow : Window
         var guide = _project?.Document.AchievementGuides.FirstOrDefault(g => g.AppId == achievement.AppId &&
             string.Equals(g.Id, achievement.Id, StringComparison.OrdinalIgnoreCase));
         return new(new(achievement.Id, guide?.Title ?? achievement.Title, guide?.Description ?? achievement.Description, "", "", null, null), guide?.Guide)
-        { ScreenshotAssets = guide?.Screenshots.Select(_project!.GetAsset).ToArray() ?? [] };
+        { Tags = guide?.Tags ?? [], ScreenshotAssets = guide?.Screenshots.Select(_project!.GetAsset).ToArray() ?? [] };
     }
     private void UpdateAchievementCards()
     {

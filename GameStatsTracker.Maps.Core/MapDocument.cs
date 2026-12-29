@@ -27,6 +27,9 @@ public sealed class MapAchievementGuide
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";
     public string Guide { get; set; } = "";
+    // Older maps inherit project tags. An explicit empty list clears them.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Tags { get; set; }
     public string? Icon { get; set; }
     public List<string> Screenshots { get; set; } = [];
     public List<string> MissionIds { get; set; } = [];

@@ -76,8 +76,15 @@ internal static class MapChecks
                 Guide = "Авторское руководство", Icon = "assets/icon.png", Screenshots = ["assets/photo.png"], MissionIds = ["luigi-1"], Statistic = new("jumps", 20) });
             achievementProject.AddAsset("assets/guide-only.png", Png);
             achievementProject.Document.AchievementGuides[0].Screenshots = ["assets/guide-only.png"];
+            achievementProject.Document.AchievementGuides[0].Tags = ["grind", "collectible"];
             MapPackage.Save(achievementPackage, achievementProject);
             var guidePackage = MapPackage.Load(achievementPackage);
+            check(guidePackage.Document.AchievementGuides[0].Tags is ["grind", "collectible"], "Tag IDs survive a gstmap roundtrip");
+            var invalidTags = achievementProject.Clone();
+            invalidTags.Document.AchievementGuides[0].Tags = ["grind", "grind"];
+            Reject(() => MapValidation.Validate(invalidTags), "Duplicate achievement tag accepted");
+            invalidTags.Document.AchievementGuides[0].Tags = ["made_up"];
+            Reject(() => MapValidation.Validate(invalidTags), "Unknown achievement tag accepted");
             check(guidePackage.Document.AchievementGuides.Single() is { Guide: "Авторское руководство", Description: "Условие", Statistic.Target: 20 } &&
                 guidePackage.Document.AchievementGuides[0].MissionIds.SequenceEqual(["luigi-1"]) && guidePackage.GetAsset("assets/guide-only.png").SequenceEqual(Png),
                 "Standalone gstmap contains guide text, quest links, statistic and guide-only images");
