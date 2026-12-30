@@ -3,6 +3,7 @@ using Avalonia.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GameStatsTracker.Core.Steam;
+using GameStatsTracker.Core;
 using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
@@ -24,6 +25,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private readonly bool _ownsHttp;
     private readonly ISteamDataProvider _provider;
     private readonly SteamImageCache _images;
+    private readonly HashSet<SteamAchievementViewModel> _loadingCatalogIcons = [];
     private readonly AchievementGuideCatalog _guides = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly string _accountPath;
@@ -67,9 +69,47 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private readonly System.Collections.Generic.Dictionary<string, SteamAchievementViewModel> _missionPlaceholders = new(StringComparer.OrdinalIgnoreCase);
     private readonly System.Collections.Generic.Dictionary<string, SteamAchievement> _definitions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (MapAchievementGuide Guide, MapProject Project)> _packageGuides = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(string MapId, AchievementRoutes Routes)> _routeOverrides = [];
+    public AchievementRoutes Routes => _routeOverrides.LastOrDefault().Routes ?? _guides.GetRoutes(_appId);
+    private Dictionary<string, string>? _missionTitles;
+    internal IReadOnlyDictionary<string, string> RouteMissionTitles()
+    {
+        if (_missionTitles is not null) return _missionTitles;
+        _missionTitles = new(StringComparer.Ordinal);
+        if (_gameDirectory is null) return _missionTitles;
+        var path = Path.Combine(_gameDirectory, "game.gstproj");
+        if (!File.Exists(path)) return _missionTitles;
+        try
+        {
+            var game = GameStatsTracker.SDK.GameProject.Read(path);
+            if (game.SteamAppId == _appId)
+                foreach (var obj in game.Catalog.Objects.Where(o => o.Kind is "mission" or "quest" || o.Category == "mission"))
+                    _missionTitles.TryAdd(obj.ObjectId, obj.Title);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
+        {
+            // Standalone maps can still show the authored mission ID without a local project catalog.
+        }
+        return _missionTitles;
+    }
+    public event Action? StatisticOrderChanged;
+    private IReadOnlyDictionary<string, double>? _rarity;
+
+    internal async Task<IReadOnlyDictionary<string, double>> GetRarityAsync()
+    {
+        if (_rarity is not null) return _rarity;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        var result = await AchievementRarity.LoadAsync(_http, _appId, timeout.Token);
+        if (result.Count > 0) _rarity = result;
+        return result;
+    }
 
     public void LoadMapContent(MapProject project)
     {
+        var map = project.Document;
+        _routeOverrides.RemoveAll(x => x.MapId == map.MapId);
+        if (map.AchievementRoutes.TryGetValue(_appId, out var routes)) _routeOverrides.Add((map.MapId, routes));
         foreach (var guide in project.Document.AchievementGuides.Where(g => g.AppId == _appId))
             _packageGuides[guide.Id] = (guide, project);
         foreach (var row in Achievements.Concat(_missionPlaceholders.Values)) { ApplyPackageContent(row); ApplyStatistic(row); }
@@ -83,8 +123,49 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         row.Tags = content.Guide.Tags ?? _guides.GetTags(_appId, row.Definition.Id);
         row.ScreenshotUris = [];
         row.ScreenshotAssets = content.Guide.Screenshots.Select(content.Project.GetAsset).ToArray();
-        if (row.Icon is null && content.Guide.Icon is { } icon)
-            row.Icon = LocalImages.Decode(content.Project.GetAsset(icon), thumbnailWidth: 64);
+        if (row.Icon is not null) return;
+        var icon = content.Guide.Icon ?? content.Project.Document.Markers.FirstOrDefault(m => m.Icon is not null &&
+            m.Achievement?.AppId == _appId && string.Equals(m.Achievement.Id, row.Definition.Id, StringComparison.OrdinalIgnoreCase))?.Icon;
+        if (icon is not null)
+        {
+            try { row.Icon = LocalImages.Decode(content.Project.GetAsset(icon), thumbnailWidth: 64); }
+            catch (Exception ex) when (ex is InvalidDataException or IOException) { /* Try the Steam image below. */ }
+        }
+    }
+
+    // A packaged guide can omit the icon even when the project includes its public Steam URL.
+    // Only fetch missing artwork for an opened browser. Repeated route steps reuse the same live row.
+    private async Task LoadCatalogIconsAsync(IReadOnlyList<SteamAchievementViewModel> rows)
+    {
+        if (_disposed || ReferenceEquals(rows, Achievements)) return;
+        using var parallelism = new SemaphoreSlim(4);
+        var tasks = new List<Task>();
+        foreach (var row in rows)
+        {
+            if (row.Icon is not null || _loadingCatalogIcons.Contains(row)) continue;
+            string? url = !string.IsNullOrEmpty(row.Definition.IconUrl) ? row.Definition.IconUrl : _guides.GetDefinition(_appId, row.Definition.Id)?.IconUrl;
+            if (url is null || SteamImageUrl.ToHttps(url) is not { } uri || !uri.AbsolutePath.Contains($"/apps/{_appId}/", StringComparison.Ordinal)) continue;
+            _loadingCatalogIcons.Add(row);
+            tasks.Add(LoadOne(row, url));
+        }
+        await Task.WhenAll(tasks);
+
+        async Task LoadOne(SteamAchievementViewModel row, string url)
+        {
+            try
+            {
+                await parallelism.WaitAsync(_lifetime.Token);
+                try
+                {
+                    byte[]? bytes = await _images.GetAsync(url, _lifetime.Token);
+                    if (!_disposed && bytes is not null && row.Icon is null && _missionPlaceholders.GetValueOrDefault(row.Definition.Id) == row)
+                        row.Icon = LocalImages.Decode(bytes, thumbnailWidth: 64);
+                }
+                finally { parallelism.Release(); }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException or IOException or ArgumentException) { }
+            finally { _loadingCatalogIcons.Remove(row); }
+        }
     }
 
     partial void OnIsSignedInChanged(bool value) => AchievementsChanged?.Invoke();
@@ -138,6 +219,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         _source = source;
         _statistics = statistics;
         foreach (var row in Achievements.Concat(_missionPlaceholders.Values)) ApplyStatistic(row);
+        StatisticOrderChanged?.Invoke();
     }
 
     private void ApplyStatistic(SteamAchievementViewModel row)
@@ -191,6 +273,15 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         { Status = "Не удалось прочитать сохранённый Steam ID. Войдите заново."; }
         AccountChanged += SharedAccountChanged;
+        TrackerLanguage.Changed += LanguageChanged;
+    }
+
+    private async void LanguageChanged()
+    {
+        _definitions.Clear();
+        if (_disposed || !IsSignedIn || _steamId is null || _appId <= 0) return;
+        if (IsBusy) _reloadAccount = true;
+        else await InitializeAsync();
     }
 
     public Task InitializeAsync() => IsSignedIn && _appId > 0 ? LoadAchievementsAsync(false) : Task.CompletedTask;
@@ -295,10 +386,11 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         {
             await RefreshProfileAsync();
             if (requestedAccount is null || requestedAccount != _steamId) return;
+            var language = TrackerLanguage.Code;
             var data = forceRefresh
                 ? await _provider.RefreshAchievementsAsync(requestedAccount, _appId, _lifetime.Token)
                 : await _provider.GetAchievementsAsync(requestedAccount, _appId, _lifetime.Token);
-            if (_disposed || requestedAccount != _steamId) return;
+            if (_disposed || requestedAccount != _steamId || language != TrackerLanguage.Code) return;
             var result = data.Value;
             var next = new List<SteamAchievementViewModel>(result.Achievements.Count);
             try
@@ -365,7 +457,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             var icon = Bitmap.DecodeToWidth(stream, 64);
             row.Icon?.Dispose(); row.Icon = icon;
         }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or ArgumentException or IOException) { }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or ArgumentException or InvalidDataException or IOException) { }
         finally { parallelism.Release(); }
     }
 
@@ -381,6 +473,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true; _lifetime.Cancel(); if (_ownsHttp) _http.Dispose(); ClearAchievements();
         AccountChanged -= SharedAccountChanged;
+        TrackerLanguage.Changed -= LanguageChanged;
         Avatar?.Dispose(); Avatar = null;
         foreach (var row in _missionPlaceholders.Values) row.Icon?.Dispose();
         _missionPlaceholders.Clear();
@@ -399,6 +492,7 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
 
     public void ApplyStatistic(AchievementStatisticBinding? binding, decimal? current, string source)
     {
+        HasKnownProgress = binding is { Target: > 0 } && current is >= 0;
         HasStatisticProgress = binding is not null;
         StatisticSource = source;
         StatisticPercent = 0;
@@ -417,6 +511,7 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
         StatisticProgress = $"{StatisticCounter} — {percent:0.##}% выполнено";
     }
     public SteamAchievement Definition { get; } = definition;
+    public bool HasKnownProgress { get; private set; }
     public bool HasSteamCondition => !string.IsNullOrWhiteSpace(Definition.Description);
     public DateTimeOffset? CachedAt { get; init; }
     // Map markers and completion totals require confirmed progress, even when a card shows a saved status.

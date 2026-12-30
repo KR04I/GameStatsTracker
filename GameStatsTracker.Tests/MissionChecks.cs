@@ -94,6 +94,14 @@ internal static class MissionChecks
         check(Gta3DeMissionReader.ParseRuntime(script).Single(m => m.Definition.Id == "elburro-1").IsCompleted == false,
             "Turismo uses temporary chain flag instead of historical completion");
         script[0x478] = 0;
+        bool RaceCompleted() => Gta3DeMissionReader.ParseRuntime(script).Single(m => m.Definition.Id == "courtney-1").IsCompleted == true;
+        foreach (int offset in new[] { 0x56C, 0x570, 0x574, 0x578 })
+        {
+            script[offset] = 1;
+            check(RaceCompleted(), $"Courtney race completion from {offset:X}");
+            script[offset] = 0;
+        }
+        check(!RaceCompleted(), "Courtney race completion leaked into earlier save");
         script[0xCA4] = 1; // Observed first completion: USJ.FLAG_USJ10_PASSED.
         var firstJump = Gta3DeMissionReader.ParseRuntime(script).Where(m => m.Definition.Id.StartsWith("jump-")).ToArray();
         check(firstJump.Length == 20 && firstJump.All(m => m.Value.HasValue), "All live jumps have known state");
@@ -112,7 +120,7 @@ internal static class MissionChecks
             BinaryPrimitives.WriteInt32LittleEndian(script.AsSpan(offset), mission.Required);
             var snapshot = Gta3DeMissionReader.ParseRuntime(script);
             check(snapshot.Single(m => m.Definition.Id == mission.Id).IsCompleted == true, "Runtime mission identity: " + mission.Id);
-            check(snapshot.Count(m => m.IsCompleted == true) == 1, "Runtime flag affected another mission");
+            check(snapshot.Any(row => (row.Definition.Id is "courtney-2" or "courtney-3" or "courtney-4") && row.IsCompleted == true) ? snapshot.Count(row => row.IsCompleted == true) == 2 && snapshot.Single(row => row.Definition.Id == "courtney-1").IsCompleted == true : (snapshot.Count(m => m.IsCompleted == true) == 1), "Runtime flag affected another mission");
             BinaryPrimitives.WriteInt32LittleEndian(script.AsSpan(offset), 0);
         }
         var model = new MissionsViewModel();

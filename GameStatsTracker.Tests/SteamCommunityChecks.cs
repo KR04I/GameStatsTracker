@@ -71,6 +71,24 @@ internal static class SteamCommunityChecks
             var restored = new CachedSteamDataProvider(source, Path.Combine(directory, "data"), clock);
             var disk = await restored.GetAchievementsAsync(Id, AppId);
             check(handler.Calls == 2 && disk.Value.Achievements[0].UnlockedAt == rows[0].UnlockedAt, "Normalized disk cache roundtrip");
+            var locales = new List<string>();
+            using (var localizedHttp = new HttpClient(new SteamCatalogChecks.Handler(request =>
+            {
+                locales.Add(request.RequestUri!.Query);
+                return Xml(Achievements);
+            })))
+            {
+                var localized = new CachedSteamDataProvider(new SteamCommunityDataProvider(localizedHttp, clock), Path.Combine(directory, "languages"), clock);
+                await localized.GetAchievementsAsync(Id, AppId);
+                try
+                {
+                    GameStatsTracker.Core.TrackerLanguage.Set("en", "english", null);
+                    await localized.GetAchievementsAsync(Id, AppId);
+                }
+                finally { GameStatsTracker.Core.TrackerLanguage.Set("ru", "russian", null); }
+                await localized.GetAchievementsAsync(Id, AppId);
+                check(locales.Count == 2 && locales[0].Contains("l=russian") && locales[1].Contains("l=english"), "Community cache and requests separated by language");
+            }
             handler.Respond = request =>
             {
                 check(request.RequestUri!.Query.Contains("refresh=") && request.Headers.CacheControl?.NoCache == true,

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -13,6 +14,14 @@ internal static class AchievementUiChecks
 {
     public static void Run(Action<bool, string> check)
     {
+        var palette = AchievementTag.All.ToDictionary(tag => tag.Id, tag => new AchievementTagBadge(tag.Id));
+        check(palette.Values.All(b => b.BorderThickness == new Avalonia.Thickness(1) && b.Background is not null &&
+            b.Child is TextBlock text && text.Foreground == b.BorderBrush), "Tags have a colored outline and matching text on a dark surface");
+        var colors = palette.ToDictionary(p => p.Key, p => ((ISolidColorBrush)p.Value.BorderBrush!).Color);
+        check(colors.Values.Distinct().Count() == palette.Count && !colors.Values.Contains(Colors.White), "Every known tag has its own accent");
+        check(colors["story"] is { G: > 200, R: < 150 } && colors["missable"] is { R: > 230, G: > 200, B: < 120 },
+            "Story is green and missable is yellow");
+
         var guides = new AchievementGuideCatalog();
         using (var stream = File.OpenRead("Modules/Gta3De/Project/achievements.json")) guides.Load(stream);
         check(guides.GetDescription(1546970, "ach01").Contains("Мисти"), "Bundled Luigi achievement guide");
@@ -79,6 +88,13 @@ internal static class AchievementUiChecks
         check(detail.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Коллекционное"), "Localized tag visible in details");
         check(detail.GetVisualDescendants().OfType<ProgressBar>().Single().Value == 35, "Achievement detail progress rendered");
         var firstRow = (Control)rows.ContainerFromIndex(0)!;
+        static string?[] Badges(Control parent) => parent.GetVisualDescendants().OfType<AchievementTagBadge>()
+            .Where(b => b.IsEffectivelyVisible).Select(b => (b.Child as TextBlock)?.Text).ToArray();
+        check(Badges(firstRow) is ["Гринд", "Коллекционное"] && Badges(detail) is ["Гринд", "Коллекционное"],
+            "List and detail show separate badges in authored order");
+        achievement.Tags = []; Dispatcher.UIThread.RunJobs();
+        check(Badges(firstRow).Length == 0 && Badges(detail).Length == 0, "Clearing tags clears both views");
+        achievement.Tags = ["grind", "collectible"]; Dispatcher.UIThread.RunJobs();
         check(firstRow.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == achievement.Definition.Description && t.IsEffectivelyVisible),
             "Steam condition is visible in the left list");
         var bar = firstRow.GetVisualDescendants().OfType<AchievementProgressBar>().Single();
@@ -101,6 +117,8 @@ internal static class AchievementUiChecks
         var tagFilter = window.FindControl<AchievementTagFilter>("TagFilter")!;
         var filterContent = (Control)((Flyout)((Button)tagFilter.Content!).Flyout!).Content!;
         CheckBox Tag(string title) => filterContent.GetLogicalDescendants().OfType<CheckBox>().Single(b => b.Content?.ToString() == title);
+        check(Tag("Сюжетное").ContentTemplate?.Build("Сюжетное") is AchievementTagBadge story &&
+            story.BorderBrush == palette["story"].BorderBrush, "Tag filter uses the shared badge palette");
         Tag("Гринд").IsChecked = true;
         check(rows.ItemCount == 2 && rows.SelectedItem == achievement, "First tag filters while preserving matching selection");
         Tag("Коллекционное").IsChecked = true;
@@ -137,6 +155,7 @@ internal static class AchievementUiChecks
             "Modules/Gta3De/Project", directory, new(), () => {}, _ => {}), steamStorageDirectory: directory);
         var streetSweeper = mainVm.Steam.GetAchievement("ach06");
         var bundled = mainVm.Steam.GetBrowserRows();
+        AchievementRouteChecks.Run(mainVm.Steam, directory, check);
         check(bundled.Count == 29 && bundled.All(a => a.Definition.IsUnlocked is null) && mainVm.Steam.Achievements.Count == 0,
             "Bundled achievements available for browsing without simulating a Steam profile");
         check(streetSweeper.Tags is ["grind"], "Older map inherits project tags");

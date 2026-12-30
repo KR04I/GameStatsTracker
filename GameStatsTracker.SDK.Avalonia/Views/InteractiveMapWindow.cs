@@ -5,6 +5,9 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using GameStatsTracker.Core.Statistics;
 using GameStatsTracker.Maps.Avalonia;
@@ -39,8 +42,11 @@ public sealed class InteractiveMapWindow : Window
     private readonly TextBox _search = new() { PlaceholderText = "Поиск маркера" };
     private readonly ListBox _markers = new();
     private readonly CheckBox _hideCompleted = new() { Content = "Скрывать выполненные" };
-    private readonly Dictionary<string, MarkerDetailsWindow> _cards = [];
-    private readonly Dictionary<string, AchievementDetailsWindow> _achievementCards = [];
+    private readonly Canvas _overlay = new() { ClipToBounds = true };
+    private readonly List<Bitmap> _photos = [];
+    private MapMarker? _selectedMarker;
+    private Control? _details;
+    private Border? _card;
     private MapProject? _project;
     private MapPreferences _preferences = new();
     private IReadOnlyList<InstalledMap> _installed = [];
@@ -65,6 +71,15 @@ public sealed class InteractiveMapWindow : Window
         toolbar.Children.Add(_maps); toolbar.Children.Add(fit); toolbar.Children.Add(restore);
         Grid.SetColumnSpan(toolbar, 2); layout.Children.Add(toolbar);
         Grid.SetRow(_map, 1); layout.Children.Add(_map);
+        Grid.SetRow(_overlay, 1); layout.Children.Add(_overlay);
+        _overlay.SizeChanged += (_, _) => PositionCard();
+        _map.ViewportChanged += PositionCard;
+        _map.PointerPressed += (_, _) => CloseCards();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || _card is null) return;
+            CloseCards(); e.Handled = true;
+        };
         var sidebar = new Grid { RowDefinitions = new("Auto,*"), Margin = new Thickness(12) };
         _sidebar = sidebar;
         var info = new StackPanel { Spacing = 10 };
@@ -157,15 +172,16 @@ public sealed class InteractiveMapWindow : Window
             _map.Resolve(m) != GameObjectStatus.Unknown);
         _progress.Text = known > 0
             ? $"Выполнено {completed} / {bound}" + (known < bound ? $" · нет данных: {bound - known}" : "") : $"— / {bound}";
-            foreach (var pair in _cards)
-                if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
+            if (_selectedMarker is { } marker)
+            {
+                if (!_map.IsMarkerVisible(marker)) CloseCards();
+                else if (_details is MarkerDetailsView details)
                 {
-                    pair.Value.SetState(StateText(marker));
-                    pair.Value.SetProgress(_project.Document, marker, snapshot);
+                    details.SetState(StateText(marker));
+                    details.SetProgress(_project.Document, marker, snapshot);
                 }
-            foreach (var pair in _achievementCards)
-                if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
-                    pair.Value.DataContext = AchievementRow(marker);
+                else if (_details is AchievementDetailsView achievement) achievement.DataContext = AchievementRow(marker);
+            }
         }
         FillMarkers();
     }
@@ -176,7 +192,8 @@ public sealed class InteractiveMapWindow : Window
     {
         if (_project is null) return;
         string search = _search.Text ?? "";
-        var rows = _project.Document.Markers.Where(m => _map.IsMarkerVisible(m) && m.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
+        var rows = _project.Document.Markers.Where(m => _map.IsMarkerVisible(m) && (m.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                GameStatsTracker.Core.TrackerLanguage.Text(m.Title, false).Contains(search, StringComparison.OrdinalIgnoreCase)))
             .Select(m => (Marker: m, Text: m.Title + "\n" + StateText(m))).ToArray();
         string signature = System.Text.Json.JsonSerializer.Serialize(rows.Select(r => new[] { r.Marker.Id, r.Text }));
         if (_listSignature == signature) return;
@@ -186,35 +203,66 @@ public sealed class InteractiveMapWindow : Window
     private void ShowCard(MapMarker marker)
     {
         if (_project is null) return;
-        if (marker.Achievement is not null)
-        {
-            if (_achievementCards.TryGetValue(marker.Id, out var opened)) { opened.Activate(); return; }
-            var detail = new AchievementDetailsWindow { DataContext = AchievementRow(marker) };
-            detail.SetMapDescription(_project, marker);
-            _achievementCards.Add(marker.Id, detail);
-            detail.Closed += (_, _) => _achievementCards.Remove(marker.Id);
-            detail.Show(this);
-            return;
-        }
-        if (_cards.TryGetValue(marker.Id, out var existing)) { existing.Activate(); return; }
+        CloseCards(clearSelection: false);
         try
         {
-            var card = new MarkerDetailsWindow(_project, marker, StateText(marker), () =>
-            { _preferences.HiddenMarkers.Add(marker.Id); ChangedPreferences(); });
-            SetAchievements(card, marker);
-            card.SetProgress(_project.Document, marker, _states.Get(_gameId));
-            _cards.Add(marker.Id, card); card.Closed += (_, _) => _cards.Remove(marker.Id); card.Show(this);
+            if (marker.Achievement is not null)
+            {
+                var detail = new AchievementDetailsView { DataContext = AchievementRow(marker) };
+                _details = detail;
+                AchievementDetailsWindow.SetMapDescription(detail, _project, marker, _photos, this);
+            }
+            else
+            {
+                var card = new MarkerDetailsView(_project, marker, StateText(marker), () =>
+                { _preferences.HiddenMarkers.Add(marker.Id); ChangedPreferences(); });
+                _details = card;
+                SetAchievements(card);
+                card.SetProgress(_project.Document, marker, _states.Get(_gameId));
+            }
+            var close = new Button { Content = "×", HorizontalAlignment = HorizontalAlignment.Right, FontSize = 18 };
+            close.Click += (_, _) => CloseCards();
+            var body = new Grid { RowDefinitions = new("Auto,*") };
+            body.Children.Add(close);
+            Grid.SetRow(_details, 1); body.Children.Add(_details);
+            _card = new Border
+            {
+                Child = body, Background = new SolidColorBrush(Color.Parse("#171C24")),
+                BorderBrush = new SolidColorBrush(Color.Parse("#72869D")), BorderThickness = new Thickness(1),
+                Padding = new Thickness(6), CornerRadius = new CornerRadius(10)
+            };
+            _selectedMarker = marker;
+            _map.Select(marker.Id);
+            _overlay.Children.Add(_card);
+            _card.SizeChanged += (_, _) => PositionCard();
+            PositionCard();
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException) { _message.Text = ex.Message; }
+        catch (Exception ex) when (ex is IOException or InvalidDataException) { CloseCards(); _message.Text = ex.Message; }
     }
-    private void SetAchievements(MarkerDetailsWindow card, MapMarker marker)
+    private void PositionCard()
+    {
+        if (_card is null || _selectedMarker is not { } marker) return;
+        double w = _overlay.Bounds.Width, h = _overlay.Bounds.Height;
+        if (w <= 16 || h <= 16) return;
+        var (x, y) = _map.Viewport.ToScreen(marker.U, marker.V);
+        _card.IsVisible = x >= 0 && x <= w && y >= 0 && y <= h;
+        double width = Math.Min(460, w - 16);
+        double above = y - 28, below = h - y - 28;
+        bool onTop = above >= 480 || above >= below;
+        _card.Width = width;
+        _card.MaxHeight = Math.Min(h - 16, Math.Clamp(onTop ? above : below, 180, 580));
+        double height = Math.Min(_card.Bounds.Height, _card.MaxHeight);
+        Canvas.SetLeft(_card, Math.Clamp(x - width / 2, 8, w - width - 8));
+        Canvas.SetTop(_card, Math.Clamp(onTop ? y - height - 20 : y + 20, 8, h - height - 8));
+    }
+    private void SetAchievements(MarkerDetailsView card)
     {
         if (_steam is null || _project is null) return;
         card.MissionContent = missionId => MissionAchievementsPanel.Create(_steam.GetMissionAchievements(missionId),
             achievement =>
             {
                 var detail = new AchievementDetailsWindow { DataContext = achievement }; detail.Follow(_steam);
-                _ = detail.ShowDialog(card);
+                _ = detail.ShowDialog(this);
             });
     }
     private SteamAchievementViewModel AchievementRow(MapMarker marker)
@@ -230,16 +278,22 @@ public sealed class InteractiveMapWindow : Window
     {
         if (_project is null || _closed) return;
         UpdateState();
-        foreach (var pair in _cards)
-            if (_project.Document.Markers.FirstOrDefault(m => m.Id == pair.Key) is { } marker)
-                pair.Value.SetProgress(_project.Document, marker, _states.Get(_gameId));
     }
-    private void CloseCards()
+    private void CloseCards(bool clearSelection = true)
     {
-        foreach (var card in _cards.Values.ToArray()) card.Close(); _cards.Clear();
-        foreach (var card in _achievementCards.Values.ToArray()) card.Close(); _achievementCards.Clear();
+        _overlay.Children.Clear();
+        (_details as IDisposable)?.Dispose();
+        foreach (var photo in _photos) photo.Dispose();
+        _photos.Clear();
+        _card = null; _details = null; _selectedMarker = null;
+        _map.Select(null);
+        if (clearSelection) _markers.SelectedIndex = -1;
     }
-    private void ChangedPreferences() { _map.Refresh(); FillMarkers(); SavePreferences(); }
+    private void ChangedPreferences()
+    {
+        if (_selectedMarker is { } marker && !_map.IsMarkerVisible(marker)) CloseCards();
+        _map.Refresh(); FillMarkers(); SavePreferences();
+    }
     private void SavePreferences()
     {
         if (_project is null) return;

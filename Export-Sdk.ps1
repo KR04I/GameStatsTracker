@@ -1,4 +1,4 @@
-param([string]$Destination = 'artifacts/sdk', [string]$Version = '1.0.3')
+param([string]$Destination = 'artifacts/sdk', [string]$Version = '1.0.7')
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {

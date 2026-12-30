@@ -209,6 +209,10 @@ internal static class MapUiChecks
         viewer.Show(); Dispatcher.UIThread.RunJobs();
         check(viewer.Title?.Contains(project.Document.Title) == true, "Installed map not opened in consumer window");
         check(!viewer.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Установить .gstmap"), "Consumer offers map installation");
+        var markerList = viewer.GetVisualDescendants().OfType<ListBox>().Single();
+        markerList.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
+        check(!viewer.OwnedWindows.Any() && viewer.GetVisualDescendants().OfType<MarkerDetailsView>().Count() == 1,
+            "Marker details stay inside map");
         store.Publish(MapChecks.Snapshot(completed: true)); Dispatcher.UIThread.RunJobs();
         viewer.Close(); Dispatcher.UIThread.RunJobs();
         check(true, "Consumer window live-store update and close");
@@ -228,7 +232,7 @@ internal static class MapUiChecks
             check(mapView.Resolve(achievementProject.Document.Markers[0]) == GameObjectStatus.Completed, "Map matches schema and Community IDs regardless of case");
             var list = mapWindow.GetVisualDescendants().OfType<ListBox>().Single();
             list.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
-            var achievementCard = mapWindow.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+            var achievementCard = mapWindow.GetVisualDescendants().OfType<AchievementDetailsView>().Single();
             check(ReferenceEquals(achievementCard.DataContext, unlocked) &&
                 achievementCard.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == "Описание автора карты") &&
                 achievementCard.GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null),
@@ -255,7 +259,7 @@ internal static class MapUiChecks
                 "External gstmap content enriches the existing Steam row without overwriting player status");
             check(steam.GetMissionAchievements("custom-mission").Single() == locked, "Packaged quest links share the achievement tab row");
             var portableList = portableWindow.GetVisualDescendants().OfType<ListBox>().Single(); portableList.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
-            var portableCard = portableWindow.OwnedWindows.OfType<AchievementDetailsWindow>().Single();
+            var portableCard = portableWindow.GetVisualDescendants().OfType<AchievementDetailsView>().Single();
             check(portableCard.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == "Руководство без пересборки Desktop") &&
                 portableCard.GetVisualDescendants().OfType<AchievementScreenshots>().Single().GetVisualDescendants().OfType<Image>().Any(i => i.Source is not null),
                 "Desktop renders guide text and screenshots directly from external package");

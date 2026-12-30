@@ -66,7 +66,9 @@ public sealed class BioShockPage : UserControl, IDisposable
         try
         {
             string configuration = _configuration ?? throw new IOException("Установка BioShock не найдена.");
-            string code = _language.SelectedIndex <= 0 ? BioShockLocalization.GameLanguage() : (string)_language.SelectedItem!;
+            string preferred = GameStatsTracker.Core.TrackerLanguage.Code switch { "en" => "int", "ru" => "rus", _ => "" };
+            string code = _language.SelectedIndex > 0 ? (string)_language.SelectedItem! :
+                _language.Items.Cast<string>().FirstOrDefault(c => c.Equals(preferred, StringComparison.OrdinalIgnoreCase)) ?? BioShockLocalization.GameLanguage();
             string path = Path.Combine(Path.GetDirectoryName(configuration)!, $"Localized{code}.lbf");
             _localization = BioShockLocalization.Read(File.ReadAllBytes(path));
             _languageStatus.Text = $"Тексты: {Path.GetFileName(path)}. Используется содержимое файла, включая русификатор.";
@@ -93,7 +95,7 @@ public sealed class BioShockPage : UserControl, IDisposable
         _states = states;
         _steam = new(appId: appId, gameDirectory: gameDirectory, gameId: BioShockGame.Id);
         Background = new SolidColorBrush(Color.Parse("#101216"));
-        var languages = new List<string> { "Язык игры (автоматически)" };
+        var languages = new List<string> { "Автоматически (язык GST)" };
         if (_configuration is not null)
         {
             try
@@ -106,6 +108,15 @@ public sealed class BioShockPage : UserControl, IDisposable
         _language.ItemsSource = languages;
         _language.SelectionChanged += (_, _) => ReloadLocalization();
         _language.SelectedIndex = 0;
+        string currentLanguage = GameStatsTracker.Core.TrackerLanguage.Code;
+        void FollowLanguage()
+        {
+            if (currentLanguage == GameStatsTracker.Core.TrackerLanguage.Code) return;
+            currentLanguage = GameStatsTracker.Core.TrackerLanguage.Code;
+            if (_language.SelectedIndex <= 0) ReloadLocalization();
+        }
+        AttachedToVisualTree += (_, _) => { GameStatsTracker.Core.TrackerLanguage.Changed += FollowLanguage; FollowLanguage(); };
+        DetachedFromVisualTree += (_, _) => GameStatsTracker.Core.TrackerLanguage.Changed -= FollowLanguage;
         var refresh = new Button { Content = "Обновить" };
         var diaries = new Button { Content = "Аудиодневники" };
         diaries.Click += (_, _) =>

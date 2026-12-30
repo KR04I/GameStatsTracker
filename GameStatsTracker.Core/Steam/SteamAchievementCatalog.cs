@@ -13,7 +13,7 @@ public sealed class SteamAchievementCatalog(HttpClient http)
         // Never log this URL or propagate HTTP exceptions containing the API key.
         try
         {
-            using var response = await http.GetAsync($"https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?key={apiKey}&appid={appId}&l=russian", HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await http.GetAsync($"https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?key={apiKey}&appid={appId}&l={TrackerLanguage.SteamName}", HttpCompletionOption.ResponseHeadersRead, token);
             if (!response.IsSuccessStatusCode)
                 throw new SteamCommunityException("Steam не предоставил каталог. Проверьте Web API Key и App ID.");
             using var input = await response.Content.ReadAsStreamAsync(token);

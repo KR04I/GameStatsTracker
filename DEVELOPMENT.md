@@ -330,6 +330,10 @@ PEM, открытая часть в формате SPKI) и каталог на 
 
 ## GST-DevTools и проверки
 
+Создание и проверка [маршрутов достижений](reports/achievement-routes.md): этапы, порядок, ввод на русском, перевод в GST и хранение в проекте и карте.
+
+Проверки локализации работают без сети. Дополнительный флаг `--translation-model` проверяет реальный локальный перевод нового маршрута и руководства. Задайте `GST_TRANSLATION_FIXTURE` с путём к папке с четырьмя файлами модели, чтобы использовать локальную копию. Отсутствующие файлы тест загрузит во временный каталог и проверит перед запуском. `--steam-catalog-live` отдельно проверяет доступ к публичным иконкам Steam.
+
 Подключение OpenCode, проверка предложений и границы доступа описаны в [инструкции по ИИ в редакторе](reports/gst-devtools-ai.md).
 
 Редактор, его проверки и расширение диагностики находятся в отдельном репозитории
@@ -338,7 +342,7 @@ PEM, открытая часть в формате SPKI) и каталог на 
 редактора и соберите его решение:
 
 ```powershell
-./Export-Sdk.ps1 -Destination ../GST-DevTools/.packages -Version 1.0.3
+./Export-Sdk.ps1 -Destination ../GST-DevTools/.packages -Version 1.0.7
 dotnet build ../GST-DevTools/GST-DevTools.slnx -c Release
 dotnet run --project ../GST-DevTools/GST-DevTools.csproj -c Release --no-build
 ```

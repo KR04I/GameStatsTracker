@@ -31,7 +31,7 @@ public sealed class SteamCommunityDataProvider(HttpClient http, TimeProvider? ti
         Validate(steamId);
         if (appId <= 0) throw new ArgumentOutOfRangeException(nameof(appId));
         string refresh = forceRefresh ? "&refresh=" + Guid.NewGuid().ToString("N") : "";
-        var document = await GetXmlAsync($"profiles/{steamId}/stats/{appId}/?xml=1&l=russian" + refresh, cancellationToken);
+        var document = await GetXmlAsync($"profiles/{steamId}/stats/{appId}/?xml=1&l={TrackerLanguage.SteamName}" + refresh, cancellationToken);
         return ParseAchievements(document, steamId, appId, _clock.GetUtcNow());
     }
 

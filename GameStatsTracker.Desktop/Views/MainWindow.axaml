@@ -60,6 +60,7 @@
                     <Button Content="Из файла .gstgame" Click="ImportClick" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
                     <Button Content="Обновить каталог" Command="{Binding RefreshCommand}" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
                     <Button Content="Достижения" Command="{Binding ShowAchievementsCommand}" IsVisible="{Binding HasSteam}"/>
+                    <Button x:Name="SettingsButton" Content="Настройки" Click="SettingsClick"/>
 					<Button
                         Content="▤   Логи"
                         Command="{Binding ShowLogsCommand}"
@@ -71,7 +72,7 @@
                 <StackPanel Spacing="8" Margin="0,12,0,8" IsVisible="{Binding HasSteam}">
                     <TextBlock Text="Steam" Foreground="White" FontWeight="SemiBold"/>
                     <Image Source="{Binding Steam.Avatar}" Width="48" Height="48" HorizontalAlignment="Left" IsVisible="{Binding Steam.IsSignedIn}"/>
-                    <TextBlock Text="{Binding Steam.Account}" FontSize="11" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                    <TextBlock Tag="ProfileName" Text="{Binding Steam.Account}" FontSize="11" Foreground="#AEB4C0" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Steam.SteamIdDisplay}" FontSize="10" Foreground="#8F96A3" IsVisible="{Binding Steam.IsSignedIn}"/>
                     <TextBlock Text="{Binding Steam.ProfileStatus}" FontSize="10" Foreground="#8F96A3" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
                     <Button Content="Открыть профиль" Command="{Binding Steam.OpenProfileCommand}" IsVisible="{Binding Steam.IsSignedIn}"/>
@@ -279,7 +280,7 @@
 
 						<ScrollViewer>
 							<TextBlock
-                                Text="{Binding LogsText}"
+                                Tag="OriginalText" Text="{Binding LogsText}"
                                 FontFamily="Consolas, 'Courier New', monospace"
                                 FontSize="13"
                                 Foreground="#AEB4C0"

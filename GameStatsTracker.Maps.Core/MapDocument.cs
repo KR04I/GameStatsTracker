@@ -17,6 +17,8 @@ public sealed class MapDocument
     public List<MapMarker> Markers { get; set; } = [];
     // Developer content, never account identity, credentials or player progress.
     public List<MapAchievementGuide> AchievementGuides { get; set; } = [];
+    // Missing AppID inherits the project routes. An explicit empty set disables them for that game.
+    public Dictionary<int, AchievementRoutes> AchievementRoutes { get; set; } = [];
     public MapDocument Clone() => JsonSerializer.Deserialize<MapDocument>(JsonSerializer.Serialize(this, MapJson.Options), MapJson.Options)!;
 }
 

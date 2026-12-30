@@ -6,6 +6,8 @@ using GameStatsTracker.Desktop.ViewModels;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using GameStatsTracker.Core;
+using GameStatsTracker.Desktop.Localization;
 
 namespace GameStatsTracker.Desktop.Views;
 
@@ -19,6 +21,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
     }
     private async void AboutClick(object? sender, RoutedEventArgs e) => await new InformationWindow().ShowDialog(this);
+    private async void SettingsClick(object? sender, RoutedEventArgs e) => await new LanguageSettingsWindow().ShowDialog(this);
 
     private async void GitHubAccessClick(object? sender, RoutedEventArgs e)
     {
@@ -69,7 +72,7 @@ public partial class MainWindow : Window
         {
             var selected = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = saves ? "Выберите папку сохранений" : "Выберите корневую папку игры", AllowMultiple = false
+                Title = TrackerLanguage.Text(saves ? "Выберите папку сохранений" : "Выберите корневую папку игры"), AllowMultiple = false
             });
             if (selected.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             vm.Error = null;
@@ -99,7 +102,7 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel vm) return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Установить трекер", FileTypeFilter = [new FilePickerFileType("GST") { Patterns = ["*.gstgame"] }]
+            Title = TrackerLanguage.Text("Установить трекер"), FileTypeFilter = [new FilePickerFileType("GST") { Patterns = ["*.gstgame"] }]
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path) await vm.ImportAsync(path);
     }

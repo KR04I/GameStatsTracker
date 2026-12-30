@@ -64,6 +64,21 @@ internal static class SteamCatalogChecks
                 check(bitmap.PixelSize.Width > 0 && bitmap.PixelSize.Height > 0, "Live Steam achievement icon URL downloads and decodes: " + id);
             }
             Console.WriteLine($"PASS live public Steam: App ID {appId}, {catalog.Count} achievements, {ids.Length} colored CDN icons decoded");
+            try
+            {
+                GameStatsTracker.Core.TrackerLanguage.Set("en", "english", null);
+                var translated = await SteamCommunityAchievementCatalog.LoadAsync(http, appId);
+                check(translated.Select(a => a.Id).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(catalog.Select(a => a.Id)),
+                    "Changing locale preserves the live Steam catalog's achievement IDs");
+                if (appId == 1546970)
+                {
+                    var example = translated.Single(a => a.Id.Equals("ach20", StringComparison.OrdinalIgnoreCase));
+                    check(!string.IsNullOrWhiteSpace(example.Title) && !GameStatsTracker.Desktop.Localization.Languages.HasRussian(example.Title),
+                        "Live Steam supplies the English achievement title");
+                    Console.WriteLine($"PASS live public Steam: ACH20 → {example.Title}");
+                }
+            }
+            finally { GameStatsTracker.Core.TrackerLanguage.Set("ru", "russian", null); }
         }
     }
 

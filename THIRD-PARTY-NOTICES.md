@@ -1,5 +1,11 @@
 # Сторонние компоненты GameStatsTracker
 
+## Локальный перевод
+
+Для локального перевода используются Microsoft.ML.OnnxRuntime и Microsoft.ML.Tokenizers (Microsoft, MIT). Лицензии и уведомления поставляются в каталоге `licenses`.
+
+При выборе английского языка отдельно загружается [OPUS-MT ru-en](https://huggingface.co/Helsinki-NLP/opus-mt-ru-en) (Helsinki-NLP, University of Helsinki, Jörg Tiedemann и участники OPUS-MT), [квантованная версия ONNX от Xenova](https://huggingface.co/Xenova/opus-mt-ru-en/tree/afe8c6c738ec81b6d033fd8f44f9678a639a7c67). Лицензии исходной модели: [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) и [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). GST использует готовую конверсию без изменения весов.
+
 Установщик для Windows подготовлен с помощью [Inno Setup](https://jrsoftware.org/isinfo.php) (Jordan Russell, Martijn Laan).
 
 Лицензии сторонних компонентов сохраняют силу независимо от канала выпуска. В папке licenses поставки находятся тексты из пакетов .NET Runtime (для автономной сборки), CommunityToolkit.Mvvm, SkiaSharp, HarfBuzzSharp и ANGLE, включая уведомления о встроенных зависимостях. Права на игровые материалы в эти разрешения не входят.

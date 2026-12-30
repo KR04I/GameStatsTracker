@@ -92,6 +92,7 @@ public sealed record PackageManifest(GameProject Project, Dictionary<string, str
                 var errors = MapValidation.CheckCatalog(map, Project.Catalog, false);
                 if (errors.Count > 0) throw new InvalidDataException(string.Join("\n", errors.Take(4)));
                 if (!mapIds.Add(map.MapId) || map.AchievementGuides.Any(g => g.AppId != Project.SteamAppId) ||
+                    map.AchievementRoutes.Keys.Any(id => id != Project.SteamAppId) ||
                     map.Markers.Any(m => m.Achievement is { } a && a.AppId != Project.SteamAppId))
                     throw new InvalidDataException("Повторная карта или неверный Steam App ID.");
             }

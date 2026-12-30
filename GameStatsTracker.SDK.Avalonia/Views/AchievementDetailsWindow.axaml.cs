@@ -18,22 +18,26 @@ public partial class AchievementDetailsWindow : Window
     }
     public void SetMapDescription(MapProject project, MapMarker marker)
     {
-        var notes = Details.Notes.Children;
+        SetMapDescription(Details, project, marker, _images, this);
+    }
+    internal static void SetMapDescription(AchievementDetailsView view, MapProject project, MapMarker marker, List<Bitmap> images, Window owner)
+    {
+        var notes = view.Notes.Children;
         notes.Clear();
-        foreach (var image in _images) image.Dispose();
-        _images.Clear();
+        foreach (var image in images) image.Dispose();
+        images.Clear();
         if (!string.IsNullOrWhiteSpace(marker.Description))
             notes.Add(new SelectableTextBlock { Text = marker.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
         foreach (string path in marker.Screenshots)
         {
-            var bitmap = LocalImages.Decode(project.GetAsset(path), thumbnailWidth: 640); _images.Add(bitmap);
+            var bitmap = LocalImages.Decode(project.GetAsset(path), thumbnailWidth: 640); images.Add(bitmap);
             var image = new Image { Source = bitmap, MaxHeight = 240, Stretch = Stretch.Uniform };
             image.PointerPressed += (_, _) =>
             {
                 var full = LocalImages.Decode(project.GetAsset(path));
                 var window = new Window { Title = marker.Title, Width = 1000, Height = 740,
                     Content = new Image { Source = full, Stretch = Stretch.Uniform } };
-                window.Closed += (_, _) => full.Dispose(); window.Show(this);
+                window.Closed += (_, _) => full.Dispose(); window.Show(owner);
             };
             notes.Add(image);
         }

@@ -31,6 +31,10 @@ public sealed class CachedSteamDataProvider(ISteamDataProvider source, string di
         await _gate.WaitAsync(token);
         try
         {
+            // Read the locale after entering the queue, immediately before the provider starts the request.
+            // Existing unsuffixed files were written exclusively by the Russian provider.
+            if (key.StartsWith("achievements-", StringComparison.Ordinal) && TrackerLanguage.Code is { } code && code != "ru")
+                key += "-" + code;
             string path = Path.Combine(directory, key + ".json");
             SteamData<T>? cached = _memory.TryGetValue(key, out var value) ? value as SteamData<T> : Read<T>(path);
             if (cached is not null) _memory[key] = cached;

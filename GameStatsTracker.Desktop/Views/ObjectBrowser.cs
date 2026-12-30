@@ -61,7 +61,7 @@ public sealed class ObjectBrowser : UserControl
     private void Filter()
     {
         _lastSearch = _search.Text;
-        var items = _objects.Values.Where(o => (o.Title + " " + GameProject.Key(o))
+        var items = _objects.Values.Where(o => (o.Title + " " + Core.TrackerLanguage.Text(o.Title, false) + " " + GameProject.Key(o))
             .Contains(_search.Text ?? "", StringComparison.OrdinalIgnoreCase)).Select(o => new Entry(o)).ToArray();
         _list.ItemsSource = items;
         if (items.Length > 0) _list.SelectedIndex = 0;

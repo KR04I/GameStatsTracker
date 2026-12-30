@@ -174,6 +174,7 @@ MapUiChecks.Run(Check);
 AgreementChecks.Run(Check);
 GameFolderChecks.Run(root, Check);
 AchievementUiChecks.Run(Check);
+LocalizationChecks.Run(Check, args.Contains("--translation-model"));
 #if GST_INTEGRATION
 DevToolsChecks.Run(Check);
 #endif

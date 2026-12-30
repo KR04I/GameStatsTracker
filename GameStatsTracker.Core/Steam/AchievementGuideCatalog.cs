@@ -11,6 +11,7 @@ public sealed record AchievementGuideDocument(int AppId, Dictionary<string, stri
     public Dictionary<string, SteamAchievement> Definitions { get; init; } = [];
     public Dictionary<string, string[]> Screenshots { get; init; } = [];
     public Dictionary<string, string[]> Tags { get; init; } = [];
+    public AchievementRoutes Routes { get; init; } = new();
 }
 
 // Developer-authored content. Keys are stable Steam API names, not localized titles or list positions.
@@ -45,6 +46,7 @@ public sealed class AchievementGuideCatalog
     }
 
     public SteamAchievement? GetDefinition(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Definitions, id);
+    public AchievementRoutes GetRoutes(int appId) => _documents.GetValueOrDefault(appId)?.Routes ?? new();
     public IReadOnlyList<string> GetTags(int appId, string id) => Find(_documents.GetValueOrDefault(appId)?.Tags, id) ?? [];
     public IEnumerable<string> GetAchievementIds(int appId) => _documents.TryGetValue(appId, out var doc)
         ? doc.Definitions.Keys.Concat(doc.Achievements.Keys).Concat(doc.Tags.Keys).Distinct(StringComparer.OrdinalIgnoreCase) : [];
@@ -79,6 +81,7 @@ public sealed class AchievementGuideCatalog
         ValidateStatistics(document);
         ValidateMedia(document);
         ValidateTags(document);
+        (document.Routes ?? throw new InvalidDataException("Некорректные маршруты достижений.")).Validate();
         _documents[document.AppId] = document;
         _statistics[document.AppId] = new(document.StatisticLinks, StringComparer.Ordinal);
         _games[document.AppId] = new(document.Achievements, StringComparer.Ordinal);

@@ -14,7 +14,7 @@ public static partial class SteamCommunityAchievementCatalog
         if (appId <= 0) throw new ArgumentOutOfRangeException(nameof(appId));
         try
         {
-            using var response = await http.GetAsync($"https://steamcommunity.com/stats/{appId}/achievements/?l=russian", HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await http.GetAsync($"https://steamcommunity.com/stats/{appId}/achievements/?l={TrackerLanguage.SteamName}", HttpCompletionOption.ResponseHeadersRead, token);
             if (!response.IsSuccessStatusCode)
                 throw new SteamCommunityException("Steam не предоставил страницу достижений. Повторите загрузку позже.");
             using var stream = await response.Content.ReadAsStreamAsync(token);

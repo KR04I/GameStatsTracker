@@ -1,5 +1,80 @@
 {
   "appId": 1546970,
+  "routes": {
+    "defaultId": "islands",
+    "items": [
+      {
+        "id": "islands", "title": "По островам", "titleEn": "By island",
+        "stages": [
+          {
+            "id": "portland", "title": "Портленд", "titleEn": "Portland",
+            "entries": [
+              { "id": "ach01" },
+              { "id": "ach22", "note": "Удобнее пройти в начале игры, пока банды не нападают на скорую.", "noteEn": "Try this early, before hostile gangs start attacking the ambulance." },
+              { "id": "ach21" }, { "id": "ach23" },
+              { "id": "ach26", "action": "start", "note": "Начните задания экстренных служб в Портленде.", "noteEn": "Start emergency service missions in Portland." },
+              { "id": "ach20", "action": "start", "note": "RC Toyz: Diablo Destruction, Mafia Massacre.", "noteEn": "RC Toyz: Diablo Destruction, Mafia Massacre." },
+              { "id": "ach27", "action": "start", "note": "Соберите пакеты Портленда.", "noteEn": "Collect the packages on Portland." },
+              { "id": "ach11", "action": "start", "note": "Выполните уникальные прыжки на первом острове.", "noteEn": "Complete the unique jumps on the first island." },
+              { "id": "ach09" },
+              { "id": "ach08", "action": "last_chance", "missionId": "luigi-5", "note": "Сохранитесь перед заданием «Бал легавых».", "noteEn": "Save before The Fuzz Ball." },
+              { "id": "ach02", "action": "last_chance", "missionId": "joey-1", "note": "Сделайте отдельное сохранение до начала первого задания Джоуи.", "noteEn": "Make a separate save before Joey's first mission." },
+              { "id": "ach07", "action": "last_chance", "missionId": "joey-2", "note": "Сохранитесь до второго задания Джоуи.", "noteEn": "Save before Joey's second mission." },
+              { "id": "ach04" },
+              { "id": "ach05", "action": "last_chance", "missionId": "toni-4", "note": "Сохранитесь перед заданием «Переполох в Чайна-Тауне».", "noteEn": "Save before Triads and Tribulations." },
+              { "id": "ach16" }
+            ]
+          },
+          {
+            "id": "staunton", "title": "Стонтон-Айленд", "titleEn": "Staunton Island",
+            "entries": [
+              { "id": "ach20", "action": "continue", "note": "RC Toyz: Casino Calamity.", "noteEn": "RC Toyz: Casino Calamity." },
+              { "id": "ach27", "action": "continue", "note": "Соберите пакеты Стонтон-Айленда.", "noteEn": "Collect the packages on Staunton Island." },
+              { "id": "ach11", "action": "continue" }, { "id": "ach26", "action": "continue" }, { "id": "ach19" }, { "id": "ach17" }
+            ]
+          },
+          {
+            "id": "shoreside", "title": "Шорсайд-Вейл", "titleEn": "Shoreside Vale",
+            "entries": [
+              { "id": "ach20", "action": "finish", "note": "RC Toyz: Rumpo Rampage. Проверьте, пройдены ли остальные три задания.", "noteEn": "RC Toyz: Rumpo Rampage. Check that you finished the other three missions." },
+              { "id": "ach27", "action": "finish", "note": "Соберите оставшиеся пакеты и проверьте общий счётчик.", "noteEn": "Collect the remaining packages and check the total." },
+              { "id": "ach11", "action": "finish" }, { "id": "ach26", "action": "finish" }, { "id": "ach18" }
+            ]
+          },
+          {
+            "id": "city", "title": "Весь Либерти-Сити", "titleEn": "Across Liberty City",
+            "entries": [
+              { "id": "ach03", "action": "anytime" }, { "id": "ach06", "action": "anytime" },
+              { "id": "ach10", "action": "anytime" }, { "id": "ach12", "action": "anytime" },
+              { "id": "ach13", "action": "anytime" }, { "id": "ach14", "action": "anytime" },
+              { "id": "ach15" }, { "id": "ach24", "action": "anytime" }, { "id": "ach25" }
+            ]
+          },
+          {
+            "id": "completion", "title": "Завершение игры", "titleEn": "Completion",
+            "entries": [ { "id": "ach28" }, { "id": "ach29" } ]
+          }
+        ]
+      },
+      {
+        "id": "activities", "title": "По видам деятельности", "titleEn": "By activity",
+        "stages": [
+          { "id": "story", "title": "Сюжет и поручения", "titleEn": "Story and missions", "entries": [
+            { "id": "ach01" }, { "id": "ach08", "action": "last_chance", "missionId": "luigi-5" },
+            { "id": "ach02", "action": "last_chance", "missionId": "joey-1" }, { "id": "ach07", "action": "last_chance", "missionId": "joey-2" },
+            { "id": "ach04" }, { "id": "ach05", "action": "last_chance", "missionId": "toni-4" },
+            { "id": "ach16" }, { "id": "ach17" }, { "id": "ach19" }, { "id": "ach18" } ] },
+          { "id": "services", "title": "Городские службы", "titleEn": "Vehicle missions", "entries": [
+            { "id": "ach22" }, { "id": "ach21" }, { "id": "ach23" }, { "id": "ach26" }, { "id": "ach13" } ] },
+          { "id": "exploration", "title": "Испытания и поиск", "titleEn": "Challenges and exploration", "entries": [
+            { "id": "ach09" }, { "id": "ach10" }, { "id": "ach11" }, { "id": "ach20" }, { "id": "ach27" } ] },
+          { "id": "stats", "title": "Бой и статистика", "titleEn": "Combat and statistics", "entries": [
+            { "id": "ach03" }, { "id": "ach06" }, { "id": "ach12" }, { "id": "ach14" }, { "id": "ach15" }, { "id": "ach24" }, { "id": "ach25" } ] },
+          { "id": "completion", "title": "На 100%", "titleEn": "100% completion", "entries": [ { "id": "ach28" }, { "id": "ach29" } ] }
+        ]
+      }
+    ]
+  },
   "tags": {
     "ach01": ["story"],
     "ach03": ["grind"],

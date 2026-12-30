@@ -38,7 +38,8 @@ public sealed class SteamApiClient(HttpClient http, int appId)
         if (apiKey.Length != 32 || !apiKey.All(Uri.IsHexDigit))
             throw new InvalidOperationException("Введите Steam Web API Key (32 шестнадцатеричных символа).");
         var key = Uri.EscapeDataString(apiKey);
-        using var schema = await GetAsync($"ISteamUserStats/GetSchemaForGame/v2/?key={key}&appid={appId}&l=russian", cancellationToken);
+        string language = TrackerLanguage.SteamName;
+        using var schema = await GetAsync($"ISteamUserStats/GetSchemaForGame/v2/?key={key}&appid={appId}&l={language}", cancellationToken);
         if (!schema.RootElement.TryGetProperty("game", out var game) ||
             !game.TryGetProperty("availableGameStats", out var stats) ||
             !stats.TryGetProperty("achievements", out var definitions))
@@ -51,7 +52,7 @@ public sealed class SteamApiClient(HttpClient http, int appId)
             if (!SteamOpenId.IsSteamId(steamId)) throw new InvalidDataException("Некорректный Steam ID.");
             try
             {
-                using var player = await GetAsync($"ISteamUserStats/GetPlayerAchievements/v1/?key={key}&steamid={steamId}&appid={appId}&l=russian", cancellationToken);
+                using var player = await GetAsync($"ISteamUserStats/GetPlayerAchievements/v1/?key={key}&steamid={steamId}&appid={appId}&l={language}", cancellationToken);
                 var data = player.RootElement.GetProperty("playerstats");
                 if (!data.TryGetProperty("success", out var success) || !success.GetBoolean() ||
                     !data.TryGetProperty("achievements", out var achievements))

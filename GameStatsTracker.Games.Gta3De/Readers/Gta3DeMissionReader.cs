@@ -81,6 +81,11 @@ public static class Gta3DeMissionReader
             };
             missions.Add(new(mission, value));
         }
+        // The first race becomes replayable. Later missions prove it was won in this snapshot.
+        int race = missions.FindIndex(m => m.Definition.Id == "courtney-1");
+        if (race >= 0 && missions[race].IsCompleted != true && missions.Any(m =>
+            (m.Definition.Id is "courtney-2" or "courtney-3" or "courtney-4") && m.IsCompleted == true))
+            missions[race] = missions[race] with { Value = 1 };
         return missions.AsReadOnly();
     }
 

@@ -29,7 +29,7 @@ public partial class InformationWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Title = "Пользовательское соглашение — GameStatsTracker";
             Heading.Text = "Добро пожаловать в GameStatsTracker";
-            Dismiss.Content = "Выйти";
+            Dismiss.Content = "Выйти из приложения";
             if (!AppInfo.IsBeta)
             {
                 Accept.Content = "Продолжить";
@@ -67,7 +67,7 @@ public partial class InformationWindow : Window
             bool heading = paragraph.StartsWith('#');
             Paragraphs.Children.Add(new SelectableTextBlock
             {
-                Text = paragraph.TrimStart('#', ' '), TextWrapping = TextWrapping.Wrap,
+                Tag = "OriginalText", Text = paragraph.TrimStart('#', ' '), TextWrapping = TextWrapping.Wrap,
                 FontSize = heading ? 17 : 14, FontWeight = heading ? FontWeight.SemiBold : FontWeight.Normal,
                 Foreground = heading ? Brushes.White : Brushes.Gainsboro
             });

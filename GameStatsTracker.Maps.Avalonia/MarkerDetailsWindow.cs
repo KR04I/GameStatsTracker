@@ -10,6 +10,20 @@ namespace GameStatsTracker.Maps.Avalonia;
 
 public sealed class MarkerDetailsWindow : Window
 {
+    private readonly MarkerDetailsView _view;
+    public Func<string, Control?>? MissionContent { get => _view.MissionContent; set => _view.MissionContent = value; }
+    public void SetProgress(MapDocument map, MapMarker marker, GameStateSnapshot? snapshot) => _view.SetProgress(map, marker, snapshot);
+    public void SetState(string text) => _view.SetState(text);
+    public MarkerDetailsWindow(MapProject project, MapMarker marker, string state, Action? hide = null)
+    {
+        Title = marker.Title; Width = 480; Height = 580; MinWidth = 340; MinHeight = 260;
+        Content = _view = new MarkerDetailsView(project, marker, state, hide is null ? null : () => { hide(); Close(); });
+        Closed += (_, _) => _view.Dispose();
+    }
+}
+
+public sealed class MarkerDetailsView : UserControl, IDisposable
+{
     private readonly List<Bitmap> _images = [];
     private readonly TextBlock _state = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
     private readonly StackPanel _progress = new() { Spacing = 6 };
@@ -43,9 +57,9 @@ public sealed class MarkerDetailsWindow : Window
     }
     public void SetState(string text) => _state.Text = text;
 
-    public MarkerDetailsWindow(MapProject project, MapMarker marker, string state, Action? hide = null)
+    public MarkerDetailsView(MapProject project, MapMarker marker, string state, Action? hide = null)
     {
-        Title = marker.Title; Width = 480; Height = 580; MinWidth = 340; MinHeight = 260;
+
         var content = new StackPanel { Spacing = 12, Margin = new Thickness(20) };
         content.Children.Add(new TextBlock { Text = marker.Title, FontSize = 23, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
         content.Children.Add(new TextBlock { Text = project.Document.Categories.FirstOrDefault(c => c.Id == marker.CategoryId)?.Title });
@@ -62,16 +76,20 @@ public sealed class MarkerDetailsWindow : Window
                 var full = LocalImages.Decode(project.GetAsset(path));
                 var window = new Window { Title = marker.Title, Width = 1000, Height = 740,
                     Content = new Image { Source = full, Stretch = global::Avalonia.Media.Stretch.Uniform } };
-                window.Closed += (_, _) => full.Dispose(); window.Show(this);
+                window.Closed += (_, _) => full.Dispose(); if (TopLevel.GetTopLevel(this) is Window owner) window.Show(owner); else full.Dispose();
             };
             content.Children.Add(image);
         }
         if (hide is not null)
         {
             var button = new Button { Content = "Скрыть маркер", HorizontalAlignment = HorizontalAlignment.Left };
-            button.Click += (_, _) => { hide(); Close(); }; content.Children.Add(button);
+            button.Click += (_, _) => hide(); content.Children.Add(button);
         }
         Content = new ScrollViewer { Content = content };
-        Closed += (_, _) => { foreach (var bitmap in _images) bitmap.Dispose(); };
+    }
+    public void Dispose()
+    {
+        foreach (var bitmap in _images) bitmap.Dispose();
+        _images.Clear();
     }
 }

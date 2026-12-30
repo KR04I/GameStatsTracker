@@ -19,6 +19,12 @@ public static partial class MapValidation
         RequireAsset(project, map.BaseImage);
         if (map.AchievementGuides is null || map.AchievementGuides.Count > 5000)
             Fail("Некорректный каталог достижений карты.");
+        if (map.AchievementRoutes is null || map.AchievementRoutes.Count > 50) Fail("Некорректные маршруты карты.");
+        foreach (var (appId, routes) in map.AchievementRoutes)
+        {
+            if (appId <= 0 || routes is null) Fail("Некорректный AppID маршрута.");
+            routes.Validate();
+        }
         var achievementIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var guide in map.AchievementGuides!)
         {

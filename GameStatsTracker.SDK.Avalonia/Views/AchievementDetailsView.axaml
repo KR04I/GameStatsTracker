@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
         xmlns:views="using:GameStatsTracker.Desktop.Views"
+        xmlns:maps="using:GameStatsTracker.Maps.Avalonia"
         x:Class="GameStatsTracker.Desktop.Views.AchievementDetailsView"
         x:DataType="vm:SteamAchievementViewModel">
     <ScrollViewer x:Name="Scroller" Padding="20" HorizontalScrollBarVisibility="Disabled">
@@ -13,18 +14,7 @@
                     <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Grid>
-            <ItemsControl ItemsSource="{Binding TagLabels}" IsVisible="{Binding HasTags}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="x:String">
-                        <Border Background="#253B50" CornerRadius="5" Padding="9,4" Margin="0,0,6,5">
-                            <TextBlock Text="{Binding}" FontSize="13" Foreground="#BBDFFF"/>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <maps:AchievementTagBadges ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}" FontSize="13"/>
             <TextBlock Text="Условие Steam" FontSize="18" Foreground="#75D99A"/>
             <SelectableTextBlock Text="{Binding Definition.Description}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
             <Border IsVisible="{Binding HasStatisticProgress}" Background="#20252E" CornerRadius="8" Padding="14">

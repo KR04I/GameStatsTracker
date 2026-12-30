@@ -19,10 +19,10 @@ public sealed class AchievementTagFilter : UserControl
 
     public AchievementTagFilter()
     {
-        var options = new WrapPanel { Width = 355 };
+        var options = new WrapPanel { Width = 355, ItemSpacing = 14, LineSpacing = 2 };
         foreach (var tag in AchievementTag.All)
         {
-            var box = new CheckBox { Content = tag.Title, Margin = new Thickness(0, 0, 14, 2) };
+            var box = AchievementTagBadge.CreateCheckBox(tag);
             _choices.Add(tag.Id, box);
             options.Children.Add(box);
             box.IsCheckedChanged += (_, _) => Update(() => _untagged.IsChecked = false);

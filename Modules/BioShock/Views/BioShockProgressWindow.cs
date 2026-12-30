@@ -80,7 +80,10 @@ public sealed class BioShockProgressWindow : Window
             (known < entries.Length ? "Для части записей нет подтверждённого состояния: «Нет данных» не означает отсутствие прогресса.\n" : "") + snapshot?.Source;
         string query = _search.Text?.Trim() ?? "";
         _rows.Children.Clear();
-        foreach (var entry in entries.Where(e => (e.Title + " " + e.Description + " " + e.Location).Contains(query, StringComparison.OrdinalIgnoreCase)))
+        foreach (var entry in entries.Where(e => (e.Title + " " + e.Description + " " + e.Location).Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            GameStatsTracker.Core.TrackerLanguage.Text(e.Title ?? "", false).Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            GameStatsTracker.Core.TrackerLanguage.Text(e.Description ?? "", false).Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            GameStatsTracker.Core.TrackerLanguage.Text(e.Location ?? "", false).Contains(query, StringComparison.OrdinalIgnoreCase)))
         {
             var appearance = Appearance(State(entry), _quests);
             var brush = new SolidColorBrush(Color.Parse(appearance.Color));
