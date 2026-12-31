@@ -146,9 +146,11 @@ internal static class BioShockChecks
         var states = new GameObjectStateStore();
         // The page polls the local game asynchronously. It must never replace the synthetic
         // quest snapshots used below, even if its last poll completes after the window closes.
-        using var bioShockPage = new BioShockPage(new GameObjectStateStore());
+        using var bioShockPage = new BioShockPage(new GameObjectStateStore(), gameDirectory: "Modules/BioShock/Project");
         var window = new Window { Content = bioShockPage }; window.Show(); Dispatcher.UIThread.RunJobs();
-        check(window.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Открыть интерактивные карты"), "BioShock map navigation");
+        var mapEntry = GameStatsTracker.SDK.GameNavigation.For(bioShockPage).Entries.Single(e => e.Id == "map");
+        check(mapEntry.Visible?.Invoke() == true && mapEntry.Create() is ContentControl && !window.OwnedWindows.Any(),
+            "BioShock registers its bundled map as an embedded section");
         window.Close(); Dispatcher.UIThread.RunJobs();
 
         var progress = new BioShockProgressWindow(states, BioShockProgressCatalog.Diaries, false);

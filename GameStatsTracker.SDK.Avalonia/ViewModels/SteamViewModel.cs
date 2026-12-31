@@ -39,6 +39,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     {
         if (ReferenceEquals(sender, this) || _disposed || !string.Equals(sender._accountPath, _accountPath, StringComparison.OrdinalIgnoreCase)) return;
         SetAccount(id); ClearAchievements();
+        if (_appId <= 0) Status = "";
         if (id is not null)
         {
             if (IsBusy) _reloadAccount = true;
@@ -244,6 +245,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     public SteamViewModel(ISteamDataProvider? provider = null, string? storageDirectory = null, HttpClient? http = null, int appId = 0, string? gameDirectory = null, string? gameId = null)
     {
         _appId = appId;
+        if (appId <= 0) Status = "";
         _ownsHttp = http is null;
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         string directory = storageDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
@@ -284,7 +286,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
         else await InitializeAsync();
     }
 
-    public Task InitializeAsync() => IsSignedIn && _appId > 0 ? LoadAchievementsAsync(false) : Task.CompletedTask;
+    public Task InitializeAsync() => IsSignedIn ? LoadSteamAsync(false) : Task.CompletedTask;
     private bool CanSignIn() => !IsSignedIn && !IsBusy && !_disposed;
     private bool CanRefresh() => IsSignedIn && !IsBusy && !_disposed;
 
@@ -314,7 +316,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             Avatar?.Dispose(); Avatar = bitmap;
         }
         catch (Exception ex) when (ex is SteamCommunityException or HttpRequestException or OperationCanceledException or ArgumentException or IOException)
-        { if (!_disposed) ProfileStatus = ex is SteamCommunityException ? ex.Message : "Не удалось обновить профиль или аватар. Показаны последние доступные данные."; }
+        { if (!_disposed && _steamId == id) ProfileStatus = ex is SteamCommunityException ? ex.Message : "Не удалось обновить профиль или аватар. Показаны последние доступные данные."; }
     }
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSignIn))]
@@ -338,7 +340,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
                 Directory.CreateDirectory(Path.GetDirectoryName(_accountPath)!);
                 // Public identifier only; not a persistent Steam session or credential.
                 File.WriteAllText(_accountPath, JsonSerializer.Serialize(id));
-                Status = "Вход выполнен. Загружаем профиль и достижения…";
+                Status = _appId > 0 ? "Вход выполнен. Загружаем профиль и достижения…" : "";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             { Status = "Вход выполнен, но Steam ID не удалось сохранить на диск."; }
@@ -374,18 +376,18 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
-    private Task RefreshAsync() => LoadAchievementsAsync(true);
+    private Task RefreshAsync() => LoadSteamAsync(true);
 
-    private async Task LoadAchievementsAsync(bool forceRefresh)
+    private async Task LoadSteamAsync(bool forceRefresh)
     {
         if (!CanRefresh()) return;
         IsBusy = true;
-        Status = "Загрузка достижений Steam…";
+        if (_appId > 0) Status = "Загрузка достижений Steam…";
         string? requestedAccount = _steamId;
         try
         {
             await RefreshProfileAsync();
-            if (requestedAccount is null || requestedAccount != _steamId) return;
+            if (_disposed || _appId <= 0 || requestedAccount is null || requestedAccount != _steamId) return;
             var language = TrackerLanguage.Code;
             var data = forceRefresh
                 ? await _provider.RefreshAchievementsAsync(requestedAccount, _appId, _lifetime.Token)

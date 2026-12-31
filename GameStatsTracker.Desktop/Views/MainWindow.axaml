@@ -13,17 +13,17 @@
     RequestedThemeVariant="Dark"
     Background="#101216">
 
-	<Grid ColumnDefinitions="250,*">
+	<Grid x:Name="Shell" ColumnDefinitions="250,*">
 
 		<!-- Левая панель -->
 		<Border
-            Grid.Column="0"
+            x:Name="SidePanel" Grid.Column="0"
             Background="#171A20"
-            Padding="24">
+            Padding="16,18">
 
 			<Grid RowDefinitions="Auto,Auto,*,Auto">
 
-				<StackPanel
+                <StackPanel IsVisible="{Binding !IsGameDetailsPage}"
                     Grid.Row="0"
                     Spacing="3">
 
@@ -40,9 +40,14 @@
 
 				</StackPanel>
 
-				<Border
+                <StackPanel Grid.Row="0" Spacing="15" IsVisible="{Binding IsGameDetailsPage}">
+                    <Button Content="←  Библиотека игр" Command="{Binding ShowGamesCommand}" Background="Transparent"
+                            Foreground="#B7C7E6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,6"/>
+                    <TextBlock Text="{Binding GameTitle}" TextWrapping="Wrap" Margin="8,0" Foreground="White" FontSize="18" FontWeight="SemiBold"/>
+                </StackPanel>
+                <Border
                     Grid.Row="1"
-                    Margin="0,32,0,16"
+                    Margin="0,16,0,12"
                     Height="1"
                     Background="#2A303B"/>
 
@@ -51,6 +56,7 @@
 
 					<Button
                         Content="▣   Игры"
+                        IsVisible="{Binding !IsGameDetailsPage}"
                         Command="{Binding ShowGamesCommand}"
                         HorizontalContentAlignment="Left"
                         Padding="14"
@@ -59,37 +65,48 @@
 
                     <Button Content="Из файла .gstgame" Click="ImportClick" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
                     <Button Content="Обновить каталог" Command="{Binding RefreshCommand}" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
-                    <Button Content="Достижения" Command="{Binding ShowAchievementsCommand}" IsVisible="{Binding HasSteam}"/>
-                    <Button x:Name="SettingsButton" Content="Настройки" Click="SettingsClick"/>
+                    <StackPanel x:Name="SectionMenu" Spacing="4"/>
+                    <Button x:Name="LegacyAchievements" Content="Достижения" Command="{Binding ShowAchievementsCommand}" IsVisible="False"/>
 					<Button
                         Content="▤   Логи"
+                        IsVisible="{Binding !IsGameDetailsPage}"
                         Command="{Binding ShowLogsCommand}"
                         HorizontalContentAlignment="Left"
                         Padding="14"
                         Background="Transparent"
                         Foreground="#AEB4C0"/>
 
-                <StackPanel Spacing="8" Margin="0,12,0,8" IsVisible="{Binding HasSteam}">
-                    <TextBlock Text="Steam" Foreground="White" FontWeight="SemiBold"/>
-                    <Image Source="{Binding Steam.Avatar}" Width="48" Height="48" HorizontalAlignment="Left" IsVisible="{Binding Steam.IsSignedIn}"/>
-                    <TextBlock Tag="ProfileName" Text="{Binding Steam.Account}" FontSize="11" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Steam.SteamIdDisplay}" FontSize="10" Foreground="#8F96A3" IsVisible="{Binding Steam.IsSignedIn}"/>
-                    <TextBlock Text="{Binding Steam.ProfileStatus}" FontSize="10" Foreground="#8F96A3" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
-                    <Button Content="Открыть профиль" Command="{Binding Steam.OpenProfileCommand}" IsVisible="{Binding Steam.IsSignedIn}"/>
-                    <TextBlock Text="{Binding Steam.Status}" FontSize="11" Foreground="#8F96A3" TextWrapping="Wrap" MaxHeight="110" TextTrimming="CharacterEllipsis"/>
-                    <Button Content="Войти через Steam" Command="{Binding Steam.SignInCommand}" IsVisible="{Binding Steam.IsSignedOut}" Padding="12,8"/>
-                    <Button Content="Отменить вход" Command="{Binding Steam.SignInCancelCommand}" IsVisible="{Binding Steam.SignInCommand.IsRunning}"/>
-                    <Button Content="Выйти" Command="{Binding Steam.SignOutCommand}" IsVisible="{Binding Steam.IsSignedIn}"/>
-                </StackPanel>
                 </StackPanel>
                 </ScrollViewer>
 
-                <StackPanel Grid.Row="3" Spacing="10" Margin="0,12,0,0">
+                <StackPanel Grid.Row="3" Spacing="4" Margin="0,12,0,0">
+                    <Border x:Name="SteamPanel" Background="#202835" CornerRadius="10" Padding="10" Margin="0,0,0,6">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Steam" FontWeight="SemiBold" Foreground="#B7D7F9"/>
+                            <Grid ColumnDefinitions="36,*" ColumnSpacing="8" IsVisible="{Binding SteamProfile.IsSignedIn}">
+                                <Image Source="{Binding SteamProfile.Avatar}" Width="36" Height="36"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Tag="ProfileName" Text="{Binding SteamProfile.Account}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.Account}"/>
+                                    <TextBlock Text="{Binding SteamProfile.SteamIdDisplay}" FontSize="11" Foreground="#AEBBD0"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding SteamProfile.ProfileStatus}" FontSize="11" Foreground="#AEBBD0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.ProfileStatus}" IsVisible="{Binding SteamProfile.IsSignedIn}"/>
+                            <WrapPanel IsVisible="{Binding SteamProfile.IsSignedIn}">
+                                <Button Content="Открыть профиль" Command="{Binding SteamProfile.OpenProfileCommand}" Padding="6,5" FontSize="12"/>
+                                <Button Content="Выйти" Command="{Binding SteamProfile.SignOutCommand}" Background="Transparent" Padding="6,5" FontSize="12"/>
+                            </WrapPanel>
+                            <Button Content="Войти через Steam" Command="{Binding SteamProfile.SignInCommand}" IsVisible="{Binding SteamProfile.IsSignedOut}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                            <Button Content="Отменить вход" Command="{Binding SteamProfile.SignInCancelCommand}" IsVisible="{Binding SteamProfile.SignInCommand.IsRunning}"/>
+                            <TextBlock Text="{Binding SteamProfile.Status}" FontSize="11" Foreground="#BFCCDE" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.Status}" IsVisible="{Binding SteamProfile.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Height="1" Background="#303744" Margin="0,0,0,6"/>
+                    <Button x:Name="SettingsButton" Content="Настройки" Click="SettingsClick" Background="Transparent" Foreground="#B7C7E6" Padding="8,6"/>
                     <Grid ColumnDefinitions="*,Auto">
-                        <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="0,6"/>
+                        <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="8,6"/>
                         <TextBlock Grid.Column="1" x:Name="PublicVersion" Text="{x:Static app:AppInfo.Version}" IsVisible="{x:Static app:AppInfo.ShowPublicVersion}" VerticalAlignment="Center" Foreground="#AEB4C0" FontSize="12"/>
                     </Grid>
-                    <Border x:Name="BuildMark" IsVisible="{x:Static app:AppInfo.ShowBuildMark}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="0,14,0,0">
+                    <Border x:Name="BuildMark" IsVisible="{x:Static app:AppInfo.ShowBuildMark}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="8,8,0,0">
                         <StackPanel Spacing="4">
                             <TextBlock x:Name="BuildChannel" Text="{x:Static app:AppInfo.ChannelLabel}" Foreground="#FFCF84" FontWeight="Bold" FontSize="12"/>
                             <TextBlock Text="{x:Static app:AppInfo.BadgeVersion}" Foreground="#E4E8F2" FontSize="13"/>
@@ -103,8 +120,17 @@
 		</Border>
 
 		<!-- Основная область -->
-		<ScrollViewer
-            Grid.Column="1"
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+            <Border Background="#15191F" BorderBrush="#2A303B" BorderThickness="0,0,0,1" Padding="18,12" IsVisible="{Binding IsGameDetailsPage}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="☰" Click="ToggleMenu" ToolTip.Tip="Меню"/>
+                <Button x:Name="GoBack" Content="←  Назад" Click="BackClick"/>
+                <Button x:Name="GoForward" Content="→" ToolTip.Tip="Вперёд" Click="ForwardClick" IsEnabled="False"/>
+                <TextBlock x:Name="SectionTitle" FontSize="20" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="10,0"/>
+            </StackPanel>
+            </Border>
+            <Grid x:Name="Deck" Grid.Row="1" ClipToBounds="True">
+        <ScrollViewer x:Name="Overview"
             Padding="40">
 
 			<Grid>
@@ -181,7 +207,19 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-                <StackPanel Spacing="12" IsVisible="{Binding IsGameDetailsPage}">
+                <StackPanel Spacing="18" IsVisible="{Binding IsGameDetailsPage}">
+                    <ContentControl Content="{Binding GameContent}" HorizontalContentAlignment="Stretch"/>
+                    <ItemsControl ItemsSource="{Binding Goals}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProgressBarModel">
+                                <StackPanel Width="280" Margin="0,0,16,8" Spacing="6">
+                                    <TextBlock Text="{Binding Caption}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="5" Foreground="#75D99A" Background="#292E38"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <ContentControl Content="{Binding GameFolders}" HorizontalContentAlignment="Stretch" IsVisible="{Binding GameFolders, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <ContentControl.ContentTemplate>
                             <DataTemplate x:DataType="vm:GameFoldersViewModel">
@@ -212,19 +250,6 @@
                             </DataTemplate>
                         </ContentControl.ContentTemplate>
                     </ContentControl>
-                    <ItemsControl ItemsSource="{Binding Goals}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ProgressBarModel">
-                                <StackPanel Width="280" Margin="0,0,16,8" Spacing="6">
-                                    <TextBlock Text="{Binding Caption}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
-                                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="5" Foreground="#75D99A" Background="#292E38"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <ContentControl Content="{Binding Browser}" HorizontalContentAlignment="Stretch"/>
-                    <ContentControl Content="{Binding GameContent}" HorizontalContentAlignment="Stretch"/>
                 </StackPanel>
                 <!-- Страница логов -->
 				<StackPanel
@@ -292,5 +317,7 @@
 
 			</Grid>
 		</ScrollViewer>
+            </Grid>
+        </Grid>
 	</Grid>
 </Window>

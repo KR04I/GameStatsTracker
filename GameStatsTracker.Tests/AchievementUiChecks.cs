@@ -242,10 +242,65 @@ internal static class AchievementUiChecks
         mapCard.Close();
         var main = new Avalonia.Controls.Window { Content = new GtaPage { DataContext = mainVm } };
         main.Show(); Dispatcher.UIThread.RunJobs();
-        mainVm.ShowAchievementsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
-        mainVm.ShowAchievementsCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+
+        var embedded = new AchievementsWindow { DataContext = mainVm.Steam };
+        main.Content = GameStatsTracker.SDK.GameNavigation.Embed(embedded);
+        Dispatcher.UIThread.RunJobs();
+        check(main.GetVisualDescendants().OfType<AchievementDetailsView>().Any() && !main.OwnedWindows.Any(), "Achievement pane embedded without owned windows");
+        embedded.Close();
         main.Close(); Dispatcher.UIThread.RunJobs();
-        check(true, "Main window achievement command reuses window and closes child windows");
+
+        var shell = new MainWindow();
+        shell.Show();
+        var host = new MainWindowViewModel { IsGamesPage = false, IsGameDetailsPage = true };
+        shell.DataContext = host;
+        var menu = shell.FindControl<StackPanel>("SectionMenu")!;
+        var profile = shell.FindControl<Border>("SteamPanel")!;
+        check(profile.IsEffectivelyVisible && !host.HasSteam && profile.GetVisualDescendants().OfType<Button>()
+            .Any(b => b.Command == host.SteamProfile.SignInCommand || b.Command == host.SteamProfile.SignOutCommand),
+            "Steam account available independently of game support");
+        void ClickSection(string id)
+        {
+            var button = menu.Children.OfType<Button>().Single(b => Equals(b.Tag, id));
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var visible = shell.FindControl<Grid>("Deck")!.Children.Single(c => c.IsVisible);
+            check(!shell.OwnedWindows.Any() && shell.FindControl<TextBlock>("SectionTitle")!.Text != "" &&
+                (id == "overview" ? visible is ScrollViewer : visible is ContentControl { Content: Control }) &&
+                visible.Bounds.Width > 0 && visible.Bounds.Height > 0,
+                "Main window hosts game section: " + id);
+            if (id == "map")
+            {
+                var map = visible.GetVisualDescendants().OfType<MapView>().Single();
+                check(map.IsEffectivelyVisible && map.Bounds.Width > 300 && map.Bounds.Height > 300, "Embedded map is sized");
+            }
+        }
+        using (var gta = new GtaModule())
+        {
+            gta.Start(new(gameProject, "Modules/Gta3De/Project", directory, new(), () => { }, _ => { }));
+            host.GameTitle = gameProject.Title;
+            host.GameContent = gta.Page;
+            Dispatcher.UIThread.RunJobs();
+            check(menu.Children.OfType<Button>().Select(b => b.Tag).SequenceEqual(new object[]
+                { "overview", "statistics", "missions", "packages", "achievements", "map" }), "GTA sidebar is populated by the game module");
+            foreach (var id in new[] { "missions", "statistics", "packages", "achievements", "map", "overview" }) ClickSection(id);
+            check(gta.Page.IsEffectivelyVisible, "GTA overview restored");
+            host.GameContent = null;
+        }
+        using (var bio = new BioShockPage(new(), gameDirectory: directory))
+        {
+            host.GameTitle = "BioShock";
+            host.GameContent = bio;
+            Dispatcher.UIThread.RunJobs();
+            check(menu.Children.OfType<Button>().Select(b => b.Tag).SequenceEqual(new object[]
+                { "overview", "quests", "diaries", "achievements" }), "BioShock sidebar replaces GTA and omits missing map");
+            ClickSection("diaries"); ClickSection("overview");
+            host.GameContent = null;
+        }
+        host.ShowGamesCommand.Execute(null); Dispatcher.UIThread.RunJobs();
+        check(profile.IsEffectivelyVisible && menu.Children.Count == 0, "Steam profile remains above settings in library");
+        shell.Close(); Dispatcher.UIThread.RunJobs();
+
         Console.WriteLine("PASS achievement UI: inline details, status/guide/tag filters, search, offline and map guides");
     }
 

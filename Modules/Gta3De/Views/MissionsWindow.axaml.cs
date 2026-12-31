@@ -15,6 +15,6 @@ public partial class MissionsWindow : Window
         if (sender is not Button { DataContext: SteamAchievementViewModel achievement }) return;
         var detail = new AchievementDetailsWindow { DataContext = achievement };
         if (Steam is not null) detail.Follow(Steam);
-        _ = detail.ShowDialog(this);
+        GameStatsTracker.SDK.GameNavigation.ShowDetails(this, detail);
     }
 }

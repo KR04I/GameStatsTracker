@@ -16,13 +16,13 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        InitializeNavigation();
         if (AppInfo.IsDevelopment) BuildChannel.Foreground = Brushes.LightSkyBlue;
         Opened += async (_, _) => { if (DataContext is MainWindowViewModel vm) await vm.InitializeAsync(); };
         Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
     }
-    private async void AboutClick(object? sender, RoutedEventArgs e) => await new InformationWindow().ShowDialog(this);
-    private async void SettingsClick(object? sender, RoutedEventArgs e) => await new LanguageSettingsWindow().ShowDialog(this);
-
+    private void AboutClick(object? sender, RoutedEventArgs e) => ShowPanel(new InformationWindow());
+    private void SettingsClick(object? sender, RoutedEventArgs e) => ShowPanel(new LanguageSettingsWindow());
     private async void GitHubAccessClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel { GitHubRepository: { } repo } vm || !vm.NeedsGitHubAccess) return;
@@ -41,10 +41,10 @@ public partial class MainWindow : Window
         };
         ok.Click += (_, _) =>
         {
-            if (access.Text?.Trim().StartsWith("github_pat_", StringComparison.Ordinal) == true) dialog.Close(true);
+            if (access.Text?.Trim().StartsWith("github_pat_", StringComparison.Ordinal) == true) return;
             else { error.Text = "Укажите Fine-grained personal access token."; error.IsVisible = true; }
         };
-        cancel.Click += (_, _) => dialog.Close(false);
+
         dialog.Content = new StackPanel { Margin = new Avalonia.Thickness(22), Spacing = 14, Children =
         {
             new TextBlock { Text = $"Только для владельца приватной беты. На GitHub выберите Only select repositories → {repo}, затем Contents → Read-only. Вставьте свой временный токен в поле ниже.", TextWrapping = TextWrapping.Wrap },
@@ -52,7 +52,7 @@ public partial class MainWindow : Window
             new TextBlock { Text = "Доступ нужен только для закрытого репозитория. Токен используется до закрытия программы и не записывается на диск.", TextWrapping = TextWrapping.Wrap },
             new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 10, Children = { cancel, ok } }
         } };
-        bool accepted = await dialog.ShowDialog<bool>(this);
+        bool accepted = await Confirm(dialog, ok, cancel, () => access.Text?.Trim().StartsWith("github_pat_", StringComparison.Ordinal) == true);
         var value = access.Text;
         access.Text = null;
         if (accepted && value is not null)
@@ -88,14 +88,14 @@ public partial class MainWindow : Window
         var dialog = new Window { Title = "Удаление трекера", Width = 430, Height = 210, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var ok = new Button { Content = "Удалить" };
         var cancel = new Button { Content = "Отмена" };
-        ok.Click += (_, _) => dialog.Close(true);
-        cancel.Click += (_, _) => dialog.Close(false);
+
+
         dialog.Content = new StackPanel { Spacing = 18, Margin = new Avalonia.Thickness(24), Children =
         {
             new TextBlock { Text = $"Удалить трекер {game.Title}? Настройки и ручные отметки сохранятся.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
             new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12, Children = { cancel, ok } }
         } };
-        if (await dialog.ShowDialog<bool>(this)) game.RemoveCommand.Execute(null);
+        if (await Confirm(dialog, ok, cancel)) game.RemoveCommand.Execute(null);
     }
     private async void ImportClick(object? sender, RoutedEventArgs e)
     {

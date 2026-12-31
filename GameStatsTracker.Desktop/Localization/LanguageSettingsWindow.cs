@@ -50,8 +50,8 @@ internal sealed class LanguageSettingsWindow : Window
         close.Click += (_, _) => Close();
         retry.Click += (_, _) => Languages.Retry();
         picker.SelectionChanged += (_, _) => Update();
-        Opened += (_, _) => Languages.StateChanged += Update;
-        Closed += (_, _) => Languages.StateChanged -= Update;
+        picker.AttachedToVisualTree += (_, _) => Languages.StateChanged += Update;
+        picker.DetachedFromVisualTree += (_, _) => Languages.StateChanged -= Update;
         Content = new StackPanel { Margin = new Thickness(24), Spacing = 14, Children =
         {
             new TextBlock { Text = "Язык приложения", FontSize = 21, FontWeight = FontWeight.SemiBold },

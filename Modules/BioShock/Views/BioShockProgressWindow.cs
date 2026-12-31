@@ -96,7 +96,7 @@ public sealed class BioShockProgressWindow : Window
                     achievement =>
                     {
                         var detail = new AchievementDetailsWindow { DataContext = achievement }; detail.Follow(_steam);
-                        _ = detail.ShowDialog(this);
+                        GameStatsTracker.SDK.GameNavigation.ShowDetails(this, detail);
                     }));
             _rows.Children.Add(new Border { Padding = new Thickness(14), CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.Parse("#1B2028")), Child = content });
         }

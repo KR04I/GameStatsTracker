@@ -9,6 +9,11 @@ var service = new Gta3DeHiddenPackageService(new SaveFileReader());
 var moneyService = new Gta3DeMoneyService(new SaveFileReader());
 int checks = 0;
 DetailedStatisticsChecks.Run(root, (condition, message) => { checks++; if (!condition) throw new Exception(message); });
+if (args.Contains("--render-map"))
+{
+    MapUiChecks.RenderGameMap(Check);
+    return;
+}
 var expectedMoney = new Dictionary<string, int>
 {
     ["A_baseline.sav"] = 656884, ["B_control.sav"] = 656884,

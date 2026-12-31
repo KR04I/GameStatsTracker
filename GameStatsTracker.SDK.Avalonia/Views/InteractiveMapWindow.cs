@@ -27,7 +27,7 @@ public sealed class InteractiveMapWindow : Window
     private readonly MapView _map = new();
     private readonly ComboBox _maps = new() { MinWidth = 240 };
     private readonly StackPanel _categories = new() { Spacing = 6 };
-    private readonly TextBlock _status = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
+    private readonly TextBlock _status = new() { MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
     private readonly TextBlock _message = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
     private readonly TextBlock _progress = new() { FontSize = 21 };
     private readonly TextBlock _empty = new()
@@ -62,7 +62,8 @@ public sealed class InteractiveMapWindow : Window
         string root = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         _library = new(applicationDirectory ?? AppContext.BaseDirectory); _repository = new(Path.Combine(root, "MapPreferences"));
         Title = "Интерактивные карты"; Width = 1320; Height = 880; MinWidth = 900; MinHeight = 600;
-        var layout = new Grid { ColumnDefinitions = new("*,300"), RowDefinitions = new("Auto,*") };
+        Background = new SolidColorBrush(Color.Parse("#151B24"));
+        var layout = new Grid { Background = Background, ColumnDefinitions = new("*,280"), RowDefinitions = new("Auto,*") };
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12) };
         _toolbar = toolbar;
         var fit = new Button { Content = "Вписать карту" }; fit.Click += (_, _) => _map.Fit();
@@ -75,17 +76,21 @@ public sealed class InteractiveMapWindow : Window
         _overlay.SizeChanged += (_, _) => PositionCard();
         _map.ViewportChanged += PositionCard;
         _map.PointerPressed += (_, _) => CloseCards();
-        KeyDown += (_, e) =>
+        layout.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape || _card is null) return;
             CloseCards(); e.Handled = true;
         };
-        var sidebar = new Grid { RowDefinitions = new("Auto,*"), Margin = new Thickness(12) };
+        var sidebar = new Grid { RowDefinitions = new("Auto,*,Auto,*"), RowSpacing = 8, Margin = new Thickness(12) };
         _sidebar = sidebar;
         var info = new StackPanel { Spacing = 10 };
         info.Children.Add(_progress); info.Children.Add(_status); info.Children.Add(_message);
-        info.Children.Add(_hideCompleted); info.Children.Add(_categories); info.Children.Add(_search);
-        sidebar.Children.Add(info); Grid.SetRow(_markers, 1); sidebar.Children.Add(_markers);
+        info.Children.Add(_hideCompleted);
+        sidebar.Children.Add(info);
+        var categories = new ScrollViewer { Content = _categories };
+        Grid.SetRow(categories, 1); sidebar.Children.Add(categories);
+        Grid.SetRow(_search, 2); sidebar.Children.Add(_search);
+        Grid.SetRow(_markers, 3); sidebar.Children.Add(_markers);
         Grid.SetColumn(sidebar, 1); Grid.SetRow(sidebar, 1); layout.Children.Add(sidebar); Content = layout;
         Grid.SetColumnSpan(_empty, 2); Grid.SetRowSpan(_empty, 2); layout.Children.Add(_empty);
         _maps.SelectionChanged += (_, _) => { if (!_switching && _maps.SelectedIndex >= 0) Open(_installed[_maps.SelectedIndex].Project); };
@@ -164,6 +169,7 @@ public sealed class InteractiveMapWindow : Window
             : null);
         var snapshot = _states.Get(_gameId); _map.SetState(snapshot);
         _status.Text = snapshot is null ? "Нет актуальных данных игры" : $"{snapshot.Source}\n{snapshot.Message}";
+        ToolTip.SetTip(_status, _status.Text);
         if (_project is not null)
         {
             int bound = _project.Document.Markers.Count(m => m.Binding is not null || m.Achievement is not null);
@@ -262,7 +268,7 @@ public sealed class InteractiveMapWindow : Window
             achievement =>
             {
                 var detail = new AchievementDetailsWindow { DataContext = achievement }; detail.Follow(_steam);
-                _ = detail.ShowDialog(this);
+                GameStatsTracker.SDK.GameNavigation.ShowDetails(this, detail);
             });
     }
     private SteamAchievementViewModel AchievementRow(MapMarker marker)

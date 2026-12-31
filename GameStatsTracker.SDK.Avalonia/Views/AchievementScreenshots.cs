@@ -57,7 +57,8 @@ public sealed class AchievementScreenshots : UserControl
                 {
                     using var fullStream = open();
                     var full = new Bitmap(fullStream);
-                    var window = new Window { Title = row.Definition.Title, Width = 1000, Height = 740,
+                    if (GameStatsTracker.Maps.Avalonia.InlineLayer.Photo(image, full)) return;
+                var window = new Window { Title = row.Definition.Title, Width = 1000, Height = 740,
                         Content = new Image { Source = full, Stretch = Stretch.Uniform } };
                     window.Closed += (_, _) => full.Dispose();
                     if (TopLevel.GetTopLevel(this) is Window owner) window.Show(owner);

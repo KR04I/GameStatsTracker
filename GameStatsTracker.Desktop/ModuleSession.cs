@@ -42,6 +42,19 @@ internal sealed class ModuleSession : IDisposable
             {
                 _loader = new(game);
                 var type = _loader.Read(entry.Assembly).GetType(entry.EntryPoint, true)!;
+#if GST_DEVELOPMENT
+                // Keep the installed project's identity, content, folders and manifest checks. Only
+                // substitute matching first-party entry points compiled into this development build.
+                var localType = game.Project.GameId switch
+                {
+                    var id when id == Games.Gta3De.Services.Gta3DeObjectCatalog.GameId => typeof(ViewModels.GtaModule),
+                    var id when id == Games.BioShock.BioShockGame.Id => typeof(Views.BioShockModule),
+                    _ => null
+                };
+                if (localType != null && localType.FullName == type.FullName &&
+                    localType.Assembly.GetName().Name == type.Assembly.GetName().Name)
+                    type = localType;
+#endif
                 Module = Activator.CreateInstance(type) as IGamePage ?? throw new InvalidDataException("Модуль не реализует IGamePage.");
             }
             else Module = new Views.CatalogPage(game.Project.GameId);
@@ -54,6 +67,10 @@ internal sealed class ModuleSession : IDisposable
     {
         Context = context;
         Module.Start(context);
+#if GST_DEVELOPMENT
+        if (Module is ViewModels.GtaModule or Views.BioShockModule)
+            context.Log($"Development · {Module.GameId}: {Module.GetType().Assembly.Location}");
+#endif
         if (Module.Page is null || Module.Steam is null || Module.Steam.AppId != (context.Project.SteamAppId ?? 0))
             throw new InvalidDataException("Страница игры или Steam App ID не соответствуют проекту.");
     }

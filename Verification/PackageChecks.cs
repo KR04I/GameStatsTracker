@@ -116,18 +116,12 @@ internal static class PackageChecks
                 check(model.GameContent is not null && TopLevel.GetTopLevel(model.GameContent) == window && model.IsGameDetailsPage,
                     "Embedded on-demand module: " + model.LogsText);
                 check(model.Steam!.AppId == (release.GameId == "gta3-de" ? 1546970 : 409710), "Steam app from module");
-                var browser = model.Browser!;
-                var panel = (Expander)browser.Content!;
-                panel.IsExpanded = true;
-                Dispatcher.UIThread.RunJobs();
-                var list = browser.GetVisualDescendants().OfType<ListBox>().Single();
-                var edge = store.Read(release.GameId).Project.Relationships.First();
-                list.SelectedItem = list.Items.Cast<object>().Single(i => i.ToString()!.EndsWith(" · " + edge.Source, StringComparison.Ordinal));
-                Dispatcher.UIThread.RunJobs();
-                var link = browser.GetVisualDescendants().OfType<Button>().First(b => b.Content?.ToString()?.StartsWith(edge.Type + " →") == true);
-                link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                Dispatcher.UIThread.RunJobs();
-                check(list.SelectedItem!.ToString()!.EndsWith(" · " + edge.Target, StringComparison.Ordinal), "Navigate to linked achievement");
+                var project = store.Read(release.GameId).Project;
+                var edge = project.Relationships.First();
+                check(project.Related(edge.Source).Contains(edge.Target), "Internal project relationships remain accessible");
+                check(!window.GetVisualDescendants().OfType<ObjectBrowser>().Any() &&
+                    !window.GetVisualDescendants().OfType<Button>().Any(b => Equals(b.Tag, "objects")),
+                    "Technical relationships are hidden from the player");
                 model.ShowGamesCommand.Execute(null); Dispatcher.UIThread.RunJobs();
                 check(model.IsGamesPage && model.GameContent is null && !window.OwnedWindows.Any(), "Module closed on back");
             }

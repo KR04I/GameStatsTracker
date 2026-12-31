@@ -15,6 +15,58 @@ using GameStatsTracker.Desktop.Views;
 
 internal static class MapUiChecks
 {
+    public static void RenderGameMap(Action<bool, string> check)
+    {
+        AppBuilder.Configure<TestApp>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+        string dir = Path.Combine(Path.GetTempPath(), "opencode", "gst-render-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var shell = new MainWindow();
+            shell.Show();
+            var host = new GameStatsTracker.Desktop.ViewModels.MainWindowViewModel { IsGameDetailsPage = true, IsGamesPage = false };
+            shell.DataContext = host;
+            foreach (var (game, id) in new[] { ("Gta3De", "gta3-de"), ("BioShock", "bioshock-legacy") })
+            {
+                var page = new Border();
+                var nav = GameStatsTracker.SDK.GameNavigation.For(page);
+                var source = new InteractiveMapWindow(new GameObjectStateStore(), id, dir, $"Modules/{game}/Project");
+                nav.Add("map", "Интерактивная карта", "⌖", () => GameStatsTracker.SDK.GameNavigation.Embed(source));
+                host.GameContent = page;
+                nav.Open("map"); Dispatcher.UIThread.RunJobs();
+                var map = shell.GetVisualDescendants().OfType<MapView>().Single();
+                CheckPixels(shell, map, check);
+                nav.Open("overview"); Dispatcher.UIThread.RunJobs();
+                nav.Open("map"); Dispatcher.UIThread.RunJobs();
+                CheckPixels(shell, map, check);
+                host.GameContent = null;
+                source.Close();
+            }
+            shell.Close();
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    private static void CheckPixels(MainWindow shell, MapView map, Action<bool,string> check)
+    {
+        check(map.IsEffectivelyVisible && map.Bounds.Width > 300 && map.Bounds.Height > 300 && map.Viewport.ImageWidth > 1,
+            $"Embedded map: bounds={map.Bounds}, image={map.Viewport.ImageWidth}x{map.Viewport.ImageHeight}");
+        using var frame = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize((int)shell.Bounds.Width, (int)shell.Bounds.Height));
+        frame.Render(shell);
+        var origin = Avalonia.VisualExtensions.TranslatePoint(map, default, shell)!.Value;
+        var pixels = new int[(int)map.Bounds.Width * (int)map.Bounds.Height];
+        var pin = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            frame.CopyPixels(new Avalonia.PixelRect((int)origin.X, (int)origin.Y, (int)map.Bounds.Width, (int)map.Bounds.Height),
+                pin.AddrOfPinnedObject(), pixels.Length * 4, (int)map.Bounds.Width * 4);
+        }
+        finally { pin.Free(); }
+        var colors = pixels.GroupBy(p => p).OrderByDescending(g => g.Count()).ToArray();
+        Console.WriteLine($"Map area {map.Bounds}: {colors.Length} colors, dominant color {colors[0].Key:X8} in {colors[0].Count()*100/pixels.Length}% of pixels");
+        check(colors.Length > 256 && colors[0].Count() < pixels.Length * 0.97, "Map pixels visible inside the main window");
+    }
+
     public static void Run(Action<bool, string> check)
     {
         AppBuilder.Configure<TestApp>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();

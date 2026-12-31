@@ -34,8 +34,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool isGameDetailsPage;
     [ObservableProperty] private bool isLogsPage;
     [ObservableProperty] private Control? gameContent;
+    [ObservableProperty] private string gameTitle = "";
     [ObservableProperty] private GameFoldersViewModel? gameFolders;
-    [ObservableProperty] private Views.ObjectBrowser? browser;
+    public SteamViewModel SteamProfile { get; } = new();
     [ObservableProperty] private SteamViewModel? steam;
     [ObservableProperty] private bool hasSteam;
     [ObservableProperty] private string completion = "";
@@ -79,6 +80,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
     public async Task InitializeAsync()
     {
+        _ = SteamProfile.InitializeAsync();
         // Cached cards and installed trackers remain usable during a slow or unavailable feed request.
         if (!_store.HasFeed) return;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -267,9 +269,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             Steam = _session.Module.Steam;
             Steam.AchievementsChanged += SteamChanged;
             HasSteam = game.Project.SteamAppId is not null;
+            GameTitle = game.Project.Title;
             GameContent = _session.Module.Page;
-            if (game.Project.Runtime is not null || game.Project.Relationships.Length > 0)
-                Browser = new Views.ObjectBrowser(game.Project, Steam);
             IsGamesPage = false; IsGameDetailsPage = true;
             SteamChanged();
             Status = previousStatus;
@@ -323,7 +324,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (_session is null) return;
         var p = _session.Context.Project;
         if (!ReferenceEquals(snapshot, _session.Context.States.Get(p.GameId))) return;
-        Browser?.Update(snapshot, _unlocks);
         var goals = p.Completion.SelectMany(profile => p.Evaluate(profile, snapshot, _unlocks)
             .Select(group => new ProgressBarModel(profile.Title, group))).ToArray();
         for (int i = 0; i < goals.Length; i++)
@@ -340,7 +340,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (Steam is not null) Steam.AchievementsChanged -= SteamChanged;
         _unlocks.Clear();
         Goals.Clear(); Completion = "";
-        Browser = null; GameContent = null; GameFolders = null; Steam = null; HasSteam = false;
+        GameContent = null; GameTitle = ""; GameFolders = null; Steam = null; HasSteam = false;
         if (_session is not null)
         {
             _session.Context.States.Changed -= Changed;
@@ -358,6 +358,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true; _lifetime.Cancel(); _lifetime.Dispose(); Cancel(); ShowGames();
+        SteamProfile.Dispose();
         _store.SetGitHubAccess(null);
         foreach (var card in Games) card.ImageSource?.Dispose();
     }

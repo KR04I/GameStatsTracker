@@ -42,14 +42,18 @@ internal sealed class CatalogPage(string id) : IGamePage
             tools.Children.Add(b);
         }
         Add("← Назад", context.Back);
-        if (Directory.Exists(Path.Combine(context.GameDirectory, "BundledMaps"))) Add("Карта", () =>
+        var navigation = GameNavigation.For(Page);
+        if (Directory.Exists(Path.Combine(context.GameDirectory, "BundledMaps")))
         {
-            if (_map is not null) { _map.Activate(); return; }
-            _map = new(context.States, id, applicationDirectory: context.GameDirectory, steam: Steam);
-            _map.Closed += (_, _) => _map = null;
-            _map.Show();
-        });
-        if (p.SteamAppId is not null) Add("Достижения", ShowAchievements);
+            navigation.Add("map", "Интерактивная карта", "⌖", () => GameNavigation.Embed(
+                _map = new(context.States, id, applicationDirectory: context.GameDirectory, steam: Steam)));
+            Add("Карта", () => navigation.Open("map"));
+        }
+        if (p.SteamAppId is not null)
+        {
+            navigation.Add("achievements", "Достижения", "★", () => GameNavigation.Embed(_achievements = new() { DataContext = Steam }));
+            Add("Достижения", ShowAchievements);
+        }
         _body.Children.Add(new TextBlock { Text = p.Title, FontSize = 28, Foreground = Brushes.White });
         _body.Children.Add(_error);
         var titles = p.Catalog.Objects.ToDictionary(GameProject.Key, o => o.Title);
@@ -115,13 +119,7 @@ internal sealed class CatalogPage(string id) : IGamePage
             with { CatalogVersion = _context.Project.Catalog.Version });
     }
 
-    public void ShowAchievements()
-    {
-        if (_achievements is not null) { _achievements.Activate(); return; }
-        _achievements = new() { DataContext = Steam };
-        _achievements.Closed += (_, _) => _achievements = null;
-        _achievements.Show();
-    }
+    public void ShowAchievements() => GameNavigation.For(Page).Open("achievements");
     public void Dispose()
     {
         _map?.Close(); _achievements?.Close();

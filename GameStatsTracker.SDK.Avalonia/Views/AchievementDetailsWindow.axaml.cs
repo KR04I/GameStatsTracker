@@ -35,6 +35,7 @@ public partial class AchievementDetailsWindow : Window
             image.PointerPressed += (_, _) =>
             {
                 var full = LocalImages.Decode(project.GetAsset(path));
+                if (GameStatsTracker.Maps.Avalonia.InlineLayer.Photo(image, full)) return;
                 var window = new Window { Title = marker.Title, Width = 1000, Height = 740,
                     Content = new Image { Source = full, Stretch = Stretch.Uniform } };
                 window.Closed += (_, _) => full.Dispose(); window.Show(owner);

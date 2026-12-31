@@ -20,7 +20,6 @@ public sealed class ObjectBrowser : UserControl
     private readonly ListBox _list = new();
     private readonly StackPanel _details = new() { Spacing = 8 };
     private readonly TextBlock _status = new() { Foreground = Brushes.LightGreen };
-    private readonly Expander _panel = new() { Header = "Объекты и связи", Foreground = Brushes.White };
     private GameObjectDefinition? _selected;
     private GameStateSnapshot? _snapshot;
     private IReadOnlyDictionary<string, bool?>? _unlocks;
@@ -30,7 +29,7 @@ public sealed class ObjectBrowser : UserControl
         _project = project;
         _steam = steam;
         _objects = project.Catalog.Objects.ToDictionary(GameProject.Key);
-        var grid = new Grid { ColumnDefinitions = new("*,*"), RowDefinitions = new("Auto,*"), ColumnSpacing = 14, RowSpacing = 8, Height = 320 };
+        var grid = new Grid { ColumnDefinitions = new("*,*"), RowDefinitions = new("Auto,*"), ColumnSpacing = 18, RowSpacing = 12, Margin = new Avalonia.Thickness(24) };
         grid.Children.Add(_search);
         Grid.SetRow(_list, 1);
         grid.Children.Add(_list);
@@ -38,16 +37,14 @@ public sealed class ObjectBrowser : UserControl
         Grid.SetColumn(scroll, 1);
         Grid.SetRowSpan(scroll, 2);
         grid.Children.Add(scroll);
-        _panel.Content = grid;
-        Content = _panel;
+        Content = grid;
         _search.TextChanged += (_, _) => { if (_lastSearch != _search.Text) Filter(); };
         _list.SelectionChanged += (_, _) =>
         {
             if (_list.SelectedItem is Entry entry) Select(entry.Item);
         };
-        _panel.PropertyChanged += (_, change) =>
+        AttachedToVisualTree += (_, _) =>
         {
-            if (change.Property != Expander.IsExpandedProperty || !_panel.IsExpanded) return;
             if (_list.ItemsSource is null) Filter(); else RefreshStatus();
         };
     }
@@ -109,7 +106,7 @@ public sealed class ObjectBrowser : UserControl
     {
         _snapshot = snapshot;
         _unlocks = unlocks;
-        if (_panel.IsExpanded) RefreshStatus();
+        if (_list.ItemsSource != null) RefreshStatus();
     }
 
     private void RefreshStatus()

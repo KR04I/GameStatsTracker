@@ -155,6 +155,10 @@ internal static class SteamCommunityChecks
             Directory.CreateDirectory(vmDirectory);
             File.WriteAllText(Path.Combine(vmDirectory, "steam-account.json"), System.Text.Json.JsonSerializer.Serialize(Id));
             var fake = new FixedProvider(profile, parsed);
+            using var library = new SteamViewModel(fake, vmDirectory, imageHttp);
+            await library.InitializeAsync();
+            check(library.IsSignedIn && library.Account == profile.Nickname && library.Avatar != null &&
+                library.Achievements.Count == 0 && fake.AchievementRequests == 0, "Library loads Steam profile without game requests");
             using var vm = new SteamViewModel(fake, vmDirectory, imageHttp, 1546970);
             check(vm.IsSignedIn && vm.RefreshCommand.CanExecute(null), "Saved account ready to auto-load without API key");
             await vm.InitializeAsync();
@@ -200,7 +204,8 @@ internal static class SteamCommunityChecks
                 check(cachedVm.Achievements.Count == 0 && cachedVm.GetAchievement("ach01").Definition.IsUnlocked is null,
                     "A private reply clears the previously visible Steam progress");
             }
-            vm.SignOutCommand.Execute(null);
+            library.SignOutCommand.Execute(null);
+            check(!library.IsSignedIn && library.Avatar == null, "Steam sign-out from the library clears the profile");
             check(!vm.IsSignedIn && vm.Achievements.Count == 0 && vm.Avatar is null && !File.Exists(Path.Combine(vmDirectory, "steam-account.json")), "Sign-out clears visible profile and progress");
             check(!vm.RefreshCommand.CanExecute(null), "Signed-out account cannot load personal achievements");
         }
@@ -250,6 +255,11 @@ internal static class SteamCommunityChecks
     {
         public Task<SteamData<SteamProfile>> GetProfileAsync(string steamId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new SteamData<SteamProfile>(profile, DateTimeOffset.UtcNow));
-        public Task<SteamData<SteamAchievementResult>> GetAchievementsAsync(string steamId, int appId, CancellationToken cancellationToken = default) => Task.FromResult(achievements);
+        public int AchievementRequests { get; private set; }
+        public Task<SteamData<SteamAchievementResult>> GetAchievementsAsync(string steamId, int appId, CancellationToken cancellationToken = default)
+        {
+            AchievementRequests++;
+            return Task.FromResult(achievements);
+        }
     }
 }

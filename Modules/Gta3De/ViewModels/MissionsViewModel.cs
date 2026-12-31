@@ -43,6 +43,7 @@ public sealed partial class MissionsViewModel : ObservableObject
     public IReadOnlyList<MissionGroupViewModel> Groups { get; }
     [ObservableProperty] private string status = "Нет актуальных данных игры";
     [ObservableProperty] private string progress = "—";
+    [ObservableProperty] private string compactProgress = "—";
     public MissionsViewModel(GameObjectCatalog? catalog = null)
     {
         var content = catalog?.Objects.Where(o => o.Kind == "mission").ToDictionary(o => o.ObjectId);
@@ -62,12 +63,14 @@ public sealed partial class MissionsViewModel : ObservableObject
         var values = snapshot.Missions.ToDictionary(m => m.Definition.Id);
         foreach (var row in Rows) row.Apply(values.GetValueOrDefault(row.Definition.Id));
         int known = snapshot.Missions.Count(m => m.IsCompleted.HasValue);
-        Progress = $"Пройдено {snapshot.Missions.Count(m => m.IsCompleted == true)} / {Rows.Count} · нет данных: {Rows.Count - known}";
+        int completed = snapshot.Missions.Count(m => m.IsCompleted == true);
+        CompactProgress = known == 0 ? "—" : $"{completed}/{Rows.Count}";
+        Progress = $"Пройдено {completed} / {Rows.Count} · нет данных: {Rows.Count - known}";
         Status = snapshot.Source;
     }
     public void SetUnavailable(string message)
     {
         foreach (var row in Rows) row.Apply(null);
-        Progress = "—"; Status = message;
+        CompactProgress = Progress = "—"; Status = message;
     }
 }

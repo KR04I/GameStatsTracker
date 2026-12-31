@@ -77,53 +77,27 @@ public partial class GtaPageModel : ObservableObject, IDisposable
     private void OnUi(Action action) => Dispatcher.UIThread.Post(() => { if (!_disposed) action(); });
 
     [RelayCommand] private void Refresh() => _monitor.Refresh();
-    [RelayCommand]
-    private void ShowDetailedStatistics()
+    private GameNavigation _navigation = new();
+    internal void Register(Avalonia.Controls.Control page)
     {
-        if (_detailedStatisticsWindow is not null) { _detailedStatisticsWindow.Activate(); return; }
-        _monitor.Start();
-        _detailedStatisticsWindow = new DetailedStatisticsWindow { DataContext = DetailedStatistics };
-        _detailedStatisticsWindow.Closed += (_, _) => _detailedStatisticsWindow = null;
-        _detailedStatisticsWindow.Show();
+        _navigation = GameNavigation.For(page);
+        _navigation.Add("statistics", "Статистика", "▥", () => GameNavigation.Embed(
+            _detailedStatisticsWindow = new DetailedStatisticsWindow { DataContext = DetailedStatistics }));
+        _navigation.Add("missions", "Миссии", "☷", () => GameNavigation.Embed(
+            _missionsWindow = new MissionsWindow { DataContext = Missions, Steam = Steam }), counter: () => Missions.CompactProgress);
+        _navigation.Add("packages", "Скрытые пакеты", "◇", () => GameNavigation.Embed(
+            _packagesWindow = new HiddenPackagesWindow { DataContext = HiddenPackages }), counter: () => HiddenPackages.Progress.Replace(" ", ""));
+        _navigation.Add("achievements", "Достижения", "★", () => GameNavigation.Embed(
+            _achievementsWindow = new AchievementsWindow { DataContext = Steam }), () => _context.Project.SteamAppId != null);
+        _navigation.Add("map", "Интерактивная карта", "⌖", () => GameNavigation.Embed(
+            _mapWindow = new InteractiveMapWindow(_states, Gta3DeObjectCatalog.GameId, applicationDirectory: _context.GameDirectory, steam: Steam)),
+            () => Directory.Exists(Path.Combine(_context.GameDirectory, "BundledMaps")));
     }
-    [RelayCommand]
-    public void ShowAchievements()
-    {
-        _monitor.Start();
-        if (_achievementsWindow is not null) { _achievementsWindow.Activate(); return; }
-        _achievementsWindow = new AchievementsWindow { DataContext = Steam };
-        _achievementsWindow.Closed += (_, _) => _achievementsWindow = null;
-        _achievementsWindow.Show();
-        // Opening the list shortly after loading the game should reuse the fresh Steam response.
-        _ = Steam.InitializeAsync();
-    }
-    [RelayCommand]
-    private void ShowMissions()
-    {
-        if (_missionsWindow is not null) { _missionsWindow.Activate(); return; }
-        _monitor.Start();
-        _missionsWindow = new MissionsWindow { DataContext = Missions, Steam = Steam };
-        _missionsWindow.Closed += (_, _) => _missionsWindow = null;
-        _missionsWindow.Show();
-    }
-
-    [RelayCommand]
-    private void ShowInteractiveMap()
-    {
-        if (_mapWindow is not null) { _mapWindow.Activate(); return; }
-        _monitor.Start();
-        _mapWindow = new InteractiveMapWindow(_states, Gta3DeObjectCatalog.GameId, applicationDirectory: _context.GameDirectory, steam: Steam);
-        _mapWindow.Closed += (_, _) => _mapWindow = null;
-        _mapWindow.Show(); AppendLog("Открыта локальная интерактивная карта.");
-    }
-    [RelayCommand]
-    private void ShowHiddenPackages()
-    {
-        if (_packagesWindow is not null) { _packagesWindow.Activate(); return; }
-        _monitor.Start();
-        _packagesWindow = new HiddenPackagesWindow { DataContext = HiddenPackages };
-        _packagesWindow.Closed += (_, _) => _packagesWindow = null; _packagesWindow.Show();
-    }
+    [RelayCommand] private void ShowDetailedStatistics() => _navigation.Open("statistics");
+    [RelayCommand] public void ShowAchievements() => _navigation.Open("achievements");
+    [RelayCommand] private void ShowMissions() => _navigation.Open("missions");
+    [RelayCommand] private void ShowInteractiveMap() => _navigation.Open("map");
+    [RelayCommand] private void ShowHiddenPackages() => _navigation.Open("packages");
     public void Dispose()
     {
         if (_disposed) return;
@@ -150,6 +124,7 @@ public sealed class GtaModule : IGamePage, IGameFolderProvider
     {
         _model = new(context);
         Page = new GtaPage { DataContext = _model };
+        _model.Register(Page);
     }
     public void ShowAchievements() => _model.ShowAchievements();
     public void Dispose() => _model?.Dispose();

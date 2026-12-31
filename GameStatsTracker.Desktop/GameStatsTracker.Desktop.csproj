@@ -80,6 +80,8 @@
     <InternalsVisibleTo Include="GST.Integration" />
     <InternalsVisibleTo Include="GameStatsTracker.Tests" />
     <ProjectReference Include="../GameStatsTracker.SDK.Avalonia/GameStatsTracker.SDK.Avalonia.csproj" />
+    <!-- F5 should exercise the two local first-party modules being edited. Packaged builds stay independent. -->
+    <ProjectReference Condition="'$(GSTChannel)' == 'Development'" Include="../Modules/Gta3De/GST.Gta3De.csproj;../Modules/BioShock/GST.BioShock.csproj" />
     <ProjectReference Include="../GameStatsTracker.Packages/GameStatsTracker.Packages.csproj" />
   </ItemGroup>
 </Project>

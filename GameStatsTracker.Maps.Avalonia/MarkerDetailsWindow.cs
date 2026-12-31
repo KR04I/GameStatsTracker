@@ -74,6 +74,7 @@ public sealed class MarkerDetailsView : UserControl, IDisposable
             {
                 // Child window owns its bitmap independently of the details window.
                 var full = LocalImages.Decode(project.GetAsset(path));
+                if (GameStatsTracker.Maps.Avalonia.InlineLayer.Photo(image, full)) return;
                 var window = new Window { Title = marker.Title, Width = 1000, Height = 740,
                     Content = new Image { Source = full, Stretch = global::Avalonia.Media.Stretch.Uniform } };
                 window.Closed += (_, _) => full.Dispose(); if (TopLevel.GetTopLevel(this) is Window owner) window.Show(owner); else full.Dispose();

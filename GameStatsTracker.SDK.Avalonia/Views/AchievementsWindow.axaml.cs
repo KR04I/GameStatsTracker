@@ -42,13 +42,13 @@ public partial class AchievementsWindow : Window
             Filter();
         };
         SortPicker.SelectionChanged += (_, _) => SortChanged();
-        Opened += (_, _) =>
+        ((Control)Content!).AttachedToVisualTree += (_, _) =>
         {
             TrackerLanguage.Changed += LanguageChanged;
             TrackerLanguage.TranslationReady += OnTranslated;
             LanguageChanged();
         };
-        Closed += (_, _) =>
+        ((Control)Content!).DetachedFromVisualTree += (_, _) =>
         {
             TrackerLanguage.Changed -= LanguageChanged;
             TrackerLanguage.TranslationReady -= OnTranslated;
