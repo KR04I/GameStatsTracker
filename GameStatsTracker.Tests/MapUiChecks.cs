@@ -22,6 +22,11 @@ internal static class MapUiChecks
         Directory.CreateDirectory(dir);
         try
         {
+            CheckSettingsSurface(dir, check);
+            CheckGradient(check);
+            Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+            CheckGradient(check);
+            Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
             var shell = new MainWindow();
             shell.Show();
             var host = new GameStatsTracker.Desktop.ViewModels.MainWindowViewModel { IsGameDetailsPage = true, IsGamesPage = false };
@@ -45,6 +50,78 @@ internal static class MapUiChecks
             shell.Close();
         }
         finally { Directory.Delete(dir, true); }
+    }
+
+    private static void CheckSettingsSurface(string directory, Action<bool, string> check)
+    {
+        GameStatsTracker.Desktop.Localization.Languages.Initialize(directory, allowModels: false);
+        var shell = new MainWindow();
+        shell.Show(); Dispatcher.UIThread.RunJobs();
+        void Click(Button button)
+        {
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        Click(shell.FindControl<Button>("SettingsButton")!);
+        var picker = shell.GetVisualDescendants().OfType<ComboBox>().Single(b => b.Name == "ThemePicker");
+        var apply = shell.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyLanguage");
+        foreach (bool light in new[] { false, true, false })
+        {
+            picker.SelectedIndex = light ? 1 : 0;
+            Click(apply);
+            using var frame = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)shell.Bounds.Width, (int)shell.Bounds.Height));
+            frame.Render(shell);
+            var stride = frame.PixelSize.Width;
+            var pixels = new int[stride * frame.PixelSize.Height];
+            var pin = System.Runtime.InteropServices.GCHandle.Alloc(pixels, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try { frame.CopyPixels(new PixelRect(frame.PixelSize), pin.AddrOfPinnedObject(), pixels.Length * 4, stride * 4); }
+            finally { pin.Free(); }
+            var origin = picker.TranslatePoint(default, shell)!.Value;
+            int surface = pixels[(int)origin.Y * stride + (int)origin.X - 10] & 0xFFFFFF;
+            Console.WriteLine($"Settings light={light}, surface={surface:X6}");
+            check(surface == (light ? 0xFFFFFF : 0x1C222B), "Embedded settings surface follows theme");
+            foreach (var text in new[] { "Настройки", "Тема", "Язык", "Закрыть", "Применить" })
+            {
+                var label = shell.GetVisualDescendants().OfType<TextBlock>().Last(t => t.Text == text && t.IsEffectivelyVisible);
+                var pos = label.TranslatePoint(default, shell)!.Value;
+                int contrasting = 0;
+                for (int y = (int)pos.Y; y < pos.Y + label.Bounds.Height; y++)
+                    for (int x = (int)pos.X; x < pos.X + label.Bounds.Width; x++)
+                    {
+                        int green = (pixels[y * stride + x] >> 8) & 255;
+                        if (light ? green < 115 : green > 165) contrasting++;
+                    }
+                check(contrasting > 12, $"Readable settings text: {text}, light={light}");
+            }
+        }
+        shell.Close(); Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void CheckGradient(Action<bool,string> check)
+    {
+        var control = new AchievementProgressBar();
+        var host = new Window { Width = 400, Height = 60, Content = control };
+        host.Show(); Dispatcher.UIThread.RunJobs();
+        var bar = control.GetVisualDescendants().OfType<ProgressBar>().Single();
+        int Sample(double percent, double position)
+        {
+            bar.Value = percent;
+            Dispatcher.UIThread.RunJobs();
+            var width = (int)bar.Bounds.Width;
+            using var frame = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(width, (int)bar.Bounds.Height));
+            frame.Render(bar);
+            var pixel = new int[1];
+            var handle = System.Runtime.InteropServices.GCHandle.Alloc(pixel, System.Runtime.InteropServices.GCHandleType.Pinned);
+            try { frame.CopyPixels(new PixelRect((int)(width * position), (int)bar.Bounds.Height / 2, 1, 1), handle.AddrOfPinnedObject(), 4, 4); }
+            finally { handle.Free(); }
+            return pixel[0] & 0xFFFFFF;
+        }
+        int start = Sample(100, 0.01), end = Sample(100, 0.99), early = Sample(100, 0.20);
+        int partial = Sample(25, 0.20), track = Sample(25, 0.80);
+        Console.WriteLine($"Gradient: {start:X6} .. {end:X6}, 20% position full={early:X6} quarter={partial:X6}, track={track:X6}");
+        check(Math.Abs(((start >> 8) & 255) - 179) <= 3 && Math.Abs(((end >> 8) & 255) - 61) <= 3 &&
+            early == partial && partial != track && end != track, "Gradient anchored to the track with partial fill");
+        host.Close();
     }
 
     private static void CheckPixels(MainWindow shell, MapView map, Action<bool,string> check)
@@ -345,6 +422,12 @@ internal static class MapUiChecks
 
     private sealed class TestApp : Application
     {
-        public override void Initialize() => Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
+        public override void Initialize()
+        {
+            Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
+            var uri = new Uri("avares://GameStatsTracker.Desktop/Appearance.axaml");
+            Styles.Add(new global::Avalonia.Markup.Xaml.Styling.StyleInclude(uri) { Source = uri });
+            RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+        }
     }
 }

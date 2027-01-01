@@ -14,7 +14,7 @@ public static class InlineLayer
     {
         if (TopLevel.GetTopLevel(origin) is not Window { Content: Grid root } owner || root.Name != "Shell") return false;
         var close = new Button { Content = "×", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Right };
-        var body = new Grid { RowDefinitions = new("Auto,*"), MaxWidth = maxWidth, Background = new SolidColorBrush(Color.Parse("#191E26")) };
+        var body = new Grid { RowDefinitions = new("Auto,*"), MaxWidth = maxWidth, Classes = { "surface" } };
         body.Children.Add(close);
         Grid.SetRow(content, 1); body.Children.Add(content);
         var layer = new Border { Padding = new Thickness(22), Background = new SolidColorBrush(Color.Parse("#DC090B10")), Child = body };

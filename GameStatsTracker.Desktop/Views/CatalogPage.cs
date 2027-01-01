@@ -15,7 +15,7 @@ namespace GameStatsTracker.Desktop.Views;
 internal sealed class CatalogPage(string id) : IGamePage
 {
     private readonly StackPanel _body = new() { Spacing = 14 };
-    private readonly TextBlock _error = new() { Foreground = Brushes.OrangeRed };
+    private readonly TextBlock _error = new() { Classes = { "error" } };
     private readonly Dictionary<string,TextBlock> _status = [];
     private HashSet<string> _done = [];
     private GameContext _context = null!;
@@ -54,7 +54,7 @@ internal sealed class CatalogPage(string id) : IGamePage
             navigation.Add("achievements", "Достижения", "★", () => GameNavigation.Embed(_achievements = new() { DataContext = Steam }));
             Add("Достижения", ShowAchievements);
         }
-        _body.Children.Add(new TextBlock { Text = p.Title, FontSize = 28, Foreground = Brushes.White });
+        _body.Children.Add(new TextBlock { Text = p.Title, FontSize = 28 });
         _body.Children.Add(_error);
         var titles = p.Catalog.Objects.ToDictionary(GameProject.Key, o => o.Title);
         var sections = p.Sections.Length > 0 ? p.Sections : p.Catalog.Objects.Select(o => o.Kind).Distinct().Select(k => new Section(k,k));
@@ -70,17 +70,17 @@ internal sealed class CatalogPage(string id) : IGamePage
                     (related.Count > 0 ? "\nСвязано: " + string.Join(", ", related) : "");
                 if (o.TrackingMode == "manual")
                 {
-                    var box = new CheckBox { Content = caption, IsChecked = _done.Contains(key), Foreground = Brushes.White };
+                    var box = new CheckBox { Content = caption, IsChecked = _done.Contains(key) };
                     box.Click += (_, _) => Save(box, key);
                     items.Children.Add(box);
                 }
                 else
                 {
-                    items.Children.Add(new TextBlock { Text = caption, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
-                    items.Children.Add(_status[key] = new TextBlock { Foreground = Brushes.LightGreen });
+                    items.Children.Add(new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap });
+                    items.Children.Add(_status[key] = new TextBlock { Classes = { "positive" } });
                 }
             }
-            _body.Children.Add(new Expander { Header = section.Title, Content = items, Foreground = Brushes.White, IsExpanded = true });
+            _body.Children.Add(new Expander { Header = section.Title, Content = items, IsExpanded = true });
         }
         Publish();
         if (p.SteamAppId is not null) _ = Steam.InitializeAsync();

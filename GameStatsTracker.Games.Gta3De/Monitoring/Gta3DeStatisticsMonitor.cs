@@ -191,7 +191,11 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
                  p.IsCollected ? GameObjectStatus.Completed : GameObjectStatus.Available))
                 .Concat(_missions?.Missions.Select(m => KeyValuePair.Create(new GameObjectKey("mission", m.Definition.Id),
                     m.IsCompleted switch { true => GameObjectStatus.Completed, false => GameObjectStatus.Available, _ => GameObjectStatus.Unknown }))
-                    ?? [])) with { Statistics = (_statistics?.Rows ?? []).ToDictionary(row => row.Id, row => row.Value) });
+                    ?? [])) with
+        {
+            Statistics = (_statistics?.Rows ?? []).Select(row => KeyValuePair.Create(row.Id, row.Value))
+                .Concat(_missions?.Counters ?? []).ToDictionary(pair => pair.Key, pair => pair.Value)
+        });
         PackagesChanged?.Invoke(snapshot, live);
     }
 

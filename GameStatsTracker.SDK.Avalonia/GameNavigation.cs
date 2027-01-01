@@ -36,8 +36,9 @@ public sealed class GameNavigation
     public static Control Embed(Window source)
     {
         var content = (Control)source.Content!;
-        var wrapper = new ContentControl { Background = source.Background,
+        var wrapper = new ContentControl {
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        wrapper.Bind(ContentControl.BackgroundProperty, source.GetObservable(Window.BackgroundProperty));
         wrapper.Bind(Control.DataContextProperty, source.GetObservable(Control.DataContextProperty));
         foreach (var template in source.DataTemplates) wrapper.DataTemplates.Add(template);
         source.Content = null;

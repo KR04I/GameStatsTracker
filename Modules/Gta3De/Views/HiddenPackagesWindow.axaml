@@ -5,30 +5,30 @@
         x:DataType="vm:HiddenPackagesViewModel"
         Title="Спрятанные пакеты — GTA III DE"
         Width="920" Height="720" MinWidth="760" MinHeight="480"
-        Background="#101216">
+        Background="{DynamicResource GstCanvas}">
     <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="12">
-        <TextBlock Text="Спрятанные пакеты" FontSize="26" Foreground="White"/>
-        <TextBlock Grid.Row="1" Text="{Binding Progress}" FontSize="28" Foreground="#75D99A"/>
+        <TextBlock Text="Спрятанные пакеты" FontSize="26" Foreground="{DynamicResource GstText}"/>
+        <TextBlock Grid.Row="1" Text="{Binding Progress}" FontSize="28" Foreground="{DynamicResource GstPositive}"/>
         <StackPanel Grid.Row="2" Spacing="6">
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="#AEB4C0"/>
-            <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Foreground="#8F96A3" FontSize="11"/>
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource GstMuted}"/>
+            <TextBlock Text="{Binding Source}" TextWrapping="Wrap" Foreground="{DynamicResource GstMuted}" FontSize="11"/>
         </StackPanel>
-        <TextBlock Grid.Row="3" Foreground="#8F96A3" TextWrapping="Wrap"
+        <TextBlock Grid.Row="3" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"
                    Text="Номера 1–100 — порядок создания пакетов в игровом скрипте. Источник указан выше: память запущенной игры либо .sav, когда игра закрыта. Карты используют эти же номера для синхронизации."/>
         <Grid Grid.Row="4" ColumnDefinitions="55,150,110,*" Margin="12,8">
-            <TextBlock Text="№" Foreground="#8F96A3"/>
-            <TextBlock Grid.Column="1" Text="Остров" Foreground="#8F96A3"/>
-            <TextBlock Grid.Column="2" Text="Состояние" Foreground="#8F96A3"/>
-            <TextBlock Grid.Column="3" Text="Игровые координаты" Foreground="#8F96A3"/>
+            <TextBlock Text="№" Foreground="{DynamicResource GstMuted}"/>
+            <TextBlock Grid.Column="1" Text="Остров" Foreground="{DynamicResource GstMuted}"/>
+            <TextBlock Grid.Column="2" Text="Состояние" Foreground="{DynamicResource GstMuted}"/>
+            <TextBlock Grid.Column="3" Text="Игровые координаты" Foreground="{DynamicResource GstMuted}"/>
         </Grid>
-        <ListBox Grid.Row="5" ItemsSource="{Binding Packages}" Background="#1A1E26">
+        <ListBox Grid.Row="5" ItemsSource="{Binding Packages}" Background="{DynamicResource GstCard}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:HiddenPackageRow">
                     <Grid ColumnDefinitions="55,150,110,*" Margin="4,6">
-                        <TextBlock Text="{Binding Number}" Foreground="White"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Island}" Foreground="#AEB4C0"/>
+                        <TextBlock Text="{Binding Number}" Foreground="{DynamicResource GstText}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Island}" Foreground="{DynamicResource GstMuted}"/>
                         <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{Binding StateColor}"/>
-                        <TextBlock Grid.Column="3" Text="{Binding Coordinates}" Foreground="#AEB4C0"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Coordinates}" Foreground="{DynamicResource GstMuted}"/>
                     </Grid>
                 </DataTemplate>
             </ListBox.ItemTemplate>

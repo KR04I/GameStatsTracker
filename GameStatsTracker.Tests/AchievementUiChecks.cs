@@ -90,13 +90,14 @@ internal static class AchievementUiChecks
         var firstRow = (Control)rows.ContainerFromIndex(0)!;
         static string?[] Badges(Control parent) => parent.GetVisualDescendants().OfType<AchievementTagBadge>()
             .Where(b => b.IsEffectivelyVisible).Select(b => (b.Child as TextBlock)?.Text).ToArray();
-        check(Badges(firstRow) is ["Гринд", "Коллекционное"] && Badges(detail) is ["Гринд", "Коллекционное"],
-            "List and detail show separate badges in authored order");
+        check(Badges(firstRow).Length == 0 && Badges(detail) is ["Гринд", "Коллекционное"],
+            "Badges only in details, in authored order");
         achievement.Tags = []; Dispatcher.UIThread.RunJobs();
         check(Badges(firstRow).Length == 0 && Badges(detail).Length == 0, "Clearing tags clears both views");
         achievement.Tags = ["grind", "collectible"]; Dispatcher.UIThread.RunJobs();
-        check(firstRow.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == achievement.Definition.Description && t.IsEffectivelyVisible),
-            "Steam condition is visible in the left list");
+        check(!firstRow.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == achievement.Definition.Description && t.IsEffectivelyVisible) &&
+            detail.GetVisualDescendants().OfType<SelectableTextBlock>().Any(t => t.Text == achievement.Definition.Description),
+            "Steam condition is in details only");
         var bar = firstRow.GetVisualDescendants().OfType<AchievementProgressBar>().Single();
         bool Counter(string text) => bar.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text && t.IsEffectivelyVisible);
         achievement.ApplyStatistic(new("jumps", 20), 14, "live"); Dispatcher.UIThread.RunJobs();

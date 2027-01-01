@@ -4,54 +4,67 @@
         xmlns:views="using:GameStatsTracker.Desktop.Views"
         xmlns:maps="using:GameStatsTracker.Maps.Avalonia"
         x:Class="GameStatsTracker.Desktop.Views.AchievementsWindow"
-        x:DataType="vm:SteamViewModel" RequestedThemeVariant="Dark"
-        Title="Достижения Steam" Width="1120" Height="740" MinWidth="800" MinHeight="500" Background="#101216">
+        x:DataType="vm:SteamViewModel"
+        Title="Достижения Steam" Width="1120" Height="740" MinWidth="800" MinHeight="500" Background="{DynamicResource GstCanvas}">
     <Window.DataTemplates>
         <DataTemplate DataType="{x:Type vm:SteamAchievementViewModel}" x:DataType="vm:SteamAchievementViewModel">
-            <Grid ColumnDefinitions="46,*" ColumnSpacing="12">
-                <Border Background="#2B323F" Width="46" Height="46" CornerRadius="5" VerticalAlignment="Top">
-                    <Image Source="{Binding Icon}" Width="46" Height="46"/>
-                </Border>
-                <StackPanel Grid.Column="1" Spacing="4">
-                    <TextBlock Text="{Binding Definition.Title}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Definition.Description}" Foreground="#C7CFDA" FontSize="13"
-                               IsVisible="{Binding HasSteamCondition}" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding ListStatus}" Foreground="{Binding Color}" FontSize="12" TextWrapping="Wrap"/>
-                    <maps:AchievementTagBadges ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}"/>
+            <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10" Margin="10,8" ToolTip.Tip="{Binding ListStatus}">
+                <Image Source="{Binding Icon}" Width="36" Height="36"/>
+                <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Definition.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding IsMissable}">
+                        <TextBlock Text="⚠" Foreground="{DynamicResource GstWarning}"/>
+                        <TextBlock Text="Пропускаемое" FontSize="12"/>
+                    </StackPanel>
                     <views:AchievementProgressBar IsVisible="{Binding HasStatisticProgress}"/>
                 </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding ListSymbol}" Classes.completed="{Binding ListCompleted}" FontSize="17" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:RouteHeader}" x:DataType="vm:RouteHeader">
-            <Button Click="ToggleStage" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                    Background="Transparent" Padding="0,4" ToolTip.Tip="Свернуть или развернуть этап. Счётчик учитывает фильтры и подтверждённый статус Steam.">
+            <Button Click="ToggleStage" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="Transparent"
+                    BorderThickness="0" Padding="10,11" ToolTip.Tip="Свернуть или развернуть этап. Учитываются данные игры для локальных целей и Steam для остальных. Знак + означает, что часть статусов неизвестна.">
                 <StackPanel Spacing="7">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                        <TextBlock Text="{Binding Arrow}" Foreground="#75D99A" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
-                        <TextBlock Grid.Column="2" Text="{Binding Count}" Foreground="#75D99A" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Arrow}" Foreground="{DynamicResource GstMuted}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Count}" VerticalAlignment="Center"/>
                     </Grid>
-                    <ProgressBar Height="4" Value="{Binding Percent}" Foreground="#75D99A" IsVisible="{Binding Known}"/>
+                    <ProgressBar Height="5" Value="{Binding Percent}" Background="{DynamicResource GstTrack}" Foreground="{Binding Bounds.Width, RelativeSource={RelativeSource Self}, Converter={x:Static views:AchievementGradient.Instance}}" IsVisible="{Binding Known}"/>
                 </StackPanel>
             </Button>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:RouteRow}" x:DataType="vm:RouteRow">
-            <StackPanel Spacing="6">
-                <ContentControl Content="{Binding Achievement}" HorizontalContentAlignment="Stretch"/>
-                <Border BorderBrush="{Binding Accent}" BorderThickness="2,0,0,0" Padding="8,0,0,0" IsVisible="{Binding Bound}">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="{Binding ActionText}" FontSize="13" Foreground="{Binding Accent}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="13" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="3"/>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
+            <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10" Margin="10,8" ToolTip.Tip="{Binding Summary}">
+                <Image Source="{Binding Achievement.Icon}" Width="36" Height="36"/>
+                <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Achievement.Definition.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" IsVisible="{Binding ShowWarning}">
+                        <TextBlock Text="⚠" Foreground="{DynamicResource GstWarning}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Warning}" FontSize="12" TextWrapping="Wrap"/>
+                    </Grid>
+                    <Grid IsVisible="{Binding HasLocal}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <ProgressBar Value="{Binding Local.Percent}" VerticalAlignment="Center" Height="5" Background="{DynamicResource GstTrack}"
+                                     Foreground="{Binding Bounds.Width, RelativeSource={RelativeSource Self}, Converter={x:Static views:AchievementGradient.Instance}}"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Local.Counter}" FontSize="12"/>
+                    </Grid>
+                    <ContentControl IsVisible="{Binding !HasLocal}" Content="{Binding Achievement}" HorizontalContentAlignment="Stretch">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="vm:SteamAchievementViewModel">
+                                <views:AchievementProgressBar IsVisible="{Binding HasStatisticProgress}"/>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Symbol}" Classes.completed="{Binding Completed}" FontSize="17" VerticalAlignment="Center"/>
+            </Grid>
         </DataTemplate>
     </Window.DataTemplates>
     <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="3">
-                <TextBlock Text="Достижения Steam" FontSize="24" FontWeight="SemiBold" Foreground="White"/>
-                <TextBlock Tag="ProfileName" Text="{Binding Account}" Foreground="#AEB4C0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="Достижения Steam" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource GstText}"/>
+                <TextBlock Tag="ProfileName" Text="{Binding Account}" Foreground="{DynamicResource GstMuted}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Content="Войти через Steam" Command="{Binding SignInCommand}" IsVisible="{Binding IsSignedOut}"/>
@@ -59,7 +72,7 @@
                 <Button Content="Настройки приватности" Command="{Binding OpenPrivacySettingsCommand}"/>
             </StackPanel>
         </Grid>
-        <TextBlock Grid.Row="1" Text="{Binding Status}" Foreground="#ADB7C7" FontSize="13" TextWrapping="Wrap"/>
+        <TextBlock Grid.Row="1" Text="{Binding Status}" Foreground="{DynamicResource GstMuted}" FontSize="13" TextWrapping="Wrap"/>
         <ProgressBar Grid.Row="2" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3"/>
         <Grid Grid.Row="3" ColumnDefinitions="*,155,160,118,Auto" ColumnSpacing="8">
             <TextBox x:Name="Search" PlaceholderText="Поиск по названию, ID или условию"/>
@@ -79,11 +92,11 @@
         </Grid>
         <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="12">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <TextBlock Text="Группировка" Foreground="#ADB7C7" VerticalAlignment="Center"/>
+                <TextBlock Text="Группировка" Foreground="{DynamicResource GstMuted}" VerticalAlignment="Center"/>
                 <ComboBox Grid.Column="1" x:Name="RoutePicker" HorizontalAlignment="Stretch"/>
             </Grid>
             <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <TextBlock Text="Сортировка" Foreground="#ADB7C7" VerticalAlignment="Center"/>
+                <TextBlock Text="Сортировка" Foreground="{DynamicResource GstMuted}" VerticalAlignment="Center"/>
                 <ComboBox Grid.Column="1" x:Name="SortPicker" HorizontalAlignment="Stretch" SelectedIndex="0">
                     <ComboBoxItem Content="По умолчанию"/>
                     <ComboBoxItem Content="По порядку получения" x:Name="RecommendedOrder"/>
@@ -98,41 +111,49 @@
         </Grid>
         <Grid Grid.Row="5" ColumnDefinitions="2*,3*" ColumnSpacing="14">
             <Grid RowDefinitions="Auto,*" RowSpacing="8">
-                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="6">
-                    <TextBlock x:Name="ProgressLabel" Text="{Binding Progress}" Foreground="#75D99A" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="OfflineLabel" Text="Локальный каталог" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-                    <TextBlock Grid.Column="1" x:Name="ResultCount" Foreground="#AEB4C0" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="SortHint" Foreground="#ADC7EF" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6">
+                    <TextBlock x:Name="ProgressLabel" Text="{Binding Progress}" Foreground="{DynamicResource GstPositive}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="OfflineLabel" Text="Локальный каталог" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="1" x:Name="ResultCount" Foreground="{DynamicResource GstMuted}" VerticalAlignment="Center"/>
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Height="6" IsVisible="{Binding HasOverallProgress}" Value="{Binding OverallPercent}" Background="{DynamicResource GstTrack}" Foreground="{Binding Bounds.Width, RelativeSource={RelativeSource Self}, Converter={x:Static views:AchievementGradient.Instance}}" />
+                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="SortHint" Foreground="{DynamicResource GstLink}" FontSize="12" TextWrapping="Wrap" IsVisible="False"/>
                 </Grid>
                 <ListBox x:Name="RowsList" Grid.Row="1" Background="Transparent" Padding="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single">
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Single" AutoScrollToSelectedItem="False">
                     <ListBox.Styles>
+                        <Style Selector="TextBlock.completed">
+                            <Setter Property="Foreground" Value="{DynamicResource GstCompleted}"/>
+                        </Style>
                         <Style Selector="ListBoxItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            <Setter Property="Padding" Value="10"/>
+                            <Setter Property="Padding" Value="0"/>
                             <Setter Property="Margin" Value="0,0,4,6"/>
-                            <Setter Property="Background" Value="#1C222B"/>
+                            <Setter Property="Background" Value="{DynamicResource GstCard}"/>
                             <Setter Property="CornerRadius" Value="8"/>
                         </Style>
+                        <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource GstSelected}"/>
+                        </Style>
                         <Style Selector="ListBoxItem:selected">
-                            <Setter Property="Background" Value="#273D51"/>
+                            <Setter Property="Background" Value="{DynamicResource GstSelected}"/>
                         </Style>
                     </ListBox.Styles>
                 </ListBox>
-                <TextBlock Grid.Row="1" x:Name="EmptyList" Margin="12,18" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                <TextBlock Grid.Row="1" x:Name="EmptyList" Margin="12,18" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"/>
             </Grid>
-            <Border Grid.Column="1" Background="#191E26" CornerRadius="10" BorderBrush="#303945" BorderThickness="1">
+            <Border Grid.Column="1" Background="{DynamicResource GstCard}" CornerRadius="10" BorderBrush="{DynamicResource GstLine}" BorderThickness="1">
                 <Grid RowDefinitions="Auto,*">
-                    <Border x:Name="StageInfo" Margin="16,14,16,0" Padding="12,9" CornerRadius="6" Background="#242F40" IsVisible="False">
-                        <ScrollViewer MaxHeight="110" HorizontalScrollBarVisibility="Disabled">
+                    <Border x:Name="StageInfo" Margin="16,14,16,0" Padding="12,9" CornerRadius="6" Background="{DynamicResource GstRaised}" IsVisible="False">
+                        <ScrollViewer MaxHeight="170" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="4">
                                 <TextBlock x:Name="StageAction" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="LocalSummary" TextWrapping="Wrap" IsVisible="False"/>
                                 <SelectableTextBlock x:Name="StageNote" TextWrapping="Wrap"/>
                             </StackPanel>
                         </ScrollViewer>
                     </Border>
                     <views:AchievementDetailsView Grid.Row="1" x:Name="Details" IsVisible="False"/>
-                    <TextBlock Grid.Row="1" x:Name="EmptyDetail" Foreground="#AEB4C0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    <TextBlock Grid.Row="1" x:Name="EmptyDetail" Foreground="{DynamicResource GstMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Margin="24" TextAlignment="Center" TextWrapping="Wrap"/>
                 </Grid>
             </Border>

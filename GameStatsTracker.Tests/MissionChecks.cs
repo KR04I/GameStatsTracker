@@ -32,6 +32,14 @@ internal static class MissionChecks
             check(snapshot.Missions.All(m => m.IsCompleted.HasValue), "Unknown mission status in reference save: " + path);
             var services = snapshot.Missions.Where(m => m.Definition.Category == "Служебные задания").ToDictionary(m => m.Definition.Id);
             bool early = Path.GetFileName(path)[0] is 'E' or 'F';
+            var game = GameStatsTracker.Core.Statistics.GameStateSnapshot.Create("gta3-de", "test", "save",
+                GameStatsTracker.Core.Statistics.StatisticsAvailability.Ready, "", []) with
+            {
+                Statistics = snapshot.Counters.ToDictionary(p => p.Key, p => p.Value)
+            };
+            var responders = GtaIslandProgress.Read(game).Where(p => p.Achievement == "ach26").ToArray();
+            check(responders.Select(p => p.Done).SequenceEqual([early ? 0 : 40, 0, 0]) &&
+                responders.All(p => p.SharedGoal?.Done == (early ? 0 : 12)), "Island and paramedic progress from save: " + path);
             check(services.Count == 8 && services["taxi"].Value == (early ? 0 : 100) && services["paramedic"].Value == (early ? 0 : 12),
                 "Taxi total and best completed paramedic level: " + path);
             check(services["firefighter-portland"].Value == (early ? 0 : 36) && services["vigilante-portland"].Value == (early ? 0 : 21) &&

@@ -94,7 +94,7 @@ public sealed class BioShockPage : UserControl, IDisposable
         _diariesById = catalog?.Objects.Where(o => o.Kind == "audio-diary").ToDictionary(o => o.ObjectId);
         _states = states;
         _steam = new(appId: appId, gameDirectory: gameDirectory, gameId: BioShockGame.Id);
-        Background = new SolidColorBrush(Color.Parse("#101216"));
+
         var languages = new List<string> { "Автоматически (язык GST)" };
         if (_configuration is not null)
         {
@@ -164,7 +164,7 @@ public sealed class BioShockPage : UserControl, IDisposable
     private Avalonia.Media.Imaging.Bitmap? _cover;
     private bool _steamInitialized;
     private static IBrush Brush(string color) => new SolidColorBrush(Color.Parse(color));
-    private static Border Card(Control content) => new() { Background = Brush("#1A1E26"), CornerRadius = new CornerRadius(14), Padding = new Thickness(24), Child = content };
+    private static Border Card(Control content) => new() { Classes = { "surface" }, CornerRadius = new CornerRadius(14), Padding = new Thickness(24), Child = content };
 
     public async Task RefreshPageAsync() { ReloadLocalization(); await RefreshAsync(); }
     public Action ShowAchievements { get; }
@@ -175,7 +175,7 @@ public sealed class BioShockPage : UserControl, IDisposable
         _cover?.Dispose();
     }
     private static TextBlock Text(string value, double size = 14) => new()
-    { Text = value, FontSize = size, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap };
+    { Text = value, FontSize = size, TextWrapping = TextWrapping.Wrap };
 
     private async Task RefreshAsync()
     {

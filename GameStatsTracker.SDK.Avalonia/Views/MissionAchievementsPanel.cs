@@ -19,15 +19,16 @@ public static class MissionAchievementsPanel
             var image = new Image { Width = 40, Height = 40, DataContext = achievement };
             image.Bind(Image.SourceProperty, new Binding(nameof(SteamAchievementViewModel.Icon)));
             var text = new StackPanel { Spacing = 3 };
-            text.Children.Add(new TextBlock { Text = achievement.Definition.Title, Foreground = Brush.Parse(achievement.Color), TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock { Text = achievement.UnlockStatus, Foreground = Brush.Parse(achievement.Color), FontSize = 11, TextWrapping = TextWrapping.Wrap });
+            string statusClass = achievement.Definition.IsUnlocked switch { true => "positive", false => "error", _ => "muted" };
+            text.Children.Add(new TextBlock { Text = achievement.Definition.Title, Classes = { statusClass }, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = achievement.UnlockStatus, Classes = { statusClass }, FontSize = 11, TextWrapping = TextWrapping.Wrap });
             var row = new Grid { ColumnDefinitions = new("40,*"), ColumnSpacing = 10 };
             row.Children.Add(image); Grid.SetColumn(text, 1); row.Children.Add(text);
             var button = new Button
             {
                 Content = row, DataContext = achievement, HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10),
-                Background = Brush.Parse("#292E38")
+                Classes = { "achievementLink" }
             };
             ToolTip.SetTip(button, "Открыть описание достижения");
             button.Click += (_, _) => open?.Invoke(achievement);

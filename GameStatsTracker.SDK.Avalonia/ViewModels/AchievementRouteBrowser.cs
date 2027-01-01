@@ -13,14 +13,44 @@ public sealed record RouteHeader(string Id, string Title, string Count, double P
     public string Arrow => Collapsed ? "▶" : "▼";
 }
 
-public sealed record RouteRow(SteamAchievementViewModel Achievement, RouteHeader Header, RouteEntry? Entry, bool English, string? MissionTitle)
+public sealed record RouteObjective(string Title, string TitleEn, int? Done, int Total)
 {
-    public string Accent => Entry?.Action == "last_chance" ? "#FFDB4D" : "#9FC9FF";
+    public string Describe(bool english) => $"{(english ? TitleEn : Title)} {Done?.ToString() ?? "—"}/{Total}";
+}
+
+// Local progress belongs to one step of a route in the current save, independent of Steam.
+public sealed record RouteProgress(string Route, string Stage, string Achievement, int? Done, int Total)
+{
+    public IReadOnlyList<RouteObjective> Objectives { get; init; } = [];
+    // This goal is displayed once in the details, independently of stage completion.
+    public RouteObjective? SharedGoal { get; init; }
+    public string Describe(bool english) => Objectives.Count == 0 ? Counter :
+        string.Join(" · ", Objectives.Select(o => o.Describe(english)));
+
+    // The game publishes fresh collections on each poll. Avoid rebuilding the list on identical readings.
+    internal bool SameProgress(RouteProgress other) =>
+        this with { Objectives = other.Objectives } == other && Objectives.SequenceEqual(other.Objectives);
+
+    public bool? Completed => Done.HasValue ? Done == Total : null;
+    public string Counter => $"{Done?.ToString() ?? "—"}/{Total}";
+    public double Percent => Done.HasValue && Total > 0 ? Done.Value * 100d / Total : 0;
+}
+
+public sealed record RouteRow(SteamAchievementViewModel Achievement, RouteHeader Header, RouteEntry? Entry, bool English,
+    string? MissionTitle, RouteProgress? Local = null)
+{
     public string ActionText => Entry is null ? "" : RouteEntry.Label(Entry.Action, English) +
-        (Entry.MissionId is { } mission ? (English ? " · Before: " : " · До задания: ") + TrackerLanguage.Text(MissionTitle ?? mission) : "");
+        (MissionTitle is { Length: > 0 } ? (English ? " · Before: " : " · До задания: ") + TrackerLanguage.Text(MissionTitle) : "");
     public string Note => AchievementRoutes.Localize(Entry?.Note, Entry?.NoteEn, English);
     public bool HasNote => Note.Length != 0;
     public bool Bound => Entry is not null;
+    public bool HasLocal => Local != null;
+    public bool ShowWarning => Entry?.Action == "last_chance" || Achievement.IsMissable;
+    public string Warning => MissionTitle is { Length: > 0 } ? (English ? "Before: " : "До задания: ") + TrackerLanguage.Text(MissionTitle)
+        : Entry?.Action == "last_chance" ? RouteEntry.Label("last_chance", English) : English ? "Missable" : "Пропускаемое";
+    public bool Completed => Local is null ? Achievement.ListCompleted : Local.Completed == true;
+    public string Symbol => Local is null ? Achievement.ListSymbol : Local.Completed switch { true => "✓", false => "○", _ => "—" };
+    public string Summary => Local is null ? Achievement.ListStatus : (English ? "Stage: " : "Этап: ") + Local.Describe(English);
 }
 
 // Only the presentation is repeated. All occurrences point at the original live Steam row.
@@ -28,7 +58,8 @@ public static class AchievementRouteBrowser
 {
     public static object[] Build(IReadOnlyList<SteamAchievementViewModel> source, AchievementRoute? group,
         AchievementRoute? recommended, AchievementOrder order, IReadOnlySet<string> collapsed, bool english,
-        IReadOnlyDictionary<string, double>? rarity = null, IReadOnlyDictionary<string, string>? missions = null)
+        IReadOnlyDictionary<string, double>? rarity = null, IReadOnlyDictionary<string, string>? missions = null,
+        IReadOnlyList<RouteProgress>? progress = null)
     {
         var comparer = StringComparer.OrdinalIgnoreCase;
         var indexed = source.Select((row, index) => (row, index)).ToDictionary(x => x.row.Definition.Id, comparer);
@@ -68,15 +99,21 @@ public static class AchievementRouteBrowser
         void Add(string key, string label, List<(SteamAchievementViewModel Row, RouteEntry? Entry)> items)
         {
             if (items.Count == 0) return;
-            int done = items.Count(x => x.Row.ConfirmedUnlock == true);
-            bool known = items.All(x => x.Row.ConfirmedUnlock.HasValue);
-            var header = new RouteHeader(key, label, known ? $"{done}/{items.Count}" : $"—/{items.Count}",
-                100d * done / items.Count, known, collapsed.Contains(key));
+            RouteProgress? Local(SteamAchievementViewModel row) => progress?.FirstOrDefault(p => p.Route == group.Id && p.Stage == key &&
+                comparer.Equals(p.Achievement, row.Definition.Id));
+            bool? Complete(SteamAchievementViewModel row) => Local(row) is { } local ? local.Completed : row.ConfirmedUnlock;
+            int done = items.Count(x => Complete(x.Row) == true);
+            bool known = items.All(x => Complete(x.Row).HasValue);
+            string count = known ? $"{done}/{items.Count}" : done > 0 ? $"{done}+/{items.Count}" : $"—/{items.Count}";
+            var header = new RouteHeader(key, label, count, 100d * done / items.Count, known, collapsed.Contains(key));
             result.Add(header);
-            if (!header.Collapsed)
-                result.AddRange(Sort(items, x => x.Row, x => x.Entry?.Action == "last_chance")
-                    .Select(x => new RouteRow(x.Row, header, x.Entry, english,
-                        x.Entry?.MissionId is { } id ? missions?.GetValueOrDefault(id) : null)));
+            if (header.Collapsed) return;
+            var sorted = Sort(items, x => x.Row, x => x.Entry?.Action == "last_chance");
+            if (order == AchievementOrder.Progress)
+                sorted = items.OrderByDescending(x => Local(x.Row) is { } local ? local.Done.HasValue ? local.Percent : -1 :
+                    x.Row.HasKnownProgress ? x.Row.StatisticPercent : -1);
+            result.AddRange(sorted.Select(x => new RouteRow(x.Row, header, x.Entry, english,
+                x.Entry?.MissionId is { } id ? missions?.GetValueOrDefault(id) : null, Local(x.Row))));
         }
         for (int i = 0; i < group.Stages.Count; i++)
         {

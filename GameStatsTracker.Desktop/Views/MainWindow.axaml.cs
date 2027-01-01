@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeNavigation();
-        if (AppInfo.IsDevelopment) BuildChannel.Foreground = Brushes.LightSkyBlue;
+        if (AppInfo.IsDevelopment) BuildChannel.Classes.Add("link");
         Opened += async (_, _) => { if (DataContext is MainWindowViewModel vm) await vm.InitializeAsync(); };
         Closed += (_, _) => (DataContext as IDisposable)?.Dispose();
     }
@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         var open = new Button { Content = "Создать токен на GitHub" };
         var ok = new Button { Content = "Подключить", IsDefault = true };
         var cancel = new Button { Content = "Отмена", IsCancel = true };
-        var error = new TextBlock { Foreground = Brushes.Orange, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        var error = new TextBlock { Classes = { "warning" }, TextWrapping = TextWrapping.Wrap, IsVisible = false };
         open.Click += (_, _) =>
         {
             var url = $"https://github.com/settings/personal-access-tokens/new?name=GameStatsTracker&target_name={repo.Split('/')[0]}&contents=read&expires_in=7";

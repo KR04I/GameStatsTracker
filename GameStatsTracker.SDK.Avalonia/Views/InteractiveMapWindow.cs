@@ -62,8 +62,8 @@ public sealed class InteractiveMapWindow : Window
         string root = dataDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameStatsTracker");
         _library = new(applicationDirectory ?? AppContext.BaseDirectory); _repository = new(Path.Combine(root, "MapPreferences"));
         Title = "Интерактивные карты"; Width = 1320; Height = 880; MinWidth = 900; MinHeight = 600;
-        Background = new SolidColorBrush(Color.Parse("#151B24"));
-        var layout = new Grid { Background = Background, ColumnDefinitions = new("*,280"), RowDefinitions = new("Auto,*") };
+
+        var layout = new Grid { Classes = { "mapPanel" }, ColumnDefinitions = new("*,280"), RowDefinitions = new("Auto,*") };
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12) };
         _toolbar = toolbar;
         var fit = new Button { Content = "Вписать карту" }; fit.Click += (_, _) => _map.Fit();
@@ -233,7 +233,7 @@ public sealed class InteractiveMapWindow : Window
             Grid.SetRow(_details, 1); body.Children.Add(_details);
             _card = new Border
             {
-                Child = body, Background = new SolidColorBrush(Color.Parse("#171C24")),
+                Child = body, Classes = { "surface" },
                 BorderBrush = new SolidColorBrush(Color.Parse("#72869D")), BorderThickness = new Thickness(1),
                 Padding = new Thickness(6), CornerRadius = new CornerRadius(10)
             };

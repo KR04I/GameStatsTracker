@@ -44,13 +44,13 @@ public sealed class MarkerDetailsView : UserControl, IDisposable
             var color = new SolidColorBrush(Color.Parse(status switch
             { GameObjectStatus.Completed => "#75D99A", GameObjectStatus.Available => "#FF647C", _ => "#8F96A3" }));
             var content = new StackPanel { Spacing = 8 };
-            content.Children.Add(new TextBlock { Text = item.Title + "\n" + text, Foreground = color, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
+            content.Children.Add(new TextBlock { Text = item.Title + "\n" + text, Classes = { status switch { GameObjectStatus.Completed => "positive", GameObjectStatus.Available => "error", _ => "muted" } }, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap });
             if (mission && MissionContent?.Invoke(item.ObjectId) is { } achievements)
                 content.Children.Add(achievements);
             _progress.Children.Add(new Border
             {
                 BorderBrush = color, BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10),
-                Background = new SolidColorBrush(Color.Parse("#20252E")),
+                Classes = { "surface" },
                 Child = content
             });
         }

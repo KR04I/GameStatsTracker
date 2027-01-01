@@ -212,8 +212,8 @@ internal static class BioShockChecks
         Dispatcher.UIThread.RunJobs();
         var activeLabels = medicalWindow.GetVisualDescendants().OfType<TextBlock>()
             .Where(t => t.Text?.Contains("· ● Текущее задание") == true).ToArray();
-        check(activeLabels.Length == 2 && activeLabels.All(t => t.Foreground is Avalonia.Media.SolidColorBrush b &&
-            b.Color == Avalonia.Media.Color.Parse("#F4CD55")), "BioShock simultaneous campaign goals are both yellow while active radio and weapon goals remain hidden");
+        check(activeLabels.Length == 2 && activeLabels.All(t => t.Foreground is Avalonia.Media.ISolidColorBrush b &&
+            b.Color == Avalonia.Media.Color.Parse("#F4CD55")), $"Active quest labels: {activeLabels.Length}, colors: {string.Join(", ", activeLabels.Select(t => t.Foreground?.ToString()))}; expected two yellow campaign goals and no hidden goals");
         states.Publish(GameStateSnapshot.Create(BioShockGame.Id, "rollback", "live", StatisticsAvailability.Ready, "",
             [KeyValuePair.Create(new GameObjectKey("quest", "QuarantineKey"), GameObjectStatus.Discovered),
              KeyValuePair.Create(new GameObjectKey("quest", "LiftQuarantineA"), GameObjectStatus.Completed),

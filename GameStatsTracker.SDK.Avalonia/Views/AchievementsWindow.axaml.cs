@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,6 +21,8 @@ public partial class AchievementsWindow : Window
     private SteamViewModel? _steam;
     private IReadOnlyList<SteamAchievementViewModel> _rows = [];
     private bool _changing;
+    private int _listRevision;
+    private readonly Avalonia.Controls.Templates.FuncTemplate<Panel?> _stack = new(() => new StackPanel());
     private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
     private sealed record Choice(AchievementRoute? Route, string Title)
     {
@@ -77,6 +82,7 @@ public partial class AchievementsWindow : Window
         {
             _steam.AchievementsChanged -= Reload;
             _steam.StatisticOrderChanged -= UpdateProgressOrder;
+            _steam.RouteProgressChanged -= Filter;
         }
         _initialized = false;
         _collapsed.Clear();
@@ -87,6 +93,7 @@ public partial class AchievementsWindow : Window
         {
             _steam.AchievementsChanged += Reload;
             _steam.StatisticOrderChanged += UpdateProgressOrder;
+            _steam.RouteProgressChanged += Filter;
         }
         Reload();
     }
@@ -162,7 +169,7 @@ public partial class AchievementsWindow : Window
 
     private void Filter() => Filter(false);
 
-    private void Filter(bool onlyIfReordered)
+    private void Filter(bool onlyIfReordered, bool toggled = false)
     {
         if (_changing) return;
         string query = Search.Text?.Trim() ?? "";
@@ -190,17 +197,33 @@ public partial class AchievementsWindow : Window
         var routes = _steam?.Routes;
         var recommended = Group ?? routes?.Items.FirstOrDefault(r => r.Id == routes.DefaultId) ?? routes?.Items.FirstOrDefault();
         var items = AchievementRouteBrowser.Build(filtered, Group, recommended, Order, _collapsed, English, _rarity,
-            Group is null ? null : _steam?.RouteMissionTitles());
+            Group is null ? null : _steam?.RouteMissionTitles(), _steam?.LocalSteps);
         if (onlyIfReordered && RowsList.Items.Cast<object>().SequenceEqual(items)) return;
         bool Same(object item) => id is not null && string.Equals(Row(item)?.Definition.Id, id, StringComparison.OrdinalIgnoreCase);
+        var scroll = RowsList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        var offset = scroll?.Offset ?? default;
+        int revision = ++_listRevision;
         _changing = true;
         try
         {
+            // Avoid virtualized extent estimates for short, variable-height lists of stage headers.
+            // Keep virtualization for large catalogs even when most stages are folded.
+            if (Group != null && Group.Stages.Sum(s => s.Entries.Count) + filtered.Length <= 300)
+                RowsList.ItemsPanel = _stack;
+            else if (ReferenceEquals(RowsList.ItemsPanel, _stack)) RowsList.ClearValue(ItemsControl.ItemsPanelProperty);
             RowsList.ItemsSource = items;
-            RowsList.SelectedItem = items.FirstOrDefault(x => x is RouteRow r && r.Header.Id == stage && Same(x))
-                ?? items.FirstOrDefault(Same) ?? items.FirstOrDefault(x => Row(x) is not null);
+            var selected = items.FirstOrDefault(x => x is RouteRow r && r.Header.Id == stage && Same(x));
+            RowsList.SelectedItem = selected ?? (toggled ? null : items.FirstOrDefault(Same) ?? items.FirstOrDefault(x => Row(x) is not null));
         }
         finally { _changing = false; }
+        if (scroll != null)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (revision != _listRevision) return;
+                scroll.Offset = new Vector(0, Math.Clamp(offset.Y, 0, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height)));
+            }, DispatcherPriority.Loaded);
+        }
         ResultCount.Text = $"Показано: {filtered.Length} из {_rows.Count}";
         SortHint.IsVisible = Order == AchievementOrder.Rarity;
         SortHint.Text = _loadingRarity ? "Получаем проценты Steam…" :
@@ -217,10 +240,8 @@ public partial class AchievementsWindow : Window
     private void ToggleStage(object? sender, RoutedEventArgs args)
     {
         if (sender is not Button { DataContext: RouteHeader header }) return;
-        if (!_collapsed.Add(header.Id)) _collapsed.Remove(header.Id);
-        Filter();
-        var updated = RowsList.Items.OfType<RouteHeader>().FirstOrDefault(h => h.Id == header.Id);
-        if (updated is not null) RowsList.ScrollIntoView(updated);
+        if (header.Collapsed) _collapsed.Remove(header.Id); else _collapsed.Add(header.Id);
+        Filter(false, toggled: true);
         args.Handled = true;
     }
 
@@ -232,15 +253,42 @@ public partial class AchievementsWindow : Window
         var row = Row(RowsList.SelectedItem);
         Details.DataContext = row;
         Details.IsVisible = row is not null;
-        StageInfo.IsVisible = RowsList.SelectedItem is RouteRow { Bound: true };
-        StageNote.Text = StageAction.Text = "";
-        if (RowsList.SelectedItem is RouteRow step)
+        StageNote.Text = StageAction.Text = LocalSummary.Text = "";
+        if (row != null && _steam != null)
         {
-            StageAction.Text = $"{step.Header.Title} · {step.ActionText}";
-            StageAction.Foreground = Brush.Parse(step.Accent);
-            StageNote.Text = step.Note;
-            StageNote.IsVisible = step.HasNote;
+            var lines = new List<string>();
+            foreach (var route in _steam.Routes.Items)
+            {
+                var local = _steam.LocalSteps.Where(p => p.Route == route.Id &&
+                    string.Equals(p.Achievement, row.Definition.Id, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (local.Length == 0) continue;
+                if (local[0].SharedGoal is { } shared)
+                {
+                    lines.Add(shared.Describe(English) + (shared.Done == shared.Total ? "  ✓" : ""));
+                }
+                else
+                {
+                    var total = local.All(p => p.Done.HasValue) ? local.Sum(p => p.Done).ToString() : "—";
+                    lines.Add((English ? "Current game: " : "Текущее прохождение: ") + $"{total}/{local.Sum(p => p.Total)}");
+                }
+                foreach (var section in route.Stages)
+                {
+                    if (local.FirstOrDefault(p => p.Stage == section.Id) is not { } part) continue;
+                    lines.Add(AchievementRoutes.Localize(section.Title, section.TitleEn, English) + "   " + part.Describe(English) + (part.Completed == true ? "  ✓" : ""));
+                }
+            }
+            LocalSummary.Text = string.Join("\n", lines);
         }
+        LocalSummary.IsVisible = !string.IsNullOrEmpty(LocalSummary.Text);
+        if (RowsList.SelectedItem is RouteRow { Bound: true } step)
+        {
+            if (!step.HasLocal && (step.HasNote || step.Entry?.Action is "start" or "continue" or "finish" or "last_chance"))
+                StageAction.Text = $"{step.Header.Title} · {step.ActionText}";
+            if (step.Local?.Completed != true) StageNote.Text = step.Note;
+        }
+        StageAction.IsVisible = !string.IsNullOrEmpty(StageAction.Text);
+        StageNote.IsVisible = !string.IsNullOrEmpty(StageNote.Text);
+        StageInfo.IsVisible = StageAction.IsVisible || StageNote.IsVisible || LocalSummary.IsVisible;
         if (Order == AchievementOrder.Rarity && row is not null && _rarity?.TryGetValue(row.Definition.Id, out double percent) == true)
             SortHint.Text = $"Получили в Steam: {percent:0.##}% · от самых редких";
         else if (Order == AchievementOrder.Rarity && _rarity is not null) SortHint.Text = "Редкость неизвестна · без данных в конце";

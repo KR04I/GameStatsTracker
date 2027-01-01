@@ -81,18 +81,18 @@ public partial class MainWindow
         _entries.Add(entry.Id, entry);
         var label = new TextBlock { Text = entry.Title, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         var row = new Grid { ColumnDefinitions = new("22,*,Auto") };
-        row.Children.Add(new TextBlock { Text = entry.Icon, Foreground = Brushes.LightSteelBlue });
+        row.Children.Add(new TextBlock { Text = entry.Icon, Classes = { "link" } });
         Grid.SetColumn(label, 1); row.Children.Add(label);
         if (entry.Counter is { } read)
         {
-            var badge = new TextBlock { FontSize = 11, Foreground = Brushes.LightGreen, VerticalAlignment = VerticalAlignment.Center };
+            var badge = new TextBlock { FontSize = 11, Classes = { "positive" }, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(badge, 2); row.Children.Add(badge);
             var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             timer.Tick += (_, _) => badge.Text = read();
             badge.AttachedToVisualTree += (_, _) => { badge.Text = read(); timer.Start(); };
             badge.DetachedFromVisualTree += (_, _) => timer.Stop();
         }
-        var button = new Button { Tag = entry.Id, Content = row, Padding = new Thickness(10, 9),
+        var button = new Button { Classes = { "section" }, Tag = entry.Id, Content = row, Padding = new Thickness(10, 9),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         button.Click += (_, _) => Navigate(entry.Id);
         SectionMenu.Children.Add(button);
@@ -125,7 +125,7 @@ public partial class MainWindow
         SectionTitle.Text = _entries.GetValueOrDefault(_current)?.Title ?? "";
         GoBack.IsEnabled = _navigation != null; GoForward.IsEnabled = _future.Count > 0;
         foreach (var item in SectionMenu.Children.OfType<Button>())
-            item.Background = Equals(item.Tag, _current) ? new SolidColorBrush(Color.Parse("#304568")) : Brushes.Transparent;
+            item.Classes.Set("currentSection", Equals(item.Tag, _current));
     }
     private void BackClick(object? sender, RoutedEventArgs e)
     {
@@ -161,10 +161,13 @@ public partial class MainWindow
     {
         _panel?.Close();
         _panel = source;
+        // The panel supplies its own themed surface. Do not cover it with the native
+        // background of a Window that was never attached to the main visual tree.
+        source.Background = Brushes.Transparent;
         var body = GameNavigation.Embed(source);
         foreach (var child in Shell.Children) child.IsEnabled = false;
         var panel = new Border { Background = new SolidColorBrush(Color.Parse("#CC090B10")), Padding = new Thickness(24),
-            Child = new Border { Background = new SolidColorBrush(Color.Parse("#191E26")), CornerRadius = new CornerRadius(12),
+            Child = new Border { Classes = { "surface" }, CornerRadius = new CornerRadius(12),
                 MaxWidth = source.Width, VerticalAlignment = VerticalAlignment.Center, Child = body } };
         Grid.SetColumnSpan(panel, 2); Shell.Children.Add(panel);
         source.Closed += (_, _) =>

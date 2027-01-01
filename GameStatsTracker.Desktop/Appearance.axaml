@@ -1,0 +1,67 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="GstQuestActive">#F4CD55</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstQuestCompleted">#45C987</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstQuestInactive">#939DAA</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstCanvas">#101216</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstPanel">#171A20</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstCard">#1C222B</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstRaised">#252F40</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstSelected">#0D646E</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstCompleted">#60E0E8</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstLine">#353F4D</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstText">#F7F9FC</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstMuted">#B5C1D3</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstLink">#A9D7FF</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstPositive">#75D99A</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstWarning">#FFCF84</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstError">#FF9DAB</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstTrack">#353F4D</SolidColorBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="GstQuestActive">#865E00</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstQuestCompleted">#006440</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstQuestInactive">#445570</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstCanvas">#F2F5FA</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstPanel">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstCard">#FFFFFF</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstRaised">#E9EFF9</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstSelected">#B5EDF1</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstCompleted">#00646D</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstLine">#C3CFE2</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstText">#13233C</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstMuted">#445570</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstLink">#003DC7</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstPositive">#006440</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstWarning">#814700</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstError">#B11534</SolidColorBrush>
+                    <SolidColorBrush x:Key="GstTrack">#D5DFF0</SolidColorBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+    <Style Selector="Button.currentSection, ToggleButton:checked">
+        <Setter Property="Background" Value="{DynamicResource GstSelected}"/>
+    </Style>
+    <Style Selector="Button.currentSection:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource GstSelected}"/>
+    </Style>
+    <Style Selector="Button.section:not(.currentSection)">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource GstMuted}"/></Style>
+    <Style Selector="TextBlock.positive"><Setter Property="Foreground" Value="{DynamicResource GstPositive}"/></Style>
+    <Style Selector="TextBlock.link"><Setter Property="Foreground" Value="{DynamicResource GstLink}"/></Style>
+    <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="{DynamicResource GstError}"/></Style>
+    <Style Selector="TextBlock.warning"><Setter Property="Foreground" Value="{DynamicResource GstWarning}"/></Style>
+    <Style Selector="Grid.surface"><Setter Property="Background" Value="{DynamicResource GstCard}"/></Style>
+    <Style Selector="Border.surface"><Setter Property="Background" Value="{DynamicResource GstCard}"/></Style>
+    <Style Selector="Grid.mapPanel"><Setter Property="Background" Value="{DynamicResource GstPanel}"/></Style>
+    <Style Selector="Button.achievementLink"><Setter Property="Background" Value="{DynamicResource GstRaised}"/></Style>
+    <Style Selector="TextBlock.questActive"><Setter Property="Foreground" Value="{DynamicResource GstQuestActive}"/></Style>
+    <Style Selector="TextBlock.questCompleted"><Setter Property="Foreground" Value="{DynamicResource GstQuestCompleted}"/></Style>
+    <Style Selector="TextBlock.questInactive"><Setter Property="Foreground" Value="{DynamicResource GstQuestInactive}"/></Style>
+</Styles>

@@ -39,8 +39,8 @@ public partial class InformationWindow : Window
         LocalNote.IsVisible = Accept.IsVisible = welcome;
         Links.IsVisible = !welcome;
         BuildInfo.Text = AppInfo.VersionLabel;
-        if (!AppInfo.ShowBuildMark) BuildInfo.Foreground = Brushes.Gainsboro;
-        if (AppInfo.IsDevelopment) BuildInfo.Foreground = Brushes.LightSkyBlue;
+        if (!AppInfo.ShowBuildMark) BuildInfo.Classes.Add("muted");
+        if (AppInfo.IsDevelopment) BuildInfo.Classes.Add("link");
         Credits.Text = AppInfo.Copyright + (AppInfo.IsBeta ? "  ·  Лицензия публичного релиза: MIT" : "  ·  Лицензия: MIT");
 
         var documents = new Dictionary<string, Func<string>>
@@ -69,7 +69,7 @@ public partial class InformationWindow : Window
             {
                 Tag = "OriginalText", Text = paragraph.TrimStart('#', ' '), TextWrapping = TextWrapping.Wrap,
                 FontSize = heading ? 17 : 14, FontWeight = heading ? FontWeight.SemiBold : FontWeight.Normal,
-                Foreground = heading ? Brushes.White : Brushes.Gainsboro
+                Classes = { heading ? "link" : "muted" }
             });
         }
         Reader.Offset = default;

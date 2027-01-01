@@ -31,6 +31,7 @@ internal static class Languages
     internal static void Initialize(string directory, bool allowModels = true)
     {
         _directory = directory;
+        ThemeSettings.Initialize(directory);
         _allowModels = allowModels;
         LocalizedControls.Install();
         string code = "ru";

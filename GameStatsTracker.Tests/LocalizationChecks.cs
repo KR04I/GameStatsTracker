@@ -24,12 +24,40 @@ internal static class LocalizationChecks
             var shell = new MainWindow();
             shell.Show(); Dispatcher.UIThread.RunJobs();
             check(shell.GetVisualDescendants().OfType<TextBlock>().Any(b => b.Text == "Settings"), "Main window uses saved language on startup");
+            var settingsButton = shell.FindControl<Button>("SettingsButton")!;
+            check(settingsButton.BorderBrush is not Avalonia.Media.ISolidColorBrush outline || outline.Color != Avalonia.Media.Color.Parse("#003DC7"),
+                "Ordinary buttons use the theme's standard border");
+            settingsButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var theme = shell.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ThemePicker");
+            var apply = shell.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ApplyLanguage");
+            check(theme.SelectedIndex == 0 && shell.GetVisualDescendants().OfType<ComboBox>().Any(c => c.Name == "LanguagePicker"), "Theme and language in one settings panel");
+            theme.SelectedIndex = 1;
+            apply.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            check(shell.Background is Avalonia.Media.ISolidColorBrush light && light.Color == Avalonia.Media.Color.Parse("#F2F5FA") &&
+                File.ReadAllText(Path.Combine(dir, "theme.txt")) == "light", "Applying Light updates existing controls and persists theme");
+            Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+            GameStatsTracker.Desktop.ThemeSettings.Initialize(dir);
+            check(GameStatsTracker.Desktop.ThemeSettings.Light, "Saved theme restored");
+            theme.SelectedIndex = 0;
+            apply.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            check(shell.Background is Avalonia.Media.ISolidColorBrush dark && dark.Color == Avalonia.Media.Color.Parse("#101216"), "Dark theme restored live");
+            shell.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Закрыть")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
             var overview = new Border();
             var nav = GameStatsTracker.SDK.GameNavigation.For(overview);
             int created = 0;
             nav.Add("test", "Test", "*", () => { created++; return new TextBox { Name = "TestSection" }; });
             nav.Add("hidden", "Hidden", "-", () => new Border(), () => false);
             shell.ResetSections(overview);
+            nav.Open("test"); Dispatcher.UIThread.RunJobs();
+            var active = shell.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, "test"));
+            check(active.Background is Avalonia.Media.ISolidColorBrush selected && selected.Color == Avalonia.Media.Color.Parse("#0D646E"),
+                "Active navigation button uses dark teal");
+            nav.Open("overview"); Dispatcher.UIThread.RunJobs();
+            check(!active.Classes.Contains("currentSection"), "Selection follows navigation");
             nav.Open("test"); Dispatcher.UIThread.RunJobs();
             var testBox = shell.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "TestSection");
             testBox.Text = "state";

@@ -27,7 +27,7 @@ public partial class AchievementDetailsWindow : Window
         foreach (var image in images) image.Dispose();
         images.Clear();
         if (!string.IsNullOrWhiteSpace(marker.Description))
-            notes.Add(new SelectableTextBlock { Text = marker.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+            notes.Add(new SelectableTextBlock { Text = marker.Description, TextWrapping = TextWrapping.Wrap });
         foreach (string path in marker.Screenshots)
         {
             var bitmap = LocalImages.Decode(project.GetAsset(path), thumbnailWidth: 640); images.Add(bitmap);

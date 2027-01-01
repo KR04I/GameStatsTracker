@@ -2,6 +2,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:GameStatsTracker.Desktop.ViewModels"
+    xmlns:views="clr-namespace:GameStatsTracker.Desktop.Views;assembly=GameStatsTracker.SDK.Avalonia"
     xmlns:app="using:GameStatsTracker.Desktop"
     x:Class="GameStatsTracker.Desktop.Views.MainWindow"
     x:DataType="vm:MainWindowViewModel"
@@ -10,15 +11,14 @@
     MinWidth="1000"
     MinHeight="650"
     Title="{x:Static app:AppInfo.WindowTitle}"
-    RequestedThemeVariant="Dark"
-    Background="#101216">
+    Background="{DynamicResource GstCanvas}">
 
 	<Grid x:Name="Shell" ColumnDefinitions="250,*">
 
 		<!-- Левая панель -->
 		<Border
             x:Name="SidePanel" Grid.Column="0"
-            Background="#171A20"
+            Background="{DynamicResource GstPanel}"
             Padding="16,18">
 
 			<Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -31,25 +31,25 @@
                         Text="GAMESTATS"
                         FontSize="22"
                         FontWeight="Bold"
-                        Foreground="#FFFFFF"/>
+                        Foreground="{DynamicResource GstText}"/>
 
 					<TextBlock
                         Text="TRACKER"
                         FontSize="12"
-                        Foreground="#8F96A3"/>
+                        Foreground="{DynamicResource GstMuted}"/>
 
 				</StackPanel>
 
                 <StackPanel Grid.Row="0" Spacing="15" IsVisible="{Binding IsGameDetailsPage}">
                     <Button Content="←  Библиотека игр" Command="{Binding ShowGamesCommand}" Background="Transparent"
-                            Foreground="#B7C7E6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,6"/>
-                    <TextBlock Text="{Binding GameTitle}" TextWrapping="Wrap" Margin="8,0" Foreground="White" FontSize="18" FontWeight="SemiBold"/>
+                            Foreground="{DynamicResource GstLink}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,6"/>
+                    <TextBlock Text="{Binding GameTitle}" TextWrapping="Wrap" Margin="8,0" Foreground="{DynamicResource GstText}" FontSize="18" FontWeight="SemiBold"/>
                 </StackPanel>
                 <Border
                     Grid.Row="1"
                     Margin="0,16,0,12"
                     Height="1"
-                    Background="#2A303B"/>
+                    Background="{DynamicResource GstLine}"/>
 
                 <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="8">
@@ -60,8 +60,8 @@
                         Command="{Binding ShowGamesCommand}"
                         HorizontalContentAlignment="Left"
                         Padding="14"
-                        Background="#292E38"
-                        Foreground="#FFFFFF"/>
+                        Background="{DynamicResource GstRaised}"
+                        Foreground="{DynamicResource GstText}"/>
 
                     <Button Content="Из файла .gstgame" Click="ImportClick" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
                     <Button Content="Обновить каталог" Command="{Binding RefreshCommand}" IsVisible="{Binding IsGamesPage}" IsEnabled="{Binding !IsBusy}"/>
@@ -74,43 +74,43 @@
                         HorizontalContentAlignment="Left"
                         Padding="14"
                         Background="Transparent"
-                        Foreground="#AEB4C0"/>
+                        Foreground="{DynamicResource GstMuted}"/>
 
                 </StackPanel>
                 </ScrollViewer>
 
                 <StackPanel Grid.Row="3" Spacing="4" Margin="0,12,0,0">
-                    <Border x:Name="SteamPanel" Background="#202835" CornerRadius="10" Padding="10" Margin="0,0,0,6">
+                    <Border x:Name="SteamPanel" Background="{DynamicResource GstRaised}" CornerRadius="10" Padding="10" Margin="0,0,0,6">
                         <StackPanel Spacing="6">
-                            <TextBlock Text="Steam" FontWeight="SemiBold" Foreground="#B7D7F9"/>
+                            <TextBlock Text="Steam" FontWeight="SemiBold" Foreground="{DynamicResource GstLink}"/>
                             <Grid ColumnDefinitions="36,*" ColumnSpacing="8" IsVisible="{Binding SteamProfile.IsSignedIn}">
                                 <Image Source="{Binding SteamProfile.Avatar}" Width="36" Height="36"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Tag="ProfileName" Text="{Binding SteamProfile.Account}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.Account}"/>
-                                    <TextBlock Text="{Binding SteamProfile.SteamIdDisplay}" FontSize="11" Foreground="#AEBBD0"/>
+                                    <TextBlock Text="{Binding SteamProfile.SteamIdDisplay}" FontSize="11" Foreground="{DynamicResource GstMuted}"/>
                                 </StackPanel>
                             </Grid>
-                            <TextBlock Text="{Binding SteamProfile.ProfileStatus}" FontSize="11" Foreground="#AEBBD0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.ProfileStatus}" IsVisible="{Binding SteamProfile.IsSignedIn}"/>
+                            <TextBlock Text="{Binding SteamProfile.ProfileStatus}" FontSize="11" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.ProfileStatus}" IsVisible="{Binding SteamProfile.IsSignedIn}"/>
                             <WrapPanel IsVisible="{Binding SteamProfile.IsSignedIn}">
                                 <Button Content="Открыть профиль" Command="{Binding SteamProfile.OpenProfileCommand}" Padding="6,5" FontSize="12"/>
                                 <Button Content="Выйти" Command="{Binding SteamProfile.SignOutCommand}" Background="Transparent" Padding="6,5" FontSize="12"/>
                             </WrapPanel>
                             <Button Content="Войти через Steam" Command="{Binding SteamProfile.SignInCommand}" IsVisible="{Binding SteamProfile.IsSignedOut}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
                             <Button Content="Отменить вход" Command="{Binding SteamProfile.SignInCancelCommand}" IsVisible="{Binding SteamProfile.SignInCommand.IsRunning}"/>
-                            <TextBlock Text="{Binding SteamProfile.Status}" FontSize="11" Foreground="#BFCCDE" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.Status}" IsVisible="{Binding SteamProfile.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <TextBlock Text="{Binding SteamProfile.Status}" FontSize="11" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SteamProfile.Status}" IsVisible="{Binding SteamProfile.Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         </StackPanel>
                     </Border>
-                    <Border Height="1" Background="#303744" Margin="0,0,0,6"/>
-                    <Button x:Name="SettingsButton" Content="Настройки" Click="SettingsClick" Background="Transparent" Foreground="#B7C7E6" Padding="8,6"/>
+                    <Border Height="1" Background="{DynamicResource GstLine}" Margin="0,0,0,6"/>
+                    <Button x:Name="SettingsButton" Content="Настройки" Click="SettingsClick" Background="Transparent" Foreground="{DynamicResource GstLink}" Padding="8,6"/>
                     <Grid ColumnDefinitions="*,Auto">
-                        <Button Content="О программе" Click="AboutClick" Foreground="#B7C7E6" Background="Transparent" Padding="8,6"/>
-                        <TextBlock Grid.Column="1" x:Name="PublicVersion" Text="{x:Static app:AppInfo.Version}" IsVisible="{x:Static app:AppInfo.ShowPublicVersion}" VerticalAlignment="Center" Foreground="#AEB4C0" FontSize="12"/>
+                        <Button Content="О программе" Click="AboutClick" Foreground="{DynamicResource GstLink}" Background="Transparent" Padding="8,6"/>
+                        <TextBlock Grid.Column="1" x:Name="PublicVersion" Text="{x:Static app:AppInfo.Version}" IsVisible="{x:Static app:AppInfo.ShowPublicVersion}" VerticalAlignment="Center" Foreground="{DynamicResource GstMuted}" FontSize="12"/>
                     </Grid>
-                    <Border x:Name="BuildMark" IsVisible="{x:Static app:AppInfo.ShowBuildMark}" BorderBrush="#343B48" BorderThickness="0,1,0,0" Padding="8,8,0,0">
+                    <Border x:Name="BuildMark" IsVisible="{x:Static app:AppInfo.ShowBuildMark}" BorderBrush="{DynamicResource GstLine}" BorderThickness="0,1,0,0" Padding="8,8,0,0">
                         <StackPanel Spacing="4">
-                            <TextBlock x:Name="BuildChannel" Text="{x:Static app:AppInfo.ChannelLabel}" Foreground="#FFCF84" FontWeight="Bold" FontSize="12"/>
-                            <TextBlock Text="{x:Static app:AppInfo.BadgeVersion}" Foreground="#E4E8F2" FontSize="13"/>
-                            <TextBlock Text="{x:Static app:AppInfo.BadgeCaption}" Foreground="#AEB4C0" FontSize="12"
+                            <TextBlock x:Name="BuildChannel" Text="{x:Static app:AppInfo.ChannelLabel}" Foreground="{DynamicResource GstWarning}" FontWeight="Bold" FontSize="12"/>
+                            <TextBlock Text="{x:Static app:AppInfo.BadgeVersion}" Foreground="{DynamicResource GstText}" FontSize="13"/>
+                            <TextBlock Text="{x:Static app:AppInfo.BadgeCaption}" Foreground="{DynamicResource GstMuted}" FontSize="12"
                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{x:Static app:AppInfo.BadgeCaption}"/>
                         </StackPanel>
                     </Border>
@@ -121,12 +121,12 @@
 
 		<!-- Основная область -->
         <Grid Grid.Column="1" RowDefinitions="Auto,*">
-            <Border Background="#15191F" BorderBrush="#2A303B" BorderThickness="0,0,0,1" Padding="18,12" IsVisible="{Binding IsGameDetailsPage}">
+            <Border Background="{DynamicResource GstPanel}" BorderBrush="{DynamicResource GstLine}" BorderThickness="0,0,0,1" Padding="18,12" IsVisible="{Binding IsGameDetailsPage}">
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="☰" Click="ToggleMenu" ToolTip.Tip="Меню"/>
                 <Button x:Name="GoBack" Content="←  Назад" Click="BackClick"/>
                 <Button x:Name="GoForward" Content="→" ToolTip.Tip="Вперёд" Click="ForwardClick" IsEnabled="False"/>
-                <TextBlock x:Name="SectionTitle" FontSize="20" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" Margin="10,0"/>
+                <TextBlock x:Name="SectionTitle" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource GstText}" VerticalAlignment="Center" Margin="10,0"/>
             </StackPanel>
             </Border>
             <Grid x:Name="Deck" Grid.Row="1" ClipToBounds="True">
@@ -146,35 +146,35 @@
 						<TextBlock
                             Text="Игры"
                             FontSize="14"
-                            Foreground="#8F96A3"/>
+                            Foreground="{DynamicResource GstMuted}"/>
 
 						<TextBlock
                             Text="Выбери игру"
                             FontSize="32"
                             FontWeight="Bold"
-                            Foreground="#FFFFFF"/>
+                            Foreground="{DynamicResource GstText}"/>
 
 						<TextBlock
                             Text="Нажмите «Установить» для нужного трекера, затем «Открыть». Сама игра приобретается и устанавливается отдельно."
                             TextWrapping="Wrap"
                             FontSize="15"
-                            Foreground="#8F96A3"/>
+                            Foreground="{DynamicResource GstMuted}"/>
 
 					</StackPanel>
 
                     <StackPanel Spacing="8">
-                        <Border Background="#202B44" CornerRadius="10" Padding="16,12" IsVisible="{Binding DesktopUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <Border Background="{DynamicResource GstRaised}" CornerRadius="10" Padding="16,12" IsVisible="{Binding DesktopUpdate, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                 <StackPanel Spacing="4" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding UpdateTitle}" FontWeight="SemiBold" Foreground="White"/>
-                                    <TextBlock Text="После установки приложение перезапустится. Трекеры и отметки сохранятся." Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding UpdateTitle}" FontWeight="SemiBold" Foreground="{DynamicResource GstText}"/>
+                                    <TextBlock Text="После установки приложение перезапустится. Трекеры и отметки сохранятся." Foreground="{DynamicResource GstLink}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Button Grid.Column="1" Content="Обновить приложение" Command="{Binding UpdateDesktopCommand}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" Background="#4C6FFF" Foreground="White"/>
                             </Grid>
                         </Border>
-                        <TextBlock Text="{Binding UpdateError}" Foreground="#FFCF84" TextWrapping="Wrap" IsVisible="{Binding UpdateError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                        <TextBlock Text="{Binding CatalogSource}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Status}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding UpdateError}" Foreground="{DynamicResource GstWarning}" TextWrapping="Wrap" IsVisible="{Binding UpdateError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        <TextBlock Text="{Binding CatalogSource}" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Status}" Foreground="{DynamicResource GstLink}" TextWrapping="Wrap"/>
                         <Button Content="Доступ к закрытому GitHub" Click="GitHubAccessClick" IsVisible="{Binding NeedsGitHubAccess}" IsEnabled="{Binding !IsBusy}"/>
                         <ProgressBar Value="{Binding Percent}" IsVisible="{Binding IsBusy}" Height="5"/>
                         <Button Content="Отменить" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
@@ -183,18 +183,18 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:GameItemViewModel">
-                                <Border Width="282" Margin="0,0,18,18" CornerRadius="14" ClipToBounds="True" Background="#1A1E26">
+                                <Border Width="282" Margin="0,0,18,18" CornerRadius="14" ClipToBounds="True" Background="{DynamicResource GstCard}">
                                     <StackPanel>
                                         <Image Source="{Binding ImageSource}" Stretch="UniformToFill" Height="286" IsVisible="{Binding !IsInDevelopment}"/>
-                                        <Border Height="286" Background="#222835" IsVisible="{Binding IsInDevelopment}">
-                                            <Border Background="#393329" CornerRadius="8" Padding="14,8" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                <TextBlock Text="В разработке" Foreground="#FFCF84" FontWeight="SemiBold"/>
+                                        <Border Height="286" Background="{DynamicResource GstRaised}" IsVisible="{Binding IsInDevelopment}">
+                                            <Border Background="{DynamicResource GstRaised}" CornerRadius="8" Padding="14,8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock Text="В разработке" Foreground="{DynamicResource GstWarning}" FontWeight="SemiBold"/>
                                             </Border>
                                         </Border>
                                         <StackPanel Spacing="8" Margin="16">
-                                            <TextBlock Text="{Binding Title}" FontSize="18" Foreground="White" FontWeight="Bold" TextWrapping="Wrap"/>
-                                            <TextBlock Text="{Binding Edition}" Foreground="#AEB4C0"/>
-                                            <TextBlock Text="{Binding Description}" Foreground="#8DCEF5" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Title}" FontSize="18" Foreground="{DynamicResource GstText}" FontWeight="Bold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Edition}" Foreground="{DynamicResource GstMuted}"/>
+                                            <TextBlock Text="{Binding Description}" Foreground="{DynamicResource GstLink}" TextWrapping="Wrap"/>
                                             <WrapPanel IsVisible="{Binding !IsInDevelopment}">
                                                 <Button Content="{Binding ActionLabel}" Command="{Binding OpenCommand}" Background="#4C6FFF" Foreground="White" Margin="0,4,6,0"/>
                                                 <Button Content="Обновить" Command="{Binding InstallCommand}" IsVisible="{Binding HasUpdate}" Margin="0,4,6,0"/>
@@ -214,8 +214,8 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ProgressBarModel">
                                 <StackPanel Width="280" Margin="0,0,16,8" Spacing="6">
-                                    <TextBlock Text="{Binding Caption}" Foreground="#B7C7E6" TextWrapping="Wrap"/>
-                                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="5" Foreground="#75D99A" Background="#292E38"/>
+                                    <TextBlock Text="{Binding Caption}" Foreground="{DynamicResource GstLink}" TextWrapping="Wrap"/>
+                                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="5" Foreground="{Binding Bounds.Width, RelativeSource={RelativeSource Self}, Converter={x:Static views:AchievementGradient.Instance}}" Background="{DynamicResource GstTrack}"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -225,22 +225,22 @@
                             <DataTemplate x:DataType="vm:GameFoldersViewModel">
                                 <Expander IsExpanded="{Binding Expanded, Mode=TwoWay}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                                     <Expander.Header>
-                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="#9ADCFF"/>
+                                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{DynamicResource GstLink}"/>
                                     </Expander.Header>
                                     <StackPanel Spacing="8" IsEnabled="{Binding !IsBusy}">
-                                        <TextBlock Text="Корневая папка игры" FontWeight="SemiBold" Foreground="White"/>
+                                        <TextBlock Text="Корневая папка игры" FontWeight="SemiBold" Foreground="{DynamicResource GstText}"/>
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <TextBox Text="{Binding Installation, Mode=TwoWay}" PlaceholderText="Введите путь или выберите папку" AutomationProperties.Name="Корневая папка игры"/>
                                             <Button Grid.Column="1" Click="BrowseGameClick" Content="Обзор…"/>
                                         </Grid>
-                                        <TextBlock Text="{Binding InstallationHint}" FontSize="12" TextWrapping="Wrap" Foreground="#AEB4C0"/>
-                                        <TextBlock Text="Папка сохранений" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="White"/>
+                                        <TextBlock Text="{Binding InstallationHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource GstMuted}"/>
+                                        <TextBlock Text="Папка сохранений" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource GstText}"/>
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                             <TextBox Text="{Binding Saves, Mode=TwoWay}" PlaceholderText="Автоматически" AutomationProperties.Name="Папка сохранений"/>
                                             <Button Grid.Column="1" Click="BrowseSavesClick" Content="Обзор…"/>
                                         </Grid>
-                                        <TextBlock Text="{Binding SavesHint}" FontSize="12" TextWrapping="Wrap" Foreground="#AEB4C0"/>
-                                        <TextBlock Text="{Binding Error}" Foreground="#FFAA9F" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                        <TextBlock Text="{Binding SavesHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource GstMuted}"/>
+                                        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource GstError}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                         <WrapPanel>
                                             <Button Content="Проверить и применить" Command="{Binding ApplyCommand}" Background="#4C6FFF" Foreground="White" Margin="0,4,8,0"/>
                                             <Button Content="Сбросить и найти заново" Command="{Binding ResetCommand}" Margin="0,4,0,0"/>
@@ -266,8 +266,8 @@
                             Content="← Назад"
                             Command="{Binding ShowGamesCommand}"
                             Padding="16,9"
-                            Background="#292E38"
-                            Foreground="#FFFFFF"/>
+                            Background="{DynamicResource GstRaised}"
+                            Foreground="{DynamicResource GstText}"/>
 
 						<StackPanel
                             Grid.Column="1"
@@ -277,12 +277,12 @@
                                 Text="Логи"
                                 FontSize="28"
                                 FontWeight="Bold"
-                                Foreground="#FFFFFF"/>
+                                Foreground="{DynamicResource GstText}"/>
 
 							<TextBlock
                                 Text="Журнал операций и диагностики"
                                 FontSize="15"
-                                Foreground="#AEB4C0"/>
+                                Foreground="{DynamicResource GstMuted}"/>
 
 						</StackPanel>
 
@@ -291,14 +291,14 @@
                             Content="Очистить"
                             Command="{Binding ClearLogsCommand}"
                             Padding="16,9"
-                            Background="#292E38"
-                            Foreground="#FFFFFF"/>
+                            Background="{DynamicResource GstRaised}"
+                            Foreground="{DynamicResource GstText}"/>
 
 					</Grid>
 
 					<!-- Область логов -->
 					<Border
-                        Background="#1A1E26"
+                        Background="{DynamicResource GstCard}"
                         CornerRadius="14"
                         Padding="20"
                         Height="500">
@@ -308,7 +308,7 @@
                                 Tag="OriginalText" Text="{Binding LogsText}"
                                 FontFamily="Consolas, 'Courier New', monospace"
                                 FontSize="13"
-                                Foreground="#AEB4C0"
+                                Foreground="{DynamicResource GstMuted}"
                                 TextWrapping="Wrap"/>
 						</ScrollViewer>
 					</Border>

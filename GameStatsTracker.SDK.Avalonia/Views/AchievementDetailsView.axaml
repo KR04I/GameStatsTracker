@@ -10,23 +10,23 @@
             <Grid ColumnDefinitions="64,*" ColumnSpacing="16">
                 <Image Source="{Binding Icon}" Width="64" Height="64"/>
                 <StackPanel Grid.Column="1" Spacing="8">
-                    <TextBlock Text="{Binding Definition.Title}" FontSize="24" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Definition.Title}" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource GstText}" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding UnlockStatus}" Foreground="{Binding Color}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Grid>
             <maps:AchievementTagBadges ItemsSource="{Binding Tags}" IsVisible="{Binding HasTags}" FontSize="13"/>
-            <TextBlock Text="Условие Steam" FontSize="18" Foreground="#75D99A"/>
-            <SelectableTextBlock Text="{Binding Definition.Description}" Foreground="#AEB4C0" TextWrapping="Wrap"/>
-            <Border IsVisible="{Binding HasStatisticProgress}" Background="#20252E" CornerRadius="8" Padding="14">
+            <TextBlock Text="Условие Steam" FontSize="18" Foreground="{DynamicResource GstPositive}"/>
+            <SelectableTextBlock Text="{Binding Definition.Description}" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"/>
+            <Border IsVisible="{Binding HasStatisticProgress}" Background="{DynamicResource GstRaised}" CornerRadius="8" Padding="14">
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Прогресс по статистике игры (не статус Steam)" Foreground="#AEB4C0" TextWrapping="Wrap"/>
+                    <TextBlock Text="Прогресс по статистике игры (не статус Steam)" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"/>
                     <views:AchievementProgressBar/>
-                    <TextBlock Text="{Binding StatisticProgress}" Foreground="#75D99A"/>
-                    <TextBlock Text="{Binding StatisticSource}" Foreground="#8F96A3" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding StatisticProgress}" Foreground="{DynamicResource GstPositive}"/>
+                    <TextBlock Text="{Binding StatisticSource}" Foreground="{DynamicResource GstMuted}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
-            <TextBlock Text="Как получить" FontSize="18" Foreground="#75D99A"/>
-            <SelectableTextBlock Text="{Binding Guide}" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+            <TextBlock Text="Как получить" FontSize="18" Foreground="{DynamicResource GstPositive}"/>
+            <SelectableTextBlock Text="{Binding Guide}" Foreground="{DynamicResource GstText}" TextWrapping="Wrap"/>
             <views:AchievementScreenshots />
             <StackPanel x:Name="MapDescription" Spacing="12" />
         </StackPanel>

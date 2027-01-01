@@ -46,6 +46,9 @@ public partial class GtaPageModel : ObservableObject, IDisposable
         if (File.Exists(cover)) ImageSource = new Bitmap(cover);
         Steam = new(storageDirectory: steamStorageDirectory, appId: context.Project.SteamAppId ?? 0,
             gameDirectory: context.GameDirectory, gameId: context.Project.GameId);
+        Steam.SetRouteMissionTitles(Missions.Rows.ToDictionary(row => row.Definition.Id, row => row.Definition.Title));
+        Steam.ApplyRouteProgress(GtaIslandProgress.Read(_states.Get(Gta3DeObjectCatalog.GameId)));
+        _states.Changed += OnGameState;
         Steam.AchievementsChanged += UpdateMissionAchievements;
         UpdateMissionAchievements();
         _monitor = new(_states, context.Folders.Saves);
@@ -64,6 +67,11 @@ public partial class GtaPageModel : ObservableObject, IDisposable
         _monitor.MoneyError += error => OnUi(() => { MoneyDisplay = "—"; MoneySource = ""; MoneyStatus = error; });
         _monitor.Start();
         _ = Steam.InitializeAsync();
+    }
+    private void OnGameState(GameStateSnapshot snapshot)
+    {
+        if (snapshot.GameId == Gta3DeObjectCatalog.GameId)
+            OnUi(() => Steam.ApplyRouteProgress(GtaIslandProgress.Read(_states.Get(Gta3DeObjectCatalog.GameId))));
     }
     private void UpdateMissionAchievements()
     {
@@ -101,7 +109,7 @@ public partial class GtaPageModel : ObservableObject, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
+        _disposed = true; _states.Changed -= OnGameState; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
         _missionsWindow?.Close(); _achievementsWindow?.Close();
         _detailedStatisticsWindow?.Close();
         ImageSource?.Dispose();

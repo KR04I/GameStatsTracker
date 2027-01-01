@@ -18,7 +18,7 @@ public sealed class BioShockProgressWindow : Window
     private readonly bool _quests;
     private readonly SteamViewModel? _steam;
     private readonly StackPanel _rows = new() { Spacing = 8 };
-    private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White };
+    private readonly TextBlock _summary = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBox _search = new() { PlaceholderText = "Поиск по названию, описанию или локации" };
     private bool _closed;
     private readonly CheckBox _technical = new() { Content = "Полный реестр (включая вспомогательные цели и Challenge Rooms)" };
@@ -30,7 +30,7 @@ public sealed class BioShockProgressWindow : Window
         _states = states; _entries = entries; _quests = quests;
         Title = quests ? "BioShock · Задания" : "BioShock · Аудиодневники";
         Width = 950; Height = 750; MinWidth = 600; MinHeight = 400;
-        Background = new SolidColorBrush(Color.Parse("#101216"));
+
         var grid = new Grid { Margin = new Thickness(20), RowDefinitions = new("Auto,Auto,Auto,*"), RowSpacing = 16 };
         grid.Children.Add(_summary); Grid.SetRow(_search, 1); grid.Children.Add(_search);
         _technical.IsVisible = quests;
@@ -86,11 +86,16 @@ public sealed class BioShockProgressWindow : Window
             GameStatsTracker.Core.TrackerLanguage.Text(e.Location ?? "", false).Contains(query, StringComparison.OrdinalIgnoreCase)))
         {
             var appearance = Appearance(State(entry), _quests);
-            var brush = new SolidColorBrush(Color.Parse(appearance.Color));
+            var statusClass = State(entry) switch
+            {
+                GameObjectStatus.Completed => "questCompleted",
+                GameObjectStatus.Discovered when _quests => "questActive",
+                _ => "questInactive"
+            };
             var content = new StackPanel { Spacing = 5 };
-            content.Children.Add(new TextBlock { Text = entry.Title, FontSize = 18, Foreground = brush, TextWrapping = TextWrapping.Wrap });
-            content.Children.Add(new TextBlock { Text = $"{entry.Location} · {appearance.Label}", Foreground = brush, TextWrapping = TextWrapping.Wrap });
-            if (!string.IsNullOrWhiteSpace(entry.Description)) content.Children.Add(new TextBlock { Text = entry.Description, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+            content.Children.Add(new TextBlock { Text = entry.Title, FontSize = 18, Classes = { statusClass }, TextWrapping = TextWrapping.Wrap });
+            content.Children.Add(new TextBlock { Text = $"{entry.Location} · {appearance.Label}", Classes = { statusClass }, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrWhiteSpace(entry.Description)) content.Children.Add(new TextBlock { Text = entry.Description, TextWrapping = TextWrapping.Wrap });
             if (_quests && _steam is not null)
                 content.Children.Add(MissionAchievementsPanel.Create(_steam.GetMissionAchievements(entry.Id),
                     achievement =>
@@ -98,7 +103,7 @@ public sealed class BioShockProgressWindow : Window
                         var detail = new AchievementDetailsWindow { DataContext = achievement }; detail.Follow(_steam);
                         GameStatsTracker.SDK.GameNavigation.ShowDetails(this, detail);
                     }));
-            _rows.Children.Add(new Border { Padding = new Thickness(14), CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.Parse("#1B2028")), Child = content });
+            _rows.Children.Add(new Border { Padding = new Thickness(14), CornerRadius = new CornerRadius(6), Classes = { "surface" }, Child = content });
         }
     }
 }

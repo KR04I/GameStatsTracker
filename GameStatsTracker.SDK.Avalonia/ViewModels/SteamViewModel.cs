@@ -52,6 +52,8 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string profileStatus = "";
     [ObservableProperty] private Bitmap? avatar;
     [ObservableProperty] private string progress = "—";
+    [ObservableProperty] private bool hasOverallProgress;
+    [ObservableProperty] private double overallPercent;
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SignInCommand), nameof(SignOutCommand), nameof(RefreshCommand))]
     private bool isBusy;
@@ -73,6 +75,16 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private readonly List<(string MapId, AchievementRoutes Routes)> _routeOverrides = [];
     public AchievementRoutes Routes => _routeOverrides.LastOrDefault().Routes ?? _guides.GetRoutes(_appId);
     private Dictionary<string, string>? _missionTitles;
+    public void SetRouteMissionTitles(IReadOnlyDictionary<string, string> titles) => _missionTitles = new(titles, StringComparer.Ordinal);
+    internal IReadOnlyList<RouteProgress> LocalSteps { get; private set; } = [];
+    internal event Action? RouteProgressChanged;
+    public void ApplyRouteProgress(IEnumerable<RouteProgress> steps)
+    {
+        var current = steps.ToArray();
+        if (current.Length == LocalSteps.Count && current.Zip(LocalSteps).All(pair => pair.First.SameProgress(pair.Second))) return;
+        LocalSteps = current;
+        RouteProgressChanged?.Invoke();
+    }
     internal IReadOnlyDictionary<string, string> RouteMissionTitles()
     {
         if (_missionTitles is not null) return _missionTitles;
@@ -422,7 +434,9 @@ public partial class SteamViewModel : ObservableObject, IDisposable
             AchievementsChanged?.Invoke();
             int unlocked = 0, known = 0;
             foreach (var row in Achievements) { if (row.Definition.IsUnlocked.HasValue) known++; if (row.Definition.IsUnlocked == true) unlocked++; }
-            Progress = known == Achievements.Count && known > 0 ? $"Получено {unlocked} из {Achievements.Count}" : $"Достижений: {Achievements.Count} · личный прогресс неизвестен";
+            HasOverallProgress = known == Achievements.Count && known > 0;
+            OverallPercent = HasOverallProgress ? unlocked * 100d / known : 0;
+            Progress = HasOverallProgress ? $"Получено {unlocked} из {Achievements.Count}" : $"Достижений: {Achievements.Count} · личный прогресс неизвестен";
             Status = data.Message ?? result.Warning ?? $"Данные от {data.RetrievedAt.ToLocalTime():dd.MM.yyyy HH:mm:ss}. Время получения указано в вашем часовом поясе. Кнопка обновления запрашивает данные Steam заново; публикация новых достижений в Steam Community может задерживаться.";
             if (data.IsStale) Progress += " · сохранённые данные";
             // A broken icon must not prevent the rest of the catalogue from loading.
@@ -466,7 +480,7 @@ public partial class SteamViewModel : ObservableObject, IDisposable
     private void ClearAchievements(bool notify = true)
     {
         foreach (var row in Achievements) row.Icon?.Dispose();
-        Achievements.Clear(); Progress = "-";
+        Achievements.Clear(); Progress = "-"; HasOverallProgress = false; OverallPercent = 0;
         if (notify) AchievementsChanged?.Invoke();
     }
 
@@ -521,11 +535,14 @@ public partial class SteamAchievementViewModel(SteamAchievement definition, stri
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGuide))]
     private string guide = string.IsNullOrWhiteSpace(guide) ? AchievementGuideCatalog.EmptyGuide : guide;
     public bool HasGuide => !string.IsNullOrWhiteSpace(Guide) && Guide != AchievementGuideCatalog.EmptyGuide;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TagLabels), nameof(TagText), nameof(HasTags))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TagLabels), nameof(TagText), nameof(HasTags), nameof(IsMissable))]
     private IReadOnlyList<string> tags = [];
     public bool HasTags => Tags.Count > 0;
     public IEnumerable<string> TagLabels => Tags.Select(AchievementTag.Label);
     public string TagText => string.Join(" · ", TagLabels);
+    public bool ListCompleted => ConfirmedUnlock == true;
+    public string ListSymbol => ConfirmedUnlock switch { true => "✓", false => "○", _ => "—" };
+    public bool IsMissable => Tags.Contains("missable");
     public string ListStatus => Definition.IsUnlocked is null ? "Статус неизвестен" : UnlockStatus;
     [ObservableProperty] private System.Collections.Generic.IReadOnlyList<string> screenshotUris = [];
     [ObservableProperty] private System.Collections.Generic.IReadOnlyList<byte[]> screenshotAssets = [];
