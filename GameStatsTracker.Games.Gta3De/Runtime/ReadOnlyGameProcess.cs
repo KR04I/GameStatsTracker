@@ -10,6 +10,7 @@ internal sealed class ReadOnlyGameProcess : IDisposable
 {
     private readonly SafeProcessHandle _handle;
     private readonly Process _process;
+    public int ProcessId => _process.Id;
     public long BaseAddress { get; }
     public int ModuleSize { get; }
     public string ExecutablePath { get; }
@@ -41,8 +42,15 @@ internal sealed class ReadOnlyGameProcess : IDisposable
     {
         if (rva < 0 || length < 0 || rva > ModuleSize - length)
             throw new InvalidDataException("Runtime-адрес вне главного модуля.");
+        return ReadAt(BaseAddress + rva, length);
+    }
+
+    public byte[] ReadPedMatrix(long pointer) => ReadAt(pointer, Gta3DePlayer.MatrixSize);
+
+    private byte[] ReadAt(long address, int length)
+    {
         byte[] data = new byte[length];
-        if (!ReadProcessMemory(_handle, new IntPtr(BaseAddress + rva), data, (nuint)length, out nuint read) ||
+        if (!ReadProcessMemory(_handle, new IntPtr(address), data, (nuint)length, out nuint read) ||
             read != (nuint)length)
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Не удалось полностью прочитать память игры.");
         return data;

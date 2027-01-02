@@ -33,6 +33,7 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
     private Task<(string Path, long Length, DateTime WriteTime, byte[] Data)>? _pendingSave;
 
     public event Action<string>? Log;
+    public event Action<int, Gta3DePlayer?, Gta3DeHiddenPackageSnapshot?, MissionSnapshot?>? LiveFrame;
     public event Action<Gta3DeMoneySnapshot>? MoneyChanged;
     public event Action<string>? MoneyError;
     public event Action<Gta3DeHiddenPackageSnapshot, bool>? PackagesChanged;
@@ -90,6 +91,7 @@ public sealed class Gta3DeStatisticsMonitor : IDisposable
         try
         {
             var live = _runtime.Read();
+            LiveFrame?.Invoke(_runtime.ProcessId ?? 0, _runtime.Player, live.Packages, _runtime.Missions);
             bool returnedToSave = _runtimeState != RuntimeReadState.NotRunning && live.State == RuntimeReadState.NotRunning;
             _runtimeState = live.State;
             if (_lastRuntimeMessage != live.Message) { Log?.Invoke(live.Message); _lastRuntimeMessage = live.Message; }

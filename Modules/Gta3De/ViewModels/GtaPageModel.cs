@@ -17,6 +17,7 @@ public partial class GtaPageModel : ObservableObject, IDisposable
 {
     private readonly GameObjectStateStore _states;
     private readonly Gta3DeStatisticsMonitor _monitor;
+    private readonly GtaOverlay _overlay = new();
     private HiddenPackagesWindow? _packagesWindow;
     private MissionsWindow? _missionsWindow;
     private DetailedStatisticsWindow? _detailedStatisticsWindow;
@@ -65,6 +66,11 @@ public partial class GtaPageModel : ObservableObject, IDisposable
             MoneyStatus = snapshot.Success ? $"По сохранению · обновлено {DateTime.Now:HH:mm:ss} (не live)" : snapshot.Error ?? "Деньги не определены";
         });
         _monitor.MoneyError += error => OnUi(() => { MoneyDisplay = "—"; MoneySource = ""; MoneyStatus = error; });
+        _monitor.LiveFrame += (pid, player, packages, missions) =>
+        {
+            long observedAt = Environment.TickCount64;
+            OnUi(() => _overlay.Update(pid, player, packages, missions, observedAt));
+        };
         _monitor.Start();
         _ = Steam.InitializeAsync();
     }
@@ -97,6 +103,7 @@ public partial class GtaPageModel : ObservableObject, IDisposable
             _packagesWindow = new HiddenPackagesWindow { DataContext = HiddenPackages }), counter: () => HiddenPackages.Progress.Replace(" ", ""));
         _navigation.Add("achievements", "Достижения", "★", () => GameNavigation.Embed(
             _achievementsWindow = new AchievementsWindow { DataContext = Steam }), () => _context.Project.SteamAppId != null);
+        _navigation.Add("overlay", "Оверлей", "◎", _overlay.Settings);
         _navigation.Add("map", "Интерактивная карта", "⌖", () => GameNavigation.Embed(
             _mapWindow = new InteractiveMapWindow(_states, Gta3DeObjectCatalog.GameId, applicationDirectory: _context.GameDirectory, steam: Steam)),
             () => Directory.Exists(Path.Combine(_context.GameDirectory, "BundledMaps")));
@@ -109,7 +116,7 @@ public partial class GtaPageModel : ObservableObject, IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; _states.Changed -= OnGameState; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
+        _disposed = true; _overlay.Dispose(); _states.Changed -= OnGameState; Steam.AchievementsChanged -= UpdateMissionAchievements; Steam.Dispose(); _monitor.Dispose(); _packagesWindow?.Close(); _mapWindow?.Close();
         _missionsWindow?.Close(); _achievementsWindow?.Close();
         _detailedStatisticsWindow?.Close();
         ImageSource?.Dispose();

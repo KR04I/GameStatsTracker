@@ -283,7 +283,10 @@ internal static class AchievementUiChecks
             host.GameContent = gta.Page;
             Dispatcher.UIThread.RunJobs();
             check(menu.Children.OfType<Button>().Select(b => b.Tag).SequenceEqual(new object[]
-                { "overview", "statistics", "missions", "packages", "achievements", "map" }), "GTA sidebar is populated by the game module");
+                { "overview", "statistics", "missions", "packages", "achievements", "overlay", "map" }), "GTA sidebar is populated by the game module");
+            ClickSection("overlay");
+            check(shell.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "RadarCategory").ItemCount == 6,
+                "GTA radar has the five categories and combined mode");
             foreach (var id in new[] { "missions", "statistics", "packages", "achievements", "map", "overview" }) ClickSection(id);
             check(gta.Page.IsEffectivelyVisible, "GTA overview restored");
             host.GameContent = null;

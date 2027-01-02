@@ -23,6 +23,23 @@ internal static class MapUiChecks
         try
         {
             CheckSettingsSurface(dir, check);
+            var hud = new GtaRadar { Frame = new(new(new(10, 30, 2), new(1, 0)),
+                GameStatsTracker.SDK.GameRadar.Locate(new(10, 30, 2), [new("42", new(60, 80, 5)), new("68", new(-90, 40, 2))]), 68, 10, 3) };
+            using (var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(GtaRadar.HudSize))
+            {
+                using (var dc = bitmap.CreateDrawingContext()) hud.Draw(dc);
+                int stride = bitmap.PixelSize.Width * 4;
+                var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(stride * bitmap.PixelSize.Height);
+                try
+                {
+                    bitmap.CopyPixels(new PixelRect(bitmap.PixelSize), buffer, stride * bitmap.PixelSize.Height, stride);
+                    int Pixel(int x, int y) => System.Runtime.InteropServices.Marshal.ReadInt32(buffer, stride * y + 4 * x);
+                    check(Pixel(0, 0) == 0 && (Pixel(125, 133) >>> 24) > 200 && (Pixel(151, 106) & 0xFF00) > 0xCE00,
+                        "HUD alpha and northeast package rendered to native buffer");
+                    Console.WriteLine($"HUD: {bitmap.PixelSize}, target {Pixel(151,106):X8}");
+                }
+                finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer); }
+            }
             CheckGradient(check);
             Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
             CheckGradient(check);
@@ -41,6 +58,30 @@ internal static class MapUiChecks
                 nav.Open("map"); Dispatcher.UIThread.RunJobs();
                 var map = shell.GetVisualDescendants().OfType<MapView>().Single();
                 CheckPixels(shell, map, check);
+                if (id == "gta3-de")
+                {
+                    var category = shell.GetVisualDescendants().OfType<CheckBox>().Single(b => Equals(b.Tag, "mission-kendzi"));
+                    var search = shell.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Поиск маркера");
+                    search.Text = "Кэндзи"; Dispatcher.UIThread.RunJobs();
+                    var results = shell.GetVisualDescendants().OfType<ListBox>().Single(l => l.ItemCount == 1 && l.Items[0] is ListBoxItem { Tag: MapMarker });
+                    var kenji = (MapMarker)((ListBoxItem)results.Items[0]!).Tag!;
+                    void PressButton(string caption)
+                    {
+                        var button = shell.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, caption));
+                        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                        Dispatcher.UIThread.RunJobs();
+                    }
+                    results.SelectedIndex = 0; Dispatcher.UIThread.RunJobs();
+                    PressButton("Скрыть маркер");
+                    check(category.IsChecked == false && !map.IsMarkerVisible(kenji), "Hiding the Kenji group clears its category checkbox");
+                    PressButton("Показать маркер");
+                    check(category.IsChecked == true && map.IsMarkerVisible(kenji), "Kenji marker restored from search");
+                    PressButton("Скрыть маркер");
+                    category.IsChecked = true; Dispatcher.UIThread.RunJobs();
+                    check(map.IsMarkerVisible(kenji), "Kenji restored via category");
+                    search.Text = ""; Dispatcher.UIThread.RunJobs();
+                    Console.WriteLine("PASS Kenji: sidebar restore and category restore");
+                }
                 nav.Open("overview"); Dispatcher.UIThread.RunJobs();
                 nav.Open("map"); Dispatcher.UIThread.RunJobs();
                 CheckPixels(shell, map, check);
@@ -343,6 +384,22 @@ internal static class MapUiChecks
         check(!viewer.OwnedWindows.Any() && viewer.GetVisualDescendants().OfType<MarkerDetailsView>().Count() == 1,
             "Marker details stay inside map");
         store.Publish(MapChecks.Snapshot(completed: true)); Dispatcher.UIThread.RunJobs();
+        var consumerMap = viewer.GetVisualDescendants().OfType<MapView>().Single();
+        var firstMarker = (MapMarker)((ListBoxItem)markerList.Items[0]!).Tag!;
+        var categoryCheck = viewer.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Tag, firstMarker.CategoryId));
+        void Press(string name)
+        {
+            var action = viewer.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, name));
+            action.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        Press("Скрыть маркер");
+        check(!consumerMap.IsMarkerVisible(firstMarker) && categoryCheck.IsChecked != true, "Hidden marker updates category state");
+        Press("Показать маркер");
+        check(consumerMap.IsMarkerVisible(firstMarker) && categoryCheck.IsChecked == true, "Individual restore from sidebar");
+        Press("Скрыть маркер");
+        categoryCheck.IsChecked = true; Dispatcher.UIThread.RunJobs();
+        check(consumerMap.IsMarkerVisible(firstMarker), "Re-enabling category restores its hidden markers");
         viewer.Close(); Dispatcher.UIThread.RunJobs();
         check(true, "Consumer window live-store update and close");
         var achievementProject = project.Clone();

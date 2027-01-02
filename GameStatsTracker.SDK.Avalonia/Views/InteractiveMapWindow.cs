@@ -26,6 +26,7 @@ public sealed class InteractiveMapWindow : Window
     private readonly MapPreferenceRepository _repository;
     private readonly MapView _map = new();
     private readonly ComboBox _maps = new() { MinWidth = 240 };
+    private readonly Button _restore = new() { Content = "Показать скрытые маркеры" };
     private readonly StackPanel _categories = new() { Spacing = 6 };
     private readonly TextBlock _status = new() { MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
     private readonly TextBlock _message = new() { TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
@@ -67,9 +68,14 @@ public sealed class InteractiveMapWindow : Window
         var toolbar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12) };
         _toolbar = toolbar;
         var fit = new Button { Content = "Вписать карту" }; fit.Click += (_, _) => _map.Fit();
-        var restore = new Button { Content = "Показать скрытые маркеры" };
-        restore.Click += (_, _) => { _preferences.HiddenMarkers.Clear(); ChangedPreferences(); };
-        toolbar.Children.Add(_maps); toolbar.Children.Add(fit); toolbar.Children.Add(restore);
+        _restore.Click += (_, _) =>
+        {
+            if (_project is null) return;
+            var hidden = _project.Document.Markers.Where(m => _preferences.HiddenMarkers.Contains(m.Id)).ToArray();
+            foreach (var marker in hidden) RestoreMarker(marker);
+            ChangedPreferences();
+        };
+        toolbar.Children.Add(_maps); toolbar.Children.Add(fit); toolbar.Children.Add(_restore);
         Grid.SetColumnSpan(toolbar, 2); layout.Children.Add(toolbar);
         Grid.SetRow(_map, 1); layout.Children.Add(_map);
         Grid.SetRow(_overlay, 1); layout.Children.Add(_overlay);
@@ -98,7 +104,11 @@ public sealed class InteractiveMapWindow : Window
         _search.TextChanged += (_, _) => FillMarkers();
         _markers.SelectionChanged += (_, _) =>
         {
-            if (_markers.SelectedItem is ListBoxItem { Tag: MapMarker marker }) { _map.FocusMarker(marker); ShowCard(marker); }
+            if (_markers.SelectedItem is ListBoxItem { Tag: MapMarker marker })
+            {
+                if (!_map.IsMarkerVisible(marker)) { _markers.SelectedIndex = -1; return; }
+                _map.FocusMarker(marker); ShowCard(marker);
+            }
         };
         _map.MarkerClicked += ShowCard;
         _map.ViewportChanged += SavePreferences;
@@ -139,15 +149,22 @@ public sealed class InteractiveMapWindow : Window
             _switching = true; _hideCompleted.IsChecked = preferences.HideCompleted; _categories.Children.Clear();
             foreach (var category in project.Document.Categories)
             {
-                var check = new CheckBox { Content = $"{category.Symbol} {category.Title}", IsChecked = !preferences.HiddenCategories.Contains(category.Id) };
+                var check = new CheckBox { Content = $"{category.Symbol} {category.Title}", Tag = category.Id };
                 check.IsCheckedChanged += (_, _) =>
                 {
-                    if (check.IsChecked == true) preferences.HiddenCategories.Remove(category.Id); else preferences.HiddenCategories.Add(category.Id);
+                    if (_switching) return;
+                    if (check.IsChecked == true)
+                    {
+                        preferences.HiddenCategories.Remove(category.Id);
+                        foreach (var marker in project.Document.Markers.Where(m => m.CategoryId == category.Id))
+                            preferences.HiddenMarkers.Remove(marker.Id);
+                    }
+                    else preferences.HiddenCategories.Add(category.Id);
                     ChangedPreferences();
                 };
                 _categories.Children.Add(check);
             }
-            _switching = false; _message.Text = "Колесо: масштаб · перетаскивание: перемещение · щелчок: карточка";
+            SyncVisibility(); _message.Text = "Колесо: масштаб · перетаскивание: перемещение · щелчок: карточка";
             _steam?.LoadMapContent(project);
             Title = project.Document.Title + " — Интерактивная карта"; UpdateState();
         }
@@ -194,17 +211,62 @@ public sealed class InteractiveMapWindow : Window
     private string StateText(MapMarker marker) => marker.Achievement is { } achievement
         ? $"{achievement.Title} · Steam: {MarkerState.Text(_map.Resolve(marker))}"
         : marker.Binding is null ? "Справочный маркер (без синхронизации)" : MarkerState.Text(_map.Resolve(marker));
+    private void SyncVisibility()
+    {
+        if (_project is null) return;
+        _switching = true;
+        try
+        {
+            _hideCompleted.IsChecked = _preferences.HideCompleted;
+            _restore.IsEnabled = _project.Document.Markers.Any(m => _preferences.HiddenMarkers.Contains(m.Id));
+            foreach (var check in _categories.Children.OfType<CheckBox>())
+            {
+                if (check.Tag is not string id) continue;
+                var markers = _project.Document.Markers.Where(m => m.CategoryId == id).ToArray();
+                int hidden = markers.Count(m => _preferences.HiddenMarkers.Contains(m.Id));
+                check.IsChecked = _preferences.HiddenCategories.Contains(id) || (hidden > 0 && hidden == markers.Length)
+                    ? false : hidden == 0 ? true : null;
+            }
+        }
+        finally { _switching = false; }
+    }
+
+    private void RestoreMarker(MapMarker marker)
+    {
+        _preferences.HiddenMarkers.Remove(marker.Id);
+        _preferences.HiddenCategories.Remove(marker.CategoryId);
+        if (_map.Resolve(marker) == GameObjectStatus.Completed) _preferences.HideCompleted = false;
+    }
+
+    private ListBoxItem MarkerItem(MapMarker marker, string text, bool hidden)
+    {
+        if (!hidden) return new ListBoxItem { Content = text, Tag = marker };
+        var show = new Button { Content = "Показать маркер", Tag = marker.Id };
+        show.Click += (_, e) =>
+        {
+            e.Handled = true;
+            RestoreMarker(marker);
+            ChangedPreferences();
+            _map.FocusMarker(marker);
+            ShowCard(marker);
+        };
+        var row = new StackPanel { Spacing = 4 };
+        row.Children.Add(new TextBlock { Text = marker.Title, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap, Opacity = 0.7 });
+        row.Children.Add(show);
+        return new ListBoxItem { Content = row, Tag = marker };
+    }
+
     private void FillMarkers()
     {
         if (_project is null) return;
         string search = _search.Text ?? "";
-        var rows = _project.Document.Markers.Where(m => _map.IsMarkerVisible(m) && (m.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+        var rows = _project.Document.Markers.Where(m => (_map.IsMarkerVisible(m) || _preferences.HiddenMarkers.Contains(m.Id)) && (m.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 GameStatsTracker.Core.TrackerLanguage.Text(m.Title, false).Contains(search, StringComparison.OrdinalIgnoreCase)))
-            .Select(m => (Marker: m, Text: m.Title + "\n" + StateText(m))).ToArray();
-        string signature = System.Text.Json.JsonSerializer.Serialize(rows.Select(r => new[] { r.Marker.Id, r.Text }));
+            .Select(m => (Marker: m, Text: m.Title + "\n" + StateText(m), Hidden: _preferences.HiddenMarkers.Contains(m.Id))).ToArray();
+        string signature = System.Text.Json.JsonSerializer.Serialize(rows.Select(r => new { r.Marker.Id, r.Text, r.Hidden }));
         if (_listSignature == signature) return;
         _listSignature = signature;
-        _markers.ItemsSource = rows.Select(r => new ListBoxItem { Content = r.Text, Tag = r.Marker }).ToArray();
+        _markers.ItemsSource = rows.Select(r => MarkerItem(r.Marker, r.Text, r.Hidden)).ToArray();
     }
     private void ShowCard(MapMarker marker)
     {
@@ -298,7 +360,7 @@ public sealed class InteractiveMapWindow : Window
     private void ChangedPreferences()
     {
         if (_selectedMarker is { } marker && !_map.IsMarkerVisible(marker)) CloseCards();
-        _map.Refresh(); FillMarkers(); SavePreferences();
+        SyncVisibility(); _map.Refresh(); FillMarkers(); SavePreferences();
     }
     private void SavePreferences()
     {
